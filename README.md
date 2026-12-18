@@ -679,9 +679,10 @@ Add the project license before the first public release.
 
 Phase 0 — repository and delivery foundation — Phase 1 — the presentation
 experience — Phase 2 — organisation and project portfolio — and Phase 3 slices 1
-and 2 — delivery structure (phases, buildings, units, and assets) and the
-delivery schedule (milestones and tasks) — are implemented. The remaining Phase 3
-slices and Phases 4–6 follow the sequence in this document.
+to 4 — delivery structure (phases, buildings, units, and assets), the delivery
+schedule (milestones and tasks), dependencies and deadlines, and site updates —
+are implemented. The remaining Phase 3 slices and Phases 4–6 follow the sequence
+in this document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -768,6 +769,7 @@ render demo data, so the two paths never mix.
 | `/projects/[projectId]` | Project detail: edit, location, team, archive |
 | `/projects/[projectId]/structure` | Delivery structure: phases, buildings, units, and assets |
 | `/projects/[projectId]/schedule` | Delivery schedule: milestones, tasks, dependencies, and deadlines |
+| `/projects/[projectId]/site-updates` | Site updates: progress notes with weather, workforce, and client sharing |
 | `/team` | Staff directory, roles, and invitations |
 | `/settings` | Organisation profile and counts |
 | `/invitations/accept` | Public one-time invitation acceptance (no session required) |
@@ -790,6 +792,7 @@ visible organisation scope.
 | Project team | `GET|POST /projects/:projectId/team`, `DELETE /projects/:projectId/team/:membershipId` |
 | Delivery structure | `GET /projects/:projectId/structure`, `POST /projects/:projectId/phases|buildings|units|assets`, `PATCH|DELETE /phases|buildings|units|assets/:id` |
 | Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id`, `POST /tasks/:taskId/dependencies`, `DELETE /tasks/:taskId/dependencies/:dependsOnTaskId` |
+| Site updates | `GET|POST /projects/:projectId/site-updates`, `PATCH|DELETE /site-updates/:siteUpdateId`, `POST /site-updates/:siteUpdateId/share` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
 
@@ -879,3 +882,28 @@ always agree.
   the schedule but not change a dependency (403).
 - Dependencies cascade away with their tasks; the whole graph is read, scoped,
   and cleaned through the owning project's organisation in a single query.
+
+## Site updates (Phase 3, slice 4)
+
+A **site update** is a progress note filed from site against a project: what was
+done on the day, the weather and the workforce on site, an optional overall
+progress figure, and whether the note may be shown to the client.
+
+- A note is scoped to its project, which carries `organisationId`, so another
+  organisation's note can never be read or changed even if its id is known. The
+  tenancy boundary is proven by tests (404).
+- The author is recorded but is never required: the reference is set to null when
+  the author leaves, so the note survives them.
+- The note's own rules are enforced in the domain layer and surface as 422
+  domain-rule violations rather than 400 schema errors: progress is a share of
+  the project (0–100), the workforce is a non-negative headcount, and a location
+  is all-or-nothing — both coordinates or neither, the same rule a project
+  follows.
+- Sharing a note with the client is a distinct action with its own audit event
+  (`site_update.shared_with_client`), separate from an ordinary edit, so the
+  decision to disclose is never folded into a routine change.
+- Reading uses `site_update:read` and every write uses `site_update:create`; a
+  viewer has neither and is refused (403).
+- Photo and media attachments are deferred until the object-store region and
+  bucket are settled; the note currently stores only its metadata. See
+  `docs/adr/0004-deferred-decisions.md`.

@@ -6,4 +6,5 @@ export * from "./projects";
 export * from "./project-members";
 export * from "./structure";
 export * from "./schedule";
+export * from "./site-updates";
 export * from "./audit";

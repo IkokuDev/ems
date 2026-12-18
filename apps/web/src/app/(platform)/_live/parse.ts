@@ -13,6 +13,7 @@ import {
   TASK_STATUSES,
   UNIT_STATUSES,
   UNIT_TYPES,
+  WEATHER_CONDITIONS,
 } from "@ems/domain";
 import type {
   AssetInput,
@@ -20,6 +21,7 @@ import type {
   MilestoneInput,
   PhaseInput,
   ProjectInput,
+  SiteUpdateInput,
   TaskInput,
   UnitInput,
 } from "@/lib/api";
@@ -231,5 +233,23 @@ export function readTaskInput(formData: FormData): TaskInput {
     plannedEnd: optionalDate(formData, "plannedEnd"),
     actualStart: optionalDate(formData, "actualStart"),
     actualEnd: optionalDate(formData, "actualEnd"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Site updates                                                        */
+/* ------------------------------------------------------------------ */
+
+export function readSiteUpdateInput(formData: FormData): SiteUpdateInput {
+  return {
+    // A blank date falls back to today; the field is otherwise required.
+    updateDate: optionalDate(formData, "updateDate") ?? new Date().toISOString(),
+    title: requiredText(formData, "title"),
+    summary: requiredText(formData, "summary"),
+    weather: enumValue(formData, "weather", WEATHER_CONDITIONS, "CLEAR"),
+    workforceOnSite: optionalNumber(formData, "workforceOnSite") ?? 0,
+    progressPercent: optionalNumber(formData, "progressPercent"),
+    latitude: optionalNumber(formData, "latitude"),
+    longitude: optionalNumber(formData, "longitude"),
   };
 }

@@ -16,6 +16,7 @@ import type {
   TaskStatus,
   UnitStatus,
   UnitType,
+  WeatherCondition,
 } from "@ems/domain";
 import { webEnv } from "@/lib/env";
 
@@ -867,6 +868,80 @@ export function removeTaskDependency(
   dependsOnTaskId: string,
 ): Promise<void> {
   return request<void>(session, "DELETE", `/tasks/${taskId}/dependencies/${dependsOnTaskId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Site updates                                                        */
+/* ------------------------------------------------------------------ */
+
+export interface SiteUpdateRecord {
+  id: string;
+  projectId: string;
+  authorUserId: string | null;
+  updateDate: string;
+  title: string;
+  summary: string;
+  weather: WeatherCondition;
+  workforceOnSite: number;
+  progressPercent: number | null;
+  sharedWithClient: boolean;
+  latitude: string | null;
+  longitude: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author: { id: string; name: string | null; email: string } | null;
+}
+
+export interface SiteUpdateInput {
+  updateDate: string;
+  title: string;
+  summary: string;
+  weather?: WeatherCondition;
+  workforceOnSite?: number;
+  progressPercent?: number | null;
+  sharedWithClient?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface SiteUpdateResponse {
+  siteUpdates: SiteUpdateRecord[];
+  counts: { siteUpdates: number };
+}
+
+export function fetchProjectSiteUpdates(
+  session: ApiSession,
+  projectId: string,
+): Promise<SiteUpdateResponse> {
+  return request<SiteUpdateResponse>(session, "GET", `/projects/${projectId}/site-updates`);
+}
+
+export function createSiteUpdate(
+  session: ApiSession,
+  projectId: string,
+  input: SiteUpdateInput,
+): Promise<{ siteUpdate: SiteUpdateRecord }> {
+  return request(session, "POST", `/projects/${projectId}/site-updates`, input);
+}
+
+export function updateSiteUpdate(
+  session: ApiSession,
+  siteUpdateId: string,
+  input: Partial<SiteUpdateInput>,
+): Promise<{ siteUpdate: SiteUpdateRecord }> {
+  return request(session, "PATCH", `/site-updates/${siteUpdateId}`, input);
+}
+
+export function deleteSiteUpdate(session: ApiSession, siteUpdateId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/site-updates/${siteUpdateId}`);
+}
+
+export function setSiteUpdateSharedWithClient(
+  session: ApiSession,
+  siteUpdateId: string,
+  shared: boolean,
+): Promise<{ siteUpdate: SiteUpdateRecord }> {
+  return request(session, "POST", `/site-updates/${siteUpdateId}/share`, { shared });
 }
 
 /* ------------------------------------------------------------------ */

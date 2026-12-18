@@ -11,12 +11,14 @@ import {
   createMilestone,
   createPhase,
   createProject,
+  createSiteUpdate,
   createTask,
   createUnit,
   deleteAsset,
   deleteBuilding,
   deleteMilestone,
   deletePhase,
+  deleteSiteUpdate,
   deleteTask,
   deleteUnit,
   isApiError,
@@ -24,6 +26,7 @@ import {
   removeProjectMember,
   removeTaskDependency,
   revokeInvitation,
+  setSiteUpdateSharedWithClient,
   updateAsset,
   updateBuilding,
   updateMember,
@@ -31,12 +34,14 @@ import {
   updateOrganisation,
   updatePhase,
   updateProject,
+  updateSiteUpdate,
   updateTask,
   updateUnit,
 } from "@/lib/api";
 import { requireLiveSession } from "@/lib/session";
 import type { ActionState } from "./action-state";
 import {
+  checkboxValue,
   readAssetInput,
   readBuildingInput,
   readInvitationInput,
@@ -46,6 +51,7 @@ import {
   readPhaseInput,
   readProjectInput,
   readProjectTeamInput,
+  readSiteUpdateInput,
   readTaskInput,
   readUnitInput,
   requiredText,
@@ -797,4 +803,119 @@ export async function removeTaskDependencyAction(
 
   revalidateSchedule(projectId);
   return { error: null, success: "Dependency removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Site updates                                                        */
+/* ------------------------------------------------------------------ */
+
+/** Every site-update write happens on the project's site-updates screen. */
+function revalidateSiteUpdates(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/site-updates`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createSiteUpdateAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readSiteUpdateInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A site update needs a title of at least two characters.", success: null };
+  }
+  if (input.summary.trim().length < 1) {
+    return { error: "Write a short summary of the progress made.", success: null };
+  }
+
+  try {
+    await createSiteUpdate(session, projectId, {
+      ...input,
+      sharedWithClient: checkboxValue(formData, "sharedWithClient"),
+    });
+  } catch (error) {
+    return { error: messageFor(error, "The site update could not be filed."), success: null };
+  }
+
+  revalidateSiteUpdates(projectId);
+  return { error: null, success: `Site update “${input.title}” filed.` };
+}
+
+export async function updateSiteUpdateAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const siteUpdateId = requiredText(formData, "siteUpdateId");
+  const input = readSiteUpdateInput(formData);
+
+  if (!projectId || !siteUpdateId) {
+    return { error: "The site update is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A site update needs a title of at least two characters.", success: null };
+  }
+  if (input.summary.trim().length < 1) {
+    return { error: "Write a short summary of the progress made.", success: null };
+  }
+
+  try {
+    await updateSiteUpdate(session, siteUpdateId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The site update could not be saved."), success: null };
+  }
+
+  revalidateSiteUpdates(projectId);
+  return { error: null, success: "Site update saved." };
+}
+
+export async function deleteSiteUpdateAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const siteUpdateId = requiredText(formData, "siteUpdateId");
+
+  if (!projectId || !siteUpdateId) {
+    return { error: "The site update is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteSiteUpdate(session, siteUpdateId);
+  } catch (error) {
+    return { error: messageFor(error, "The site update could not be removed."), success: null };
+  }
+
+  revalidateSiteUpdates(projectId);
+  return { error: null, success: "Site update removed." };
+}
+
+export async function setSiteUpdateSharedWithClientAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const siteUpdateId = requiredText(formData, "siteUpdateId");
+  const shared = requiredText(formData, "shared") === "true";
+
+  if (!projectId || !siteUpdateId) {
+    return { error: "The site update is missing from the form.", success: null };
+  }
+
+  try {
+    await setSiteUpdateSharedWithClient(session, siteUpdateId, shared);
+  } catch (error) {
+    return { error: messageFor(error, "The sharing setting could not be changed."), success: null };
+  }
+
+  revalidateSiteUpdates(projectId);
+  return { error: null, success: shared ? "Shared with the client." : "Hidden from the client." };
 }

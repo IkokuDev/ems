@@ -5,9 +5,10 @@
 // Phase 2 adds the organisation profile, staff invitations, projects, project
 // locations, and project teams.
 // Phase 3 adds the delivery structure — project phases, buildings, units, and
-// assets — and the delivery schedule: milestones, the tasks that satisfy them,
-// and the finish-to-start dependencies between those tasks. Later phases add
-// site updates, documents, financials, reports, and the client portal.
+// assets — the delivery schedule: milestones, the tasks that satisfy them, and
+// the finish-to-start dependencies between those tasks, and the site updates
+// filed from site against a project. Later phases add documents, financials,
+// reports, and the client portal.
 //
 // Multi-tenancy rule: every tenant-owned record is scoped to an organisationId,
 // directly or through a securely enforced relationship.
@@ -169,6 +170,18 @@ enum TaskPriority {
   CRITICAL
 }
 
+/// Site updates and reporting. How the site looked on the day a progress note
+/// was filed: the weather and the workforce on site, alongside the narrative.
+enum WeatherCondition {
+  CLEAR
+  CLOUDY
+  RAIN
+  HEAVY_RAIN
+  WIND
+  HEAT
+  OTHER
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -210,6 +223,7 @@ model User {
   sentInvitations    Invitation[]         @relation("InvitationSender")
   acceptedInvitations Invitation[]        @relation("InvitationAcceptor")
   assignedTasks      Task[]               @relation("TaskAssignee")
+  authoredSiteUpdates SiteUpdate[]        @relation("SiteUpdateAuthor")
 
   @@map("users")
 }
@@ -300,6 +314,7 @@ model Project {
   milestones   Milestone[]
   tasks        Task[]
   taskDependencies TaskDependency[]
+  siteUpdates  SiteUpdate[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -500,6 +515,37 @@ model TaskDependency {
   @@index([projectId])
   @@index([dependsOnTaskId])
   @@map("task_dependencies")
+}
+
+/// A progress note filed from site against a project: what was done, the day's
+/// weather and workforce, an optional overall progress figure, and whether the
+/// note may be shown to the client. Photos are attached through object storage.
+/// The author is recorded but is never required, so the note survives their
+/// leaving the organisation.
+model SiteUpdate {
+  id               String           @id @default(cuid())
+  projectId        String
+  authorUserId     String?
+  updateDate       DateTime         @db.Date
+  title            String
+  summary          String
+  weather          WeatherCondition @default(CLEAR)
+  workforceOnSite  Int              @default(0)
+  progressPercent  Int?
+  sharedWithClient Boolean          @default(false)
+  latitude         Decimal?         @db.Decimal(9, 6)
+  longitude        Decimal?         @db.Decimal(9, 6)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  deletedAt        DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author  User?   @relation("SiteUpdateAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([projectId, updateDate])
+  @@index([projectId, sharedWithClient])
+  @@map("site_updates")
 }
 
 /// Project-level team assignment. A user must already belong to the

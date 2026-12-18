@@ -69,6 +69,7 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
   const canUpdate = hasPermission(session, "project:update");
   const canDelete = hasPermission(session, "project:delete");
   const canReadMembers = hasPermission(session, "member:read");
+  const canReadSiteUpdates = hasPermission(session, "site_update:read");
 
   const { members: team } = await fetchProjectTeam(session, projectId);
   const organisationMembers: MemberRecord[] = canReadMembers
@@ -112,6 +113,14 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
             >
               Delivery schedule
             </Link>
+            {canReadSiteUpdates ? (
+              <Link
+                href={`/projects/${project.id}/site-updates`}
+                className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Site updates
+              </Link>
+            ) : null}
             <ProjectStatusBadge status={project.status} />
             <ProjectHealthBadge health={project.health} />
           </>

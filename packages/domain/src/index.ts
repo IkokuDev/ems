@@ -104,5 +104,8 @@ export type {
   DeadlineSummary,
 } from "./schedule";
 
+export { WEATHER_CONDITIONS, assertSiteUpdateDetails } from "./site-update";
+export type { WeatherCondition, SiteUpdateDetails } from "./site-update";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

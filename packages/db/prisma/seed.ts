@@ -24,6 +24,7 @@ import type {
   TaskStatus,
   UnitStatus,
   UnitType,
+  WeatherCondition,
 } from "@prisma/client";
 import { hashPassword } from "../../../apps/api/src/auth/password";
 
@@ -694,6 +695,124 @@ const SCHEDULES: DemoSchedule[] = [
   },
 ];
 
+interface DemoSiteUpdate {
+  updateDate: string;
+  title: string;
+  summary: string;
+  weather: WeatherCondition;
+  workforceOnSite: number;
+  progressPercent?: number;
+  sharedWithClient?: boolean;
+  authorEmail?: string;
+}
+
+interface DemoSiteUpdateSet {
+  slug: string;
+  updates: DemoSiteUpdate[];
+}
+
+/**
+ * Progress notes filed from site for the demonstration projects. Updates marked
+ * `sharedWithClient` stand in for the notes a buyer would see in the portal.
+ */
+const SITE_UPDATES: DemoSiteUpdateSet[] = [
+  {
+    slug: "marine-drive-estate",
+    updates: [
+      {
+        updateDate: "2026-01-12",
+        title: "Block A second-floor slab poured",
+        summary:
+          "Formwork struck on the second-floor slab and 42 cubic metres of concrete poured without incident. Curing under hessian for the next seven days.",
+        weather: "CLEAR",
+        workforceOnSite: 38,
+        progressPercent: 46,
+        sharedWithClient: true,
+        authorEmail: "member@example.com",
+      },
+      {
+        updateDate: "2026-01-05",
+        title: "Block B excavation complete",
+        summary:
+          "Bulk excavation for Block B reached formation level. Setting out for the pad foundations begins next week, weather permitting.",
+        weather: "CLOUDY",
+        workforceOnSite: 24,
+        progressPercent: 41,
+        sharedWithClient: true,
+        authorEmail: "member@example.com",
+      },
+      {
+        updateDate: "2025-12-18",
+        title: "Rebar delivery delayed",
+        summary:
+          "The scheduled reinforcement delivery did not arrive; the supplier cites a haulage strike. Steel fixing on Block A is paused until the consignment lands.",
+        weather: "RAIN",
+        workforceOnSite: 12,
+        progressPercent: 38,
+        sharedWithClient: false,
+        authorEmail: "manager@example.com",
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    updates: [
+      {
+        updateDate: "2026-01-09",
+        title: "Podium frame reaches level 2",
+        summary:
+          "Columns and soffit for the second podium level completed. Waterproofing to the basement has been held back pending the membrane test results.",
+        weather: "HEAVY_RAIN",
+        workforceOnSite: 51,
+        progressPercent: 58,
+        sharedWithClient: true,
+        authorEmail: "member@example.com",
+      },
+      {
+        updateDate: "2025-12-20",
+        title: "Tower crane back in service",
+        summary:
+          "Annual inspection passed and the tower crane returned to service. The two-week outage has pushed the podium programme back by roughly nine days.",
+        weather: "WIND",
+        workforceOnSite: 47,
+        progressPercent: 53,
+        sharedWithClient: true,
+        authorEmail: "manager@example.com",
+      },
+    ],
+  },
+];
+
+/**
+ * Replace a project's site updates. Like the schedule and structure, the
+ * fictional notes are rebuilt from scratch on each run.
+ */
+async function seedSiteUpdates(
+  projectId: string,
+  demo: DemoSiteUpdateSet,
+  userIdByEmail: Map<string, string>,
+): Promise<number> {
+  await prisma.siteUpdate.deleteMany({ where: { projectId } });
+
+  for (const update of demo.updates) {
+    await prisma.siteUpdate.create({
+      data: {
+        projectId,
+        authorUserId: update.authorEmail ? (userIdByEmail.get(update.authorEmail) ?? null) : null,
+        updateDate: new Date(update.updateDate),
+        title: update.title,
+        summary: update.summary,
+        weather: update.weather,
+        workforceOnSite: update.workforceOnSite,
+        progressPercent: update.progressPercent ?? null,
+        sharedWithClient: update.sharedWithClient ?? false,
+      },
+    });
+  }
+
+  return demo.updates.length;
+}
+
 /**
  * Replace a project's delivery structure. The demonstration dataset is
  * fictional and single-owner, so it is rebuilt from scratch on each run rather
@@ -1022,6 +1141,15 @@ async function main(): Promise<void> {
     }
   }
 
+  let siteUpdateCount = 0;
+
+  for (const demo of SITE_UPDATES) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    if (projectId) {
+      siteUpdateCount += await seedSiteUpdates(projectId, demo, userIdByEmail);
+    }
+  }
+
   await prisma.invitation.upsert({
     where: { tokenHash: createHash("sha256").update(DEMO_INVITATION_TOKEN).digest("hex") },
     update: {},
@@ -1044,7 +1172,7 @@ async function main(): Promise<void> {
     `Seeded "${organisation.name}" with ${MEMBERS.length} members, ${PROJECTS.length} projects, ` +
       `${buildingCount} buildings across ${STRUCTURES.length} structured projects, ` +
       `and ${milestoneCount} milestones with ${taskCount} tasks and ${dependencyCount} dependencies ` +
-      `across ${SCHEDULES.length} scheduled projects.`,
+      `across ${SCHEDULES.length} scheduled projects, plus ${siteUpdateCount} site updates.`,
   );
   console.log(`Demo sign-in: owner@example.com / ${DEMO_PASSWORD}`);
 }

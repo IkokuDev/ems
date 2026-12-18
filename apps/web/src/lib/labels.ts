@@ -15,6 +15,7 @@ import type {
   TaskStatus,
   UnitStatus,
   UnitType,
+  WeatherCondition,
 } from "@ems/domain";
 
 /**
@@ -165,4 +166,14 @@ export const DEADLINE_STATE_LABELS: Record<DeadlineState, string> = {
   DUE_SOON: "Due soon",
   ON_TRACK: "On track",
   UNSCHEDULED: "Unscheduled",
+};
+
+export const WEATHER_CONDITION_LABELS: Record<WeatherCondition, string> = {
+  CLEAR: "Clear",
+  CLOUDY: "Cloudy",
+  RAIN: "Rain",
+  HEAVY_RAIN: "Heavy rain",
+  WIND: "Wind",
+  HEAT: "Heat",
+  OTHER: "Other",
 };
