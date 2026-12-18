@@ -4,13 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Avatar, cn } from "@ems/ui";
+import { signOutAction } from "@/lib/auth-actions";
 
 export type NavItem = {
   href: string;
   label: string;
 };
 
-export const PLATFORM_NAV: NavItem[] = [
+/** Sections of the presentation build, which renders fictional demo data. */
+export const PRESENTATION_NAV: NavItem[] = [
   { href: "/dashboard", label: "Organisation" },
   { href: "/projects", label: "Projects" },
   { href: "/team", label: "Team" },
@@ -19,7 +21,16 @@ export const PLATFORM_NAV: NavItem[] = [
   { href: "/portal", label: "Client portal" },
 ];
 
+/** Sections of the live build. Everything here reads real organisation records. */
+export const LIVE_NAV: NavItem[] = [
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/projects", label: "Projects" },
+  { href: "/team", label: "Team" },
+  { href: "/settings", label: "Settings" },
+];
+
 export type AppShellProps = {
+  nav: NavItem[];
   organisationName: string;
   organisationTagline: string;
   userName: string;
@@ -33,6 +44,7 @@ function isActivePath(pathname: string, href: string): boolean {
 }
 
 export function AppShell({
+  nav,
   organisationName,
   organisationTagline,
   userName,
@@ -61,7 +73,7 @@ export function AppShell({
         </div>
 
         <nav aria-label="Platform sections" className="flex flex-1 flex-col gap-1 px-3 py-4">
-          {PLATFORM_NAV.map((item) => {
+          {nav.map((item) => {
             const active = isActivePath(pathname, item.href);
             return (
               <Link
@@ -121,6 +133,16 @@ export function AppShell({
                   <span className="text-xs text-slate-500">{userRole}</span>
                 </span>
               </div>
+              {isPresentation ? null : (
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Sign out
+                  </button>
+                </form>
+              )}
             </div>
           </div>
 
@@ -128,7 +150,7 @@ export function AppShell({
             aria-label="Platform sections"
             className="flex gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 lg:hidden"
           >
-            {PLATFORM_NAV.map((item) => {
+            {nav.map((item) => {
               const active = isActivePath(pathname, item.href);
               return (
                 <Link

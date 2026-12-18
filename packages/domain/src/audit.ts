@@ -1,0 +1,34 @@
+/**
+ * Audit vocabulary.
+ *
+ * Audit events are append-only and are written by the API whenever a record is
+ * created, changed, shared, or has its access altered. Keeping the action names
+ * in one place stops typos from silently splitting a history in two.
+ */
+
+export const AUDIT_ACTIONS = {
+  organisationRegistered: "organisation.registered",
+  organisationUpdated: "organisation.updated",
+  memberInvited: "member.invited",
+  memberInvitationRevoked: "member.invitation_revoked",
+  memberInvitationAccepted: "member.invitation_accepted",
+  memberRoleChanged: "member.role_changed",
+  memberRemoved: "member.removed",
+  projectCreated: "project.created",
+  projectUpdated: "project.updated",
+  projectArchived: "project.archived",
+  projectMemberAssigned: "project.member_assigned",
+  projectMemberRemoved: "project.member_removed",
+} as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
+
+export const AUDIT_ENTITY_TYPES = {
+  organisation: "organisation",
+  membership: "organisation_membership",
+  invitation: "invitation",
+  project: "project",
+  projectMembership: "project_membership",
+} as const;
+
+export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[keyof typeof AUDIT_ENTITY_TYPES];

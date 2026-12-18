@@ -4,7 +4,14 @@ import cors from "@fastify/cors";
 import { parseCorsOrigins } from "@ems/config";
 import type { ServerEnv } from "@ems/config";
 import { APP_VERSION } from "./env";
+import { toErrorBody } from "./errors";
 import { registerHealthRoutes } from "./routes/health";
+import { registerAuthRoutes } from "./routes/auth";
+import { registerOrganisationRoutes } from "./routes/organisations";
+import { registerMemberRoutes } from "./routes/members";
+import { registerInvitationRoutes } from "./routes/invitations";
+import { registerProjectRoutes } from "./routes/projects";
+import { registerPortfolioRoutes } from "./routes/portfolio";
 
 export interface BuildAppOptions {
   env: ServerEnv;
@@ -38,9 +45,32 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(cors, {
     origin: parseCorsOrigins(env.API_CORS_ORIGINS),
     credentials: true,
+    allowedHeaders: ["content-type", "authorization", "x-organisation-id"],
   });
 
+  app.setErrorHandler((error, request, reply) => {
+    const { statusCode, body } = toErrorBody(error);
+
+    if (statusCode >= 500) {
+      request.log.error({ err: error }, "unhandled request error");
+    }
+
+    return reply.status(statusCode).send(body);
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    reply.status(404).send({
+      error: { code: "not_found", message: `No route for ${request.method} ${request.url}.` },
+    }),
+  );
+
   await app.register(registerHealthRoutes, { env });
+  await app.register(registerAuthRoutes, { env });
+  await app.register(registerOrganisationRoutes, { env });
+  await app.register(registerMemberRoutes, { env });
+  await app.register(registerInvitationRoutes, { env });
+  await app.register(registerProjectRoutes, { env });
+  await app.register(registerPortfolioRoutes, { env });
 
   app.get("/", async () => ({
     service: "ems-api",

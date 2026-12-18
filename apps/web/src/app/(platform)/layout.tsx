@@ -1,24 +1,48 @@
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, LIVE_NAV, PRESENTATION_NAV } from "@/components/app-shell";
 import { demoOrganisation, demoTeam } from "@/demo";
 import { webEnv } from "@/lib/env";
+import { MEMBERSHIP_ROLE_LABELS } from "@/lib/labels";
+import { requireLiveSession } from "@/lib/session";
 
 /**
- * Shared shell for the internal presentation views. This is a server component
- * so that environment flags are resolved at build time and never evaluated in
- * the browser bundle.
+ * Shared shell for the platform views. This is a server component so that
+ * environment flags are resolved at build time and never evaluated in the
+ * browser bundle.
+ *
+ * In presentation mode the shell shows a hard-coded demo identity; in live mode
+ * it resolves the signed-in user and their organisation through Auth.js.
  */
-export default function PlatformLayout({ children }: { children: ReactNode }) {
+export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const isPresentation = webEnv.NEXT_PUBLIC_APP_MODE === "presentation";
+
+  if (!isPresentation) {
+    const session = await requireLiveSession();
+
+    return (
+      <AppShell
+        nav={LIVE_NAV}
+        organisationName={session.organisation.name}
+        organisationTagline={session.organisation.name}
+        userName={session.userName}
+        userRole={MEMBERSHIP_ROLE_LABELS[session.role]}
+        isPresentation={false}
+      >
+        {children}
+      </AppShell>
+    );
+  }
+
   const currentUser = demoTeam.find((member) => member.id === "tm_oyelaran");
 
   return (
     <AppShell
+      nav={PRESENTATION_NAV}
       organisationName={demoOrganisation.shortName}
       organisationTagline={demoOrganisation.tagline}
       userName={currentUser?.name ?? "Demo User"}
       userRole={currentUser?.jobTitle ?? "Administrator"}
-      isPresentation={isPresentation}
+      isPresentation
     >
       {children}
     </AppShell>

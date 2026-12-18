@@ -42,6 +42,21 @@ export const webEnvSchema = z.object({
 
 export type WebEnv = z.infer<typeof webEnvSchema>;
 
+/**
+ * Server-only configuration for the Next.js application. Auth.js encrypts its
+ * session cookie with `AUTH_SECRET`; this value must never reach the browser,
+ * so it is validated separately from the public `NEXT_PUBLIC_*` values.
+ */
+export const webServerEnvSchema = z.object({
+  NODE_ENV: z.enum(nodeEnvironments).default("development"),
+  AUTH_SECRET: z
+    .string()
+    .min(16, "AUTH_SECRET must be at least 16 characters long")
+    .default("development-only-insecure-secret"),
+});
+
+export type WebServerEnv = z.infer<typeof webServerEnvSchema>;
+
 export function formatEnvIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)
@@ -68,6 +83,20 @@ export function parseWebEnv(source: Record<string, string | undefined>): WebEnv 
   const result = webEnvSchema.safeParse(source);
   if (!result.success) {
     throw new Error(`Invalid web environment configuration:\n${formatEnvIssues(result.error)}`);
+  }
+  return result.data;
+}
+
+/**
+ * Parse and validate the Next.js server-only environment. Called from server
+ * modules only; the values it reads are never sent to the browser.
+ */
+export function parseWebServerEnv(source: Record<string, string | undefined>): WebServerEnv {
+  const result = webServerEnvSchema.safeParse(source);
+  if (!result.success) {
+    throw new Error(
+      `Invalid web server environment configuration:\n${formatEnvIssues(result.error)}`,
+    );
   }
   return result.data;
 }

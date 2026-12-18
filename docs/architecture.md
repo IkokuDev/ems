@@ -34,6 +34,28 @@ copy of a permission rule, and must not talk to the database or S3 directly.
 7. **Validation** — Zod schemas at every external boundary.
 8. **Audit events** — written by the API on important changes.
 
+## Authentication and authorisation
+
+Authentication and authorisation are deliberately separate, and the split runs
+along the service boundary:
+
+- **Identity** is issued by the API. `POST /auth/login` and `POST /auth/register`
+  return an HS256 JWT signed with `AUTH_SECRET` (issuer `ems-api`, audience
+  `ems-web`, TTL 12 hours). The API verifies this token on every protected
+  request; there is no second session store.
+- **Session carriage** belongs to the web app. Its Auth.js credentials provider
+  calls the API, then keeps the API token inside the encrypted Auth.js session
+  cookie and forwards it as a bearer token on each API call. The browser never
+  receives an API token in a form it can repurpose.
+- **Authorisation** is entirely server-side, in the API. Every route names the
+  permission it requires; the role-to-permission catalogue lives in
+  `packages/domain`. Hiding a button or a navigation link is never treated as a
+  guard, because the API re-checks the caller's membership on every request.
+- The requested organisation (`X-Organisation-Id`) is a *request*, validated
+  against the caller's memberships — never a trusted fact. See
+  [ADR 0002](adr/0002-multi-tenancy-and-authorization.md) and
+  [ADR 0004](adr/0004-deferred-decisions.md).
+
 ## Multi-tenancy
 
 - Organisation is the tenant boundary; every tenant-owned record is scoped to

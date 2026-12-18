@@ -343,18 +343,24 @@ This product may contain sensitive identity, financial, contractual, property, a
 
 ## Environment variables
 
-Create a local `.env` file from `.env.example`.
+Database credentials are provisioned on Neon and written into the env files by
+the Neon CLI (see [docs/deployment/database.md](docs/deployment/database.md)),
+not copied by hand.
 
 ```bash
 # Application
 NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:4000
+# presentation = safe fictional demo data; live = real organisation data.
+NEXT_PUBLIC_APP_MODE=presentation
 
-# Database
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/estate_platform
+# Database (written by `neon deploy`; both URLs come from the same branch)
+DATABASE_URL=postgresql://USER:PASSWORD@ep-xxx-pooler.REGION.aws.neon.tech/neondb?sslmode=require
+DATABASE_URL_UNPOOLED=postgresql://USER:PASSWORD@ep-xxx.REGION.aws.neon.tech/neondb?sslmode=require
 
-# Authentication
+# Authentication. One shared secret: the API signs session JWTs with it and the
+# web app encrypts its Auth.js session cookie with the same value.
 AUTH_SECRET=replace-with-a-long-random-secret
-AUTH_URL=http://localhost:3000
 
 # AWS
 AWS_REGION=eu-west-1
@@ -367,6 +373,11 @@ AWS_S3_BUCKET=replace-me
 # EMAIL_FROM=
 # EMAIL_PROVIDER_API_KEY=
 ```
+
+`DATABASE_URL` (pooled) is for the API at runtime; `DATABASE_URL_UNPOOLED`
+(direct) is for Prisma Migrate. Only the API reads database credentials — the web
+application never receives them. See
+[docs/deployment/database.md](docs/deployment/database.md).
 
 Do not commit `.env`, cloud credentials, signed URLs, production database URLs, or real customer data.
 
@@ -389,10 +400,12 @@ pnpm install
 ### Configure environment
 
 ```bash
-cp .env.example .env
+neon deploy
 ```
 
-Update `.env` with local PostgreSQL and AWS development values.
+The Neon CLI applies `neon.ts` and pulls the linked branch's variables into the
+files each consumer reads: `packages/db/.env` for the Prisma CLI and
+`apps/api/.env.local` for the API runtime.
 
 ### Run database migrations
 
@@ -664,8 +677,9 @@ Add the project license before the first public release.
 
 ## Status
 
-Phase 0 — repository and delivery foundation — and Phase 1 — the presentation
-experience — are implemented. Phases 2–6 follow the sequence in this document.
+Phase 0 — repository and delivery foundation — Phase 1 — the presentation
+experience — and Phase 2 — organisation and project portfolio — are implemented.
+Phases 3–6 follow the sequence in this document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -696,9 +710,9 @@ behind them.
 
 ```bash
 pnpm install        # install all workspaces and generate the Prisma client
-cp .env.example .env
+neon deploy         # apply neon.ts and pull the branch's env vars
 pnpm db:generate    # prisma generate
-pnpm db:migrate     # prisma migrate dev (requires a running PostgreSQL)
+pnpm db:migrate     # prisma migrate dev (requires the Neon DATABASE_URL_UNPOOLED)
 pnpm db:seed        # seed minimal demo data
 pnpm dev            # web on :3000, api on :4000
 pnpm lint           # eslint
@@ -736,4 +750,63 @@ Presentation views (all server-rendered, no client-side data fetching):
 Demo data lives in `apps/web/src/demo/` and is never mixed with repository
 queries. Financial figures are illustrative and are not a replacement for
 accounting software.
+
+## Organisation and project portfolio (Phase 2)
+
+With `NEXT_PUBLIC_APP_MODE=live`, the same routes render real organisation data
+read from the API and the Neon database. In `presentation` mode they continue to
+render demo data, so the two paths never mix.
+
+### Web routes (live mode)
+
+| Route | View |
+| --- | --- |
+| `/dashboard` | Portfolio dashboard (totals, budget, attention list, recent projects) |
+| `/projects` | Project register with search and status filter, plus project creation |
+| `/projects/[projectId]` | Project detail: edit, location, team, archive |
+| `/team` | Staff directory, roles, and invitations |
+| `/settings` | Organisation profile and counts |
+| `/invitations/accept` | Public one-time invitation acceptance (no session required) |
+| `/sign-in` | Credentials sign-in for the live application |
+
+Each live view resolves the session server-side, asks the API for data, and hides
+controls the viewer's role cannot use. Hiding a control is a convenience only —
+the API independently enforces the permission and returns the caller's only
+visible organisation scope.
+
+### API surface (live mode)
+
+| Area | Endpoints |
+| --- | --- |
+| Authentication | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Organisation | `GET /organisations/current`, `PATCH /organisations/current` |
+| Staff | `GET /members`, `PATCH /members/:membershipId`, `DELETE /members/:membershipId` |
+| Invitations | `GET /invitations`, `POST /invitations`, `POST /invitations/accept`, `DELETE /invitations/:invitationId` |
+| Projects | `GET /projects`, `POST /projects`, `GET /projects/:projectId`, `PATCH /projects/:projectId`, `DELETE /projects/:projectId` |
+| Project team | `GET|POST /projects/:projectId/team`, `DELETE /projects/:projectId/team/:membershipId` |
+| Portfolio | `GET /portfolio/summary` |
+| Health | `GET /health`, `GET /health/ready` |
+
+Every protected route requires a bearer token and the caller's organisation
+(`X-Organisation-Id`), validated against their memberships. See
+`docs/adr/0002-multi-tenancy-and-authorization.md` and
+`docs/architecture.md`.
+
+### Demo sign-in credentials (seeded)
+
+`pnpm db:seed` creates one fictional organisation — "Demo Development Co." — with
+these accounts, all sharing the password `DemoPassw0rd!`:
+
+| Email | Role |
+| --- | --- |
+| `owner@example.com` | Owner |
+| `admin@example.com` | Admin |
+| `manager@example.com` | Project manager |
+| `member@example.com` | Member |
+| `viewer@example.com` | Viewer (read-only) |
+| `contractor@example.com` | Contractor |
+| `client@example.com` | Client |
+
+The seed is idempotent and is fictional demo data, not customer data.
+
 

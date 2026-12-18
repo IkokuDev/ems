@@ -30,10 +30,14 @@ for Preview and Production.
 | `NEXT_PUBLIC_APP_URL` | Public URL of the web deployment. |
 | `NEXT_PUBLIC_API_URL` | Public URL of the Render API. |
 | `NEXT_PUBLIC_APP_MODE` | `presentation` for the demo, `live` for production. |
+| `AUTH_SECRET` | Live mode only. Must match the API's `AUTH_SECRET`: it encrypts the Auth.js session cookie and the API verifies the same token. |
 | `NODE_ENV` | Managed by Vercel; do not override. |
 
-Do **not** put API secrets, `DATABASE_URL`, `AUTH_SECRET`, or AWS credentials in
-the web project. The web app only receives `NEXT_PUBLIC_*` values.
+In `presentation` mode the app renders demo data and needs no secret. In `live`
+mode `AUTH_SECRET` is required and must equal the API's value — but nothing else
+crosses over: the web project must **never** receive `DATABASE_URL`, AWS
+credentials, or any other API secret. The web app only ever talks to the API over
+HTTP.
 
 ## Continuous updates from GitHub
 

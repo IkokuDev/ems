@@ -1,9 +1,7 @@
-import Link from "next/link";
+import { Fragment } from "react";
 import {
   Avatar,
-  Badge,
   Card,
-  ProgressBar,
   SectionHeading,
   StatCard,
   Table,
@@ -13,169 +11,149 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@ems/ui";
-import { DemoBanner } from "@/components/demo-banner";
+import { AccessNotice } from "@/components/access-notice";
+import { InvitationStatusBadge, MembershipRoleBadge } from "@/components/live-status";
 import { PageHeader } from "@/components/page-header";
-import { demoProjects, demoTeam, getProject, teamMemberName } from "@/demo";
+import { dateOnly, fetchInvitations, fetchMembers } from "@/lib/api";
+import { webEnv } from "@/lib/env";
+import { formatDate, formatNumber } from "@/lib/format";
+import { hasPermission, requireLiveSession } from "@/lib/session";
+import {
+  CreateInvitationForm,
+  EditMemberForm,
+  RemoveMemberButton,
+  RevokeInvitationButton,
+} from "../_live/team-forms";
+import { DemoTeamPage } from "./demo-team";
 
 export const metadata = {
-  title: "Team and responsibility — Estate Developer–Client Platform",
+  title: "Team — Estate Developer–Client Platform",
 };
 
 export default function TeamPage() {
-  const departments = Array.from(new Set(demoTeam.map((member) => member.department)));
-  const managers = demoProjects.map((project) => ({
-    project,
-    manager: teamMemberName(project.managerId),
-  }));
-  const averageUtilisation = Math.round(
-    demoTeam.reduce((sum, member) => sum + member.utilisationPercent, 0) / demoTeam.length,
-  );
+  if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
+    return <DemoTeamPage />;
+  }
+
+  return <LiveTeam />;
+}
+
+function lastSeen(value: string | null): string {
+  const day = dateOnly(value);
+  return day ? formatDate(day) : "Never";
+}
+
+async function LiveTeam() {
+  const session = await requireLiveSession();
+
+  if (!hasPermission(session, "member:read")) {
+    return <AccessNotice scope="the staff directory" />;
+  }
+
+  const [{ members, assignableRoles }, { invitations }] = await Promise.all([
+    fetchMembers(session),
+    fetchInvitations(session),
+  ]);
+
+  const canManage = hasPermission(session, "member:manage");
+  const canInvite = hasPermission(session, "member:invite");
+  const pending = invitations.filter((invitation) => invitation.status === "PENDING");
+  const ownerCount = members.filter((member) => member.role === "OWNER").length;
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow="Team and responsibility"
-        title="Who owns what"
-        description="Staff, roles, and project assignments. Responsibility is explicit so that every milestone, task, and approval has a named owner."
+        eyebrow="Staff directory"
+        title="People and access"
+        description="Everyone who can act in this organisation, the role that decides what they may do, and the invitations still waiting to be accepted."
       />
 
-      <DemoBanner />
-
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Members" value={formatNumber(members.length)} hint="Active memberships" />
         <StatCard
-          label="Staff records"
-          value={demoTeam.length}
-          hint={`${departments.length} departments`}
+          label="Pending invitations"
+          value={formatNumber(pending.length)}
+          hint="Not yet accepted"
         />
-        <StatCard
-          label="Active project managers"
-          value={new Set(demoProjects.map((project) => project.managerId)).size}
-          hint="Across the portfolio"
-        />
-        <StatCard
-          label="Average utilisation"
-          value={`${averageUtilisation}%`}
-          hint="Recorded allocation"
-        />
-        <StatCard
-          label="Projects with a named lead"
-          value={`${demoProjects.length}/${demoProjects.length}`}
-          hint="No unassigned projects"
-        />
+        <StatCard label="Owners" value={formatNumber(ownerCount)} hint="At least one is required" />
+        <StatCard label="Your role" value={session.role} hint="Decides what you can change" />
       </section>
 
       <section className="flex flex-col gap-4">
         <SectionHeading
-          eyebrow="Departments"
-          title="Organisation structure"
-          description="Departments group responsibilities and drive default project access for the teams that belong to them."
+          eyebrow="Members"
+          title="Staff and their organisation roles"
+          description="A person's organisation role applies everywhere. Project roles are set per project, further down each project's own page."
         />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {departments.map((department) => {
-            const members = demoTeam.filter((member) => member.department === department);
-            return (
-              <Card key={department} className="flex flex-col gap-3">
-                <h3 className="text-base font-semibold text-slate-900">{department}</h3>
-                <p className="text-xs text-slate-500">
-                  {members.length} {members.length === 1 ? "person" : "people"}
-                </p>
-                <ul className="flex flex-col gap-2">
-                  {members.map((member) => (
-                    <li key={member.id} className="flex items-center gap-3">
-                      <Avatar name={member.name} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-800">{member.name}</p>
-                        <p className="truncate text-xs text-slate-500">{member.jobTitle}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
 
-      <section className="flex flex-col gap-4">
-        <SectionHeading
-          eyebrow="Roster"
-          title="Staff, roles, and assignments"
-          description="Platform roles determine what a person can see and change. Hiding a button is never the only control — the API enforces the same rules."
-        />
         <Card className="p-0">
           <Table>
             <TableHead>
               <TableRow>
-                <TableHeaderCell>Name</TableHeaderCell>
-                <TableHeaderCell>Department</TableHeaderCell>
-                <TableHeaderCell>Platform role</TableHeaderCell>
-                <TableHeaderCell>Assigned projects</TableHeaderCell>
-                <TableHeaderCell>Responsibility</TableHeaderCell>
-                <TableHeaderCell>Utilisation</TableHeaderCell>
+                <TableHeaderCell>Person</TableHeaderCell>
+                <TableHeaderCell>Organisation role</TableHeaderCell>
+                <TableHeaderCell>Job title</TableHeaderCell>
+                <TableHeaderCell>Last signed in</TableHeaderCell>
+                <TableHeaderCell>Actions</TableHeaderCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {demoTeam.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar name={member.name} size="sm" />
-                      <div>
-                        <p className="font-medium text-slate-800">{member.name}</p>
-                        <p className="text-xs text-slate-500">
-                          {member.jobTitle} · {member.baseLocation}
-                        </p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600">{member.department}</TableCell>
-                  <TableCell>
-                    <Badge tone={member.platformRole === "Owner" ? "info" : "neutral"}>
-                      {member.platformRole}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {member.projectIds.slice(0, 3).map((projectId) => {
-                        const project = getProject(projectId);
-                        if (!project) return null;
-                        return (
-                          <Link
-                            key={projectId}
-                            href={`/projects/${projectId}`}
-                            className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-200"
-                          >
-                            {project.code}
-                          </Link>
-                        );
-                      })}
-                      {member.projectIds.length > 3 ? (
-                        <span className="px-1 text-xs text-slate-400">
-                          +{member.projectIds.length - 3}
-                        </span>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                  <TableCell className="max-w-xs text-xs text-slate-500">
-                    {member.responsibilities.join(" · ")}
-                  </TableCell>
-                  <TableCell className="w-32">
-                    <ProgressBar
-                      value={member.utilisationPercent}
-                      tone={
-                        member.utilisationPercent >= 95
-                          ? "danger"
-                          : member.utilisationPercent >= 85
-                            ? "warning"
-                            : "brand"
-                      }
-                    />
-                    <span className="mt-1 block text-xs tabular-nums text-slate-500">
-                      {member.utilisationPercent}%
-                    </span>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {members.map((member) => {
+                const isSelf = member.userId === session.userId;
+                const displayName = member.user.name ?? member.user.email;
+
+                return (
+                  <Fragment key={member.id}>
+                    <TableRow>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar name={displayName} size="sm" />
+                          <div>
+                            <p className="font-medium text-slate-800">
+                              {displayName}
+                              {isSelf ? (
+                                <span className="ml-2 text-xs text-slate-400">You</span>
+                              ) : null}
+                            </p>
+                            <p className="text-xs text-slate-500">{member.user.email}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <MembershipRoleBadge role={member.role} />
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-600">
+                        {member.jobTitle ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-600">
+                        {lastSeen(member.user.lastSignedInAt)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {canManage && !isSelf ? (
+                          <RemoveMemberButton membershipId={member.id} memberName={displayName} />
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={5}>
+                          <details>
+                            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                              Change {displayName}&rsquo;s role or job title
+                            </summary>
+                            <div className="mt-3">
+                              <EditMemberForm member={member} assignableRoles={assignableRoles} />
+                            </div>
+                          </details>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
             </TableBody>
           </Table>
         </Card>
@@ -183,40 +161,65 @@ export default function TeamPage() {
 
       <section className="flex flex-col gap-4">
         <SectionHeading
-          eyebrow="Project leadership"
-          title="Named accountability per project"
-          description="Every project has one accountable manager, supported by a named team."
+          eyebrow="Invitations"
+          title="Invite someone to this organisation"
+          description="An invitation sets the role the person will hold. The accept link is shown once; only a hash of it is stored."
         />
+
+        {canInvite ? (
+          <Card>
+            <CreateInvitationForm assignableRoles={assignableRoles} />
+          </Card>
+        ) : (
+          <Card className="text-sm text-slate-600">
+            Your role can view the directory but cannot invite people.
+          </Card>
+        )}
+
         <Card className="p-0">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Project</TableHeaderCell>
-                <TableHeaderCell>Manager</TableHeaderCell>
-                <TableHeaderCell>Team size</TableHeaderCell>
-                <TableHeaderCell>Location</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {managers.map(({ project, manager }) => (
-                <TableRow key={project.id}>
-                  <TableCell>
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="font-medium text-slate-900 hover:text-brand-700"
-                    >
-                      {project.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-sm">{manager}</TableCell>
-                  <TableCell className="text-sm text-slate-500">{project.teamIds.length}</TableCell>
-                  <TableCell className="text-sm text-slate-500">
-                    {project.location.city}, {project.location.region}
-                  </TableCell>
+          {invitations.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No invitations have been created for this organisation.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Email</TableHeaderCell>
+                  <TableHeaderCell>Role</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Expires</TableHeaderCell>
+                  <TableHeaderCell>Actions</TableHeaderCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHead>
+              <TableBody>
+                {invitations.map((invitation) => (
+                  <TableRow key={invitation.id}>
+                    <TableCell className="font-medium text-slate-800">{invitation.email}</TableCell>
+                    <TableCell>
+                      <MembershipRoleBadge role={invitation.role} />
+                    </TableCell>
+                    <TableCell>
+                      <InvitationStatusBadge status={invitation.status} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {formatDate(invitation.expiresAt.slice(0, 10))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canInvite && invitation.status === "PENDING" ? (
+                        <RevokeInvitationButton
+                          invitationId={invitation.id}
+                          email={invitation.email}
+                        />
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </Card>
       </section>
     </div>

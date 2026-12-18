@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  Badge,
   Card,
-  ProgressBar,
+  SectionHeading,
   StatCard,
   Table,
   TableBody,
@@ -12,304 +11,210 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@ems/ui";
-import { DemoBanner } from "@/components/demo-banner";
+import { AccessNotice } from "@/components/access-notice";
+import { ProjectHealthBadge, ProjectStatusBadge } from "@/components/live-status";
 import { PageHeader } from "@/components/page-header";
 import {
-  DelayPill,
-  MilestoneStatusPill,
-  ProjectHealthPill,
-  ProjectStatusPill,
-  TaskStatusPill,
-} from "@/components/status-pill";
+  decimalToNumber,
+  fetchMembers,
+  fetchProject,
+  fetchProjectTeam,
+  isApiError,
+} from "@/lib/api";
+import type { MemberRecord } from "@/lib/api";
+import { webEnv } from "@/lib/env";
+import { formatCurrencyFull, formatDate, formatNumber } from "@/lib/format";
+import { PROJECT_ROLE_LABELS, PROJECT_TYPE_LABELS } from "@/lib/labels";
+import { hasPermission, requireLiveSession } from "@/lib/session";
 import {
-  getClients,
-  getMilestones,
-  getNextMilestone,
-  getProgressUpdates,
-  getProject,
-  getReports,
-  getTasks,
-  getTeamMember,
-  teamMemberName,
-} from "@/demo";
-import { formatCurrency, formatDate } from "@/lib/format";
+  ArchiveProjectButton,
+  AssignProjectMemberForm,
+  EditProjectForm,
+  RemoveProjectMemberButton,
+} from "../../_live/project-forms";
+import { DemoProjectDetail } from "./demo-project";
 
-export default async function ProjectDetailPage({
-  params,
-}: {
-  params: Promise<{ projectId: string }>;
-}) {
+export const metadata = {
+  title: "Project — Estate Developer–Client Platform",
+};
+
+export default function ProjectDetailPage({ params }: { params: Promise<{ projectId: string }> }) {
+  if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
+    return <DemoProjectDetail params={params} />;
+  }
+
+  return <LiveProjectDetail params={params} />;
+}
+
+function detailLine(label: string, value: string | null): string {
+  return value === null || value === "" ? `${label}: —` : `${label}: ${value}`;
+}
+
+async function LiveProjectDetail({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  const project = getProject(projectId);
-  if (!project) notFound();
+  const session = await requireLiveSession();
 
-  const milestones = getMilestones(project.id);
-  const tasks = getTasks(project.id);
-  const team = project.teamIds
-    .map((memberId) => getTeamMember(memberId))
-    .filter((member) => member !== undefined);
-  const clients = getClients(project.id);
-  const updates = getProgressUpdates(project.id).slice(0, 3);
-  const reports = getReports(project.id).slice(0, 4);
-  const nextMilestone = getNextMilestone(project.id);
+  if (!hasPermission(session, "project:read")) {
+    return <AccessNotice scope="project records" />;
+  }
+
+  const result = await fetchProject(session, projectId).catch((error: unknown) => {
+    if (isApiError(error) && error.status === 404) {
+      notFound();
+    }
+    throw error;
+  });
+  const { project } = result;
+
+  const canUpdate = hasPermission(session, "project:update");
+  const canDelete = hasPermission(session, "project:delete");
+  const canReadMembers = hasPermission(session, "member:read");
+
+  const { members: team } = await fetchProjectTeam(session, projectId);
+  const organisationMembers: MemberRecord[] = canReadMembers
+    ? (await fetchMembers(session)).members
+    : [];
+
+  const candidates = organisationMembers
+    .filter((member) => !team.some((entry) => entry.userId === member.user.id))
+    .map((member) => ({
+      userId: member.user.id,
+      label: member.user.name ?? member.user.email,
+    }));
+
+  const address = [project.addressLine, project.city, project.region, project.country]
+    .filter((part): part is string => Boolean(part))
+    .join(", ");
 
   return (
     <div className="flex flex-col gap-8">
+      <div>
+        <Link href="/projects" className="text-sm font-medium text-brand-700 hover:underline">
+          ← Back to projects
+        </Link>
+      </div>
+
       <PageHeader
-        eyebrow={`${project.code} · ${project.location.city}, ${project.location.region}`}
+        eyebrow={project.code ? `Project ${project.code}` : "Project"}
         title={project.name}
-        description={project.summary}
+        description={`${PROJECT_TYPE_LABELS[project.type]} · ${address || "Location not recorded"}`}
         actions={
           <>
-            <Link
-              href={`/projects/${project.id}/timeline`}
-              className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
-            >
-              Open timeline
-            </Link>
-            <Link
-              href="/projects"
-              className="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
-            >
-              Back to portfolio
-            </Link>
+            <ProjectStatusBadge status={project.status} />
+            <ProjectHealthBadge health={project.health} />
           </>
         }
       />
 
-      <DemoBanner />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <ProjectStatusPill status={project.status} />
-        <ProjectHealthPill health={project.health} />
-        <Badge tone="neutral">{project.unitCount} units</Badge>
-        <span className="text-xs text-slate-500">
-          {formatDate(project.startDate)} → {formatDate(project.targetCompletion)}
-        </span>
-      </div>
-
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Budget" value={formatCurrency(project.budget)} hint="Approved" />
-        <StatCard label="Committed" value={formatCurrency(project.committed)} hint="Awarded" />
-        <StatCard label="Spent" value={formatCurrency(project.spent)} hint="Certified" />
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Forecast to complete"
-          value={formatCurrency(project.forecastToComplete)}
-          hint={project.forecastToComplete > project.budget ? "Above budget" : "Within budget"}
+          label="Budget"
+          value={
+            project.budgetAmount === null
+              ? "—"
+              : formatCurrencyFull(decimalToNumber(project.budgetAmount) ?? 0, project.currency)
+          }
+          hint={project.currency}
         />
-        <StatCard label="Units" value={project.unitCount} hint="Recorded units" />
+        <StatCard label="Project team" value={formatNumber(team.length)} hint="Named people" />
         <StatCard
-          label="Next milestone"
-          value={nextMilestone ? `${nextMilestone.weightPercent}%` : "—"}
-          hint={nextMilestone ? nextMilestone.name : "All complete"}
+          label="Start"
+          value={project.startDate ? formatDate(project.startDate) : "—"}
+          hint={detailLine("Manager", project.manager?.name ?? project.manager?.email ?? null)}
+        />
+        <StatCard
+          label="Target completion"
+          value={project.targetCompletionDate ? formatDate(project.targetCompletionDate) : "—"}
+          hint={
+            project.actualCompletionDate
+              ? `Completed ${formatDate(project.actualCompletionDate)}`
+              : "In progress"
+          }
         />
       </section>
 
-      <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Physical progress</h2>
-          <span className="text-sm tabular-nums text-slate-500">{project.progressPercent}%</span>
-        </div>
-        <ProgressBar
-          value={project.progressPercent}
-          tone={project.health === "delayed" ? "danger" : "brand"}
-        />
-        <p className="text-xs text-slate-500">
-          Project manager: {teamMemberName(project.managerId)} · {team.length} team members assigned
-          · Location {project.location.coordinates.lat}, {project.location.coordinates.lng}
-        </p>
-      </Card>
+      {project.description ? (
+        <Card className="text-sm text-slate-600">{project.description}</Card>
+      ) : null}
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-0">
-          <div className="border-b border-slate-100 px-6 py-4">
-            <h2 className="text-base font-semibold text-slate-900">Milestones</h2>
-          </div>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Milestone</TableHeaderCell>
-                <TableHeaderCell>Planned</TableHeaderCell>
-                <TableHeaderCell>Actual</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {milestones.map((milestone) => (
-                <TableRow key={milestone.id}>
-                  <TableCell className="font-medium text-slate-800">{milestone.name}</TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {formatDate(milestone.plannedDate)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {milestone.actualDate ? formatDate(milestone.actualDate) : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <MilestoneStatusPill status={milestone.status} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
-
-        <Card className="p-0">
-          <div className="border-b border-slate-100 px-6 py-4">
-            <h2 className="text-base font-semibold text-slate-900">Team and responsibility</h2>
-          </div>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Name</TableHeaderCell>
-                <TableHeaderCell>Role</TableHeaderCell>
-                <TableHeaderCell>Responsibility</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {team.map((member) => (
-                <TableRow key={member.id}>
-                  <TableCell className="font-medium text-slate-800">{member.name}</TableCell>
-                  <TableCell className="text-xs text-slate-500">{member.jobTitle}</TableCell>
-                  <TableCell className="text-xs text-slate-500">
-                    {member.responsibilities[0] ?? member.department}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Card>
-      </section>
-
-      <Card className="p-0">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <h2 className="text-base font-semibold text-slate-900">
-            Tasks, dependencies, and delays
-          </h2>
-          <span className="text-xs text-slate-500">
-            {tasks.filter((task) => task.delayDays > 0).length} delayed of {tasks.length}
-          </span>
-        </div>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>Task</TableHeaderCell>
-              <TableHeaderCell>Owner</TableHeaderCell>
-              <TableHeaderCell>Planned window</TableHeaderCell>
-              <TableHeaderCell>Depends on</TableHeaderCell>
-              <TableHeaderCell>Status</TableHeaderCell>
-              <TableHeaderCell>Schedule</TableHeaderCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {tasks.map((task) => {
-              const dependencies = task.dependsOn
-                .map((dependencyId) => tasks.find((item) => item.id === dependencyId)?.name)
-                .filter((name) => name !== undefined);
-              return (
-                <TableRow key={task.id}>
-                  <TableCell className="font-medium text-slate-800">
-                    {task.name}
-                    {task.delayReason ? (
-                      <span className="mt-1 block text-xs font-normal text-slate-500">
-                        {task.delayReason}
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">
-                    {teamMemberName(task.ownerId)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-slate-500">
-                    {formatDate(task.plannedStart)} → {formatDate(task.plannedEnd)}
-                  </TableCell>
-                  <TableCell className="text-xs text-slate-500">
-                    {dependencies.length > 0 ? dependencies.join(", ") : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <TaskStatusPill status={task.status} />
-                  </TableCell>
-                  <TableCell>
-                    <DelayPill days={task.delayDays} />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Card>
-
-      <section className="grid gap-6 lg:grid-cols-2">
-        <Card className="flex flex-col gap-4">
-          <h2 className="text-base font-semibold text-slate-900">Client and stakeholder access</h2>
-          {clients.length > 0 ? (
-            <ul className="flex flex-col gap-3">
-              {clients.map((client) => (
-                <li
-                  key={client.id}
-                  className="flex items-center justify-between border-b border-slate-100 pb-3 text-sm last:border-0 last:pb-0"
-                >
-                  <div>
-                    <p className="font-medium text-slate-800">{client.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {client.relationship} · access granted {formatDate(client.accessGrantedOn)}
-                    </p>
-                  </div>
-                  <Badge tone={client.invitationStatus === "active" ? "success" : "warning"}>
-                    {client.invitationStatus === "active" ? "Active" : "Invited"}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-500">
-              No clients are associated with this project yet.
-            </p>
-          )}
-          <Link href="/portal" className="text-sm font-medium text-brand-700 hover:underline">
-            Open client portal preview →
-          </Link>
-        </Card>
-
-        <Card className="flex flex-col gap-4">
-          <h2 className="text-base font-semibold text-slate-900">Reports</h2>
-          <ul className="flex flex-col gap-3">
-            {reports.map((report) => (
-              <li
-                key={report.id}
-                className="border-b border-slate-100 pb-3 last:border-0 last:pb-0"
-              >
-                <p className="text-sm font-medium text-slate-800">{report.title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {report.periodLabel} · prepared by {teamMemberName(report.preparedById)}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <Link href="/reports" className="text-sm font-medium text-brand-700 hover:underline">
-            Open reports view →
-          </Link>
-        </Card>
-      </section>
+      {canUpdate ? (
+        <section className="flex flex-col gap-4">
+          <SectionHeading
+            eyebrow="Project record"
+            title="Details, location, and schedule"
+            description="Location coordinates are stored together, or not at all. Budget amounts use the project's own currency."
+          />
+          <Card>
+            <EditProjectForm project={project} members={organisationMembers} />
+          </Card>
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">Recent site progress</h2>
-          <Link href="/progress" className="text-sm font-medium text-brand-700 hover:underline">
-            All progress updates →
-          </Link>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          {updates.map((update) => (
-            <Card key={update.id} className="flex flex-col gap-3">
-              <p className="text-sm font-semibold text-slate-900">{update.title}</p>
-              <p className="text-xs text-slate-500">
-                {formatDate(update.date)} · {update.weather} · {update.workforceOnSite} on site
-              </p>
-              <p className="text-sm text-slate-600">{update.summary}</p>
-              {update.sharedWithClient ? <Badge tone="success">Client visible</Badge> : null}
-            </Card>
-          ))}
-        </div>
+        <SectionHeading
+          eyebrow="Project team"
+          title="Who is on this project"
+          description="Project roles describe a person's part in a single project, separate from their organisation role."
+        />
+
+        <Card className="p-0">
+          {team.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No one is assigned to this project yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Name</TableHeaderCell>
+                  <TableHeaderCell>Project role</TableHeaderCell>
+                  <TableHeaderCell>Primary contact</TableHeaderCell>
+                  {canUpdate ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {team.map((member) => (
+                  <TableRow key={member.id}>
+                    <TableCell>
+                      <p className="font-medium text-slate-800">
+                        {member.user.name ?? member.user.email}
+                      </p>
+                      <p className="text-xs text-slate-500">{member.user.email}</p>
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      {PROJECT_ROLE_LABELS[member.projectRole]}
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      {member.isPrimary ? "Yes" : "No"}
+                    </TableCell>
+                    {canUpdate ? (
+                      <TableCell className="text-right">
+                        <RemoveProjectMemberButton member={member} />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        {canUpdate ? (
+          <Card>
+            <AssignProjectMemberForm projectId={project.id} candidates={candidates} />
+          </Card>
+        ) : null}
       </section>
+
+      {canDelete ? (
+        <section className="flex flex-col gap-3 border-t border-slate-200 pt-6">
+          <h2 className="text-sm font-semibold text-slate-900">Archive</h2>
+          <p className="text-sm text-slate-500">
+            Archiving removes the project from the portfolio. Records are retained, not deleted.
+          </p>
+          <ArchiveProjectButton projectId={project.id} projectName={project.name} />
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   Card,
-  ProgressBar,
   SectionHeading,
   StatCard,
   Table,
@@ -11,239 +10,164 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@ems/ui";
-import { DemoBanner } from "@/components/demo-banner";
+import { AccessNotice } from "@/components/access-notice";
+import { ProjectHealthBadge, ProjectStatusBadge } from "@/components/live-status";
 import { PageHeader } from "@/components/page-header";
-import { ProjectHealthPill, ProjectStatusPill } from "@/components/status-pill";
-import {
-  demoOrganisation,
-  demoProjects,
-  demoTeam,
-  getDelayedTasks,
-  getNextMilestone,
-  getProgressUpdates,
-  getReports,
-  portfolioTotals,
-  teamMemberName,
-} from "@/demo";
+import { fetchPortfolio } from "@/lib/api";
+import type { ProjectRecord } from "@/lib/api";
+import { webEnv } from "@/lib/env";
 import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { hasPermission, requireLiveSession } from "@/lib/session";
+import { DemoDashboard } from "./demo-dashboard";
 
 export const metadata = {
-  title: "Organisation dashboard — Estate Developer–Client Platform",
+  title: "Dashboard — Estate Developer–Client Platform",
 };
 
+/**
+ * The dashboard route.
+ *
+ * Presentation mode renders fictional demo data; live mode renders the signed-in
+ * organisation's real portfolio, which the API scopes to the caller's tenant.
+ */
 export default function DashboardPage() {
-  const totals = portfolioTotals();
-  const updates = getProgressUpdates().slice(0, 4);
-  const reports = getReports().slice(0, 4);
-  const watchlist = getDelayedTasks().slice(0, 6);
-  const departments = Array.from(new Set(demoTeam.map((member) => member.department)));
+  if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
+    return <DemoDashboard />;
+  }
+
+  return <LiveDashboard />;
+}
+
+function ProjectRows({ projects }: { projects: ProjectRecord[] }) {
+  return projects.map((project) => (
+    <TableRow key={project.id}>
+      <TableCell>
+        <Link
+          href={`/projects/${project.id}`}
+          className="font-medium text-slate-900 hover:text-brand-700"
+        >
+          {project.name}
+        </Link>
+        {project.code ? <span className="ml-2 text-xs text-slate-400">{project.code}</span> : null}
+      </TableCell>
+      <TableCell>
+        <ProjectStatusBadge status={project.status} />
+      </TableCell>
+      <TableCell>
+        <ProjectHealthBadge health={project.health} />
+      </TableCell>
+      <TableCell className="text-sm text-slate-600">
+        {project.manager ? (project.manager.name ?? project.manager.email) : "Unassigned"}
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+        {project.targetCompletionDate ? formatDate(project.targetCompletionDate) : "—"}
+      </TableCell>
+    </TableRow>
+  ));
+}
+
+async function LiveDashboard() {
+  const session = await requireLiveSession();
+
+  if (!hasPermission(session, "project:read")) {
+    return <AccessNotice scope="the portfolio dashboard" />;
+  }
+
+  const { summary, memberCount, attention, recent } = await fetchPortfolio(session);
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
         eyebrow="Organisation dashboard"
-        title={demoOrganisation.name}
-        description={`${demoOrganisation.tagline} Operating since ${demoOrganisation.foundedYear} · ${formatNumber(demoOrganisation.staffCount)} staff · ${demoOrganisation.headquarters}`}
+        title={session.organisation.name}
+        description={`Signed in as ${session.userName}. Every figure below is scoped to this organisation.`}
       />
 
-      <DemoBanner />
-
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Projects"
-          value={totals.projectCount}
-          hint={`${totals.activeCount} active`}
+          value={formatNumber(summary.totalProjects)}
+          hint={`${summary.openProjects} open`}
         />
-        <StatCard label="Units" value={formatNumber(totals.unitCount)} hint="Across all projects" />
         <StatCard
           label="Portfolio budget"
-          value={formatCurrency(totals.budget)}
-          hint="Approved budget"
+          value={formatCurrency(summary.totalBudget, summary.currency)}
+          hint="Across open projects"
         />
         <StatCard
-          label="Committed cost"
-          value={formatCurrency(totals.committed)}
-          hint="Awarded and contracted"
+          label="Team members"
+          value={formatNumber(memberCount)}
+          hint="In this organisation"
         />
         <StatCard
-          label="Spent to date"
-          value={formatCurrency(totals.spent)}
-          hint="Certified payments"
+          label="Needs attention"
+          value={formatNumber(attention.length)}
+          hint="At risk, delayed, or critical"
         />
-        <StatCard
-          label="Forecast to complete"
-          value={formatCurrency(totals.forecastToComplete)}
-          hint={`${totals.atRiskCount} projects at risk`}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Attention"
+          title="Projects needing attention"
+          description="Projects whose recorded health is at risk, delayed, or critical."
         />
+        <Card className="p-0">
+          {attention.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No project is currently flagged at risk, delayed, or critical.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Project</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Health</TableHeaderCell>
+                  <TableHeaderCell>Manager</TableHeaderCell>
+                  <TableHeaderCell>Target</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                <ProjectRows projects={attention} />
+              </TableBody>
+            </Table>
+          )}
+        </Card>
       </section>
 
       <section className="flex flex-col gap-4">
         <SectionHeading
           eyebrow="Portfolio"
-          title="Project health at a glance"
-          description="Every project carries a status, a health indicator, and a next milestone so leadership can see where attention is required."
+          title="Recently updated projects"
+          description="The projects with the most recent changes, newest first."
         />
         <Card className="p-0">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Project</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-                <TableHeaderCell>Health</TableHeaderCell>
-                <TableHeaderCell>Progress</TableHeaderCell>
-                <TableHeaderCell>Next milestone</TableHeaderCell>
-                <TableHeaderCell>Manager</TableHeaderCell>
-                <TableHeaderCell>Target</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {demoProjects.map((project) => {
-                const nextMilestone = getNextMilestone(project.id);
-                return (
-                  <TableRow key={project.id}>
-                    <TableCell>
-                      <Link
-                        href={`/projects/${project.id}`}
-                        className="font-medium text-slate-900 hover:text-brand-700"
-                      >
-                        {project.name}
-                      </Link>
-                      <span className="ml-2 text-xs text-slate-400">{project.code}</span>
-                    </TableCell>
-                    <TableCell>
-                      <ProjectStatusPill status={project.status} />
-                    </TableCell>
-                    <TableCell>
-                      <ProjectHealthPill health={project.health} />
-                    </TableCell>
-                    <TableCell className="w-40">
-                      <ProgressBar value={project.progressPercent} />
-                      <span className="mt-1 block text-xs tabular-nums text-slate-500">
-                        {project.progressPercent}%
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-xs text-slate-500">
-                      {nextMilestone
-                        ? `${nextMilestone.name} · ${formatDate(nextMilestone.plannedDate)}`
-                        : "All milestones complete"}
-                    </TableCell>
-                    <TableCell className="text-sm">{teamMemberName(project.managerId)}</TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">
-                      {formatDate(project.targetCompletion)}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          {recent.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No projects yet.{" "}
+              <Link href="/projects" className="font-medium text-brand-700 hover:underline">
+                Add the first project
+              </Link>
+              .
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Project</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Health</TableHeaderCell>
+                  <TableHeaderCell>Manager</TableHeaderCell>
+                  <TableHeaderCell>Target</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                <ProjectRows projects={recent} />
+              </TableBody>
+            </Table>
+          )}
         </Card>
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-2">
-        <Card className="flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">Delivery watchlist</h2>
-            <span className="text-xs text-slate-500">{watchlist.length} delayed tasks</span>
-          </div>
-          <ul className="flex flex-col gap-3">
-            {watchlist.map((task) => (
-              <li
-                key={task.id}
-                className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-800">{task.name}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {task.delayReason ?? "Delay reason not recorded"}
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-400">{teamMemberName(task.ownerId)}</p>
-                </div>
-                <span className="shrink-0 rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-medium text-rose-800">
-                  +{task.delayDays}d
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <div className="flex flex-col gap-6">
-          <Card className="flex flex-col gap-4">
-            <h2 className="text-base font-semibold text-slate-900">Teams and responsibility</h2>
-            <ul className="flex flex-col gap-2">
-              {departments.map((department) => {
-                const members = demoTeam.filter((member) => member.department === department);
-                return (
-                  <li key={department} className="flex items-center justify-between text-sm">
-                    <span className="text-slate-700">{department}</span>
-                    <span className="text-slate-500">
-                      {members.length} {members.length === 1 ? "person" : "people"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            <Link href="/team" className="text-sm font-medium text-brand-700 hover:underline">
-              Open team and responsibility view →
-            </Link>
-          </Card>
-
-          <Card className="flex flex-col gap-4">
-            <h2 className="text-base font-semibold text-slate-900">Reports</h2>
-            <ul className="flex flex-col gap-3">
-              {reports.map((report) => (
-                <li
-                  key={report.id}
-                  className="border-b border-slate-100 pb-3 last:border-0 last:pb-0"
-                >
-                  <p className="text-sm font-medium text-slate-800">{report.title}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {report.periodLabel} · {report.status.replace(/_/g, " ")}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <Link href="/reports" className="text-sm font-medium text-brand-700 hover:underline">
-              Open reports view →
-            </Link>
-          </Card>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <SectionHeading
-          eyebrow="Site activity"
-          title="Latest progress updates"
-          description="Site teams record progress against the programme. Updates marked as shared also appear in the client portal."
-        />
-        <div className="grid gap-4 md:grid-cols-2">
-          {updates.map((update) => {
-            const project = demoProjects.find((item) => item.id === update.projectId);
-            return (
-              <Card key={update.id} className="flex flex-col gap-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{update.title}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {project?.name ?? "Unknown project"} · {formatDate(update.date)}
-                    </p>
-                  </div>
-                  {update.sharedWithClient ? (
-                    <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                      Client visible
-                    </span>
-                  ) : null}
-                </div>
-                <p className="text-sm text-slate-600">{update.summary}</p>
-                <Link
-                  href="/progress"
-                  className="text-sm font-medium text-brand-700 hover:underline"
-                >
-                  View all progress updates →
-                </Link>
-              </Card>
-            );
-          })}
-        </div>
       </section>
     </div>
   );

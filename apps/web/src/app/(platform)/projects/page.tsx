@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { PROJECT_STATUSES } from "@ems/domain";
+import type { ProjectStatus } from "@ems/domain";
 import {
-  Badge,
+  Button,
   Card,
-  ProgressBar,
   SectionHeading,
-  StatCard,
   Table,
   TableBody,
   TableCell,
@@ -12,170 +12,130 @@ import {
   TableHeaderCell,
   TableRow,
 } from "@ems/ui";
-import { DemoBanner } from "@/components/demo-banner";
+import { AccessNotice } from "@/components/access-notice";
+import { ProjectHealthBadge, ProjectStatusBadge } from "@/components/live-status";
+import { Field, inputClass, selectClass } from "@/components/form";
 import { PageHeader } from "@/components/page-header";
-import { ProjectHealthPill, ProjectStatusPill } from "@/components/status-pill";
-import { demoProjects, getNextMilestone, portfolioTotals, teamMemberName } from "@/demo";
-import { formatCurrency, formatDate, formatNumber } from "@/lib/format";
+import { decimalToNumber, fetchMembers, fetchProjects } from "@/lib/api";
+import { webEnv } from "@/lib/env";
+import { formatCurrencyFull, formatDate } from "@/lib/format";
+import { PROJECT_STATUS_LABELS } from "@/lib/labels";
+import { hasPermission, requireLiveSession } from "@/lib/session";
+import { CreateProjectForm } from "../_live/project-forms";
+import { DemoProjectsPage } from "./demo-projects";
 
 export const metadata = {
-  title: "Project portfolio — Estate Developer–Client Platform",
+  title: "Projects — Estate Developer–Client Platform",
 };
 
-const PROJECT_TYPE_LABELS: Record<string, string> = {
-  residential: "Residential",
-  mixed_use: "Mixed use",
-  commercial: "Commercial",
-  industrial: "Industrial",
-};
+export default async function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ search?: string; status?: string }>;
+}) {
+  if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
+    return <DemoProjectsPage />;
+  }
 
-export default function ProjectsPage() {
-  const totals = portfolioTotals();
+  return <LiveProjects searchParams={searchParams} />;
+}
+
+function isProjectStatus(value: string | undefined): value is ProjectStatus {
+  return value !== undefined && (PROJECT_STATUSES as readonly string[]).includes(value);
+}
+
+function projectLocation(city: string | null, region: string | null): string {
+  const parts = [city, region].filter((part): part is string => Boolean(part));
+  return parts.length === 0 ? "—" : parts.join(", ");
+}
+
+async function LiveProjects({
+  searchParams,
+}: {
+  searchParams: Promise<{ search?: string; status?: string }>;
+}) {
+  const session = await requireLiveSession();
+
+  if (!hasPermission(session, "project:read")) {
+    return <AccessNotice scope="the project portfolio" />;
+  }
+
+  const params = await searchParams;
+
+  const search = params.search?.trim() ?? "";
+  const status = isProjectStatus(params.status) ? params.status : undefined;
+
+  const [{ projects }, { members }] = await Promise.all([
+    fetchProjects(session, { search: search || undefined, status }),
+    fetchMembers(session),
+  ]);
+
+  const currency = projects[0]?.currency ?? "NGN";
+  const canCreate = hasPermission(session, "project:create");
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        eyebrow="Project portfolio"
-        title="Every development in one portfolio"
-        description="Projects, locations, phases, and units are recorded once. The same records drive the internal dashboards, the site updates, and the client portal."
+        eyebrow="Portfolio"
+        title="Projects"
+        description="Every development in this organisation, with its location, budget, and named manager."
       />
 
-      <DemoBanner />
+      <form method="get" className="flex flex-wrap items-end gap-3">
+        <Field label="Search" htmlFor="search" className="w-full sm:w-64">
+          <input
+            id="search"
+            name="search"
+            defaultValue={search}
+            className={inputClass}
+            placeholder="Name, code, or city"
+          />
+        </Field>
+        <Field label="Status" htmlFor="status" className="w-full sm:w-48">
+          <select id="status" name="status" defaultValue={status ?? ""} className={selectClass}>
+            <option value="">All statuses</option>
+            {PROJECT_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {PROJECT_STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Button type="submit" variant="secondary">
+          Apply filters
+        </Button>
+      </form>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Projects"
-          value={totals.projectCount}
-          hint={`${totals.activeCount} active`}
-        />
-        <StatCard
-          label="Units in development"
-          value={formatNumber(totals.unitCount)}
-          hint="Residential and commercial"
-        />
-        <StatCard
-          label="Budget under management"
-          value={formatCurrency(totals.budget)}
-          hint="Approved budget"
-        />
-        <StatCard
-          label="Projects at risk or delayed"
-          value={totals.atRiskCount}
-          hint="Require leadership attention"
-        />
-      </section>
-
-      <section className="flex flex-col gap-4">
-        <SectionHeading
-          eyebrow="Portfolio"
-          title="Projects"
-          description="Open a project to see its schedule, tasks, team, documents, reports, and financial checkpoints."
-        />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {demoProjects.map((project) => {
-            const nextMilestone = getNextMilestone(project.id);
-            return (
-              <Card key={project.id} className="flex flex-col gap-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                      {project.code}
-                    </p>
-                    <h3 className="mt-1 text-base font-semibold text-slate-900">
-                      <Link href={`/projects/${project.id}`} className="hover:text-brand-700">
-                        {project.name}
-                      </Link>
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {project.location.city}, {project.location.region} ·{" "}
-                      {PROJECT_TYPE_LABELS[project.type] ?? project.type}
-                    </p>
-                  </div>
-                  <Badge tone="neutral">{formatNumber(project.unitCount)} units</Badge>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <ProjectStatusPill status={project.status} />
-                  <ProjectHealthPill health={project.health} />
-                </div>
-
-                <p className="text-sm text-slate-600">{project.summary}</p>
-
-                <ProgressBar value={project.progressPercent} label="Physical progress" />
-
-                <dl className="grid grid-cols-2 gap-3 text-xs">
-                  <div>
-                    <dt className="text-slate-500">Budget</dt>
-                    <dd className="font-medium text-slate-800">{formatCurrency(project.budget)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Committed</dt>
-                    <dd className="font-medium text-slate-800">
-                      {formatCurrency(project.committed)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Manager</dt>
-                    <dd className="font-medium text-slate-800">
-                      {teamMemberName(project.managerId)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-slate-500">Target completion</dt>
-                    <dd className="font-medium text-slate-800">
-                      {formatDate(project.targetCompletion)}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  {nextMilestone ? (
-                    <>
-                      Next milestone:{" "}
-                      <span className="font-medium text-slate-700">{nextMilestone.name}</span> ·{" "}
-                      {formatDate(nextMilestone.plannedDate)}
-                    </>
-                  ) : (
-                    "All milestones complete"
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-3 text-sm font-medium text-brand-700">
-                  <Link href={`/projects/${project.id}`} className="hover:underline">
-                    Project detail →
-                  </Link>
-                  <Link href={`/projects/${project.id}/timeline`} className="hover:underline">
-                    Timeline →
-                  </Link>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
+      {canCreate ? <CreateProjectForm members={members} currency={currency} /> : null}
 
       <section className="flex flex-col gap-4">
         <SectionHeading
-          eyebrow="Commercial checkpoints"
-          title="Portfolio financial summary"
-          description="High-level commercial visibility for leadership. This is not a replacement for the organisation's accounting system."
+          eyebrow="Register"
+          title={projects.length === 1 ? "1 project" : `${projects.length} projects`}
+          description="Projects are listed newest first. Open a project to edit its location, schedule, and team."
         />
+
         <Card className="p-0">
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Project</TableHeaderCell>
-                <TableHeaderCell>Budget</TableHeaderCell>
-                <TableHeaderCell>Committed</TableHeaderCell>
-                <TableHeaderCell>Spent</TableHeaderCell>
-                <TableHeaderCell>Forecast to complete</TableHeaderCell>
-                <TableHeaderCell>Variance</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {demoProjects.map((project) => {
-                const variance = project.forecastToComplete - project.budget;
-                return (
+          {projects.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No project matches this view. Clear the filters, or add a project above.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Project</TableHeaderCell>
+                  <TableHeaderCell>Type</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Health</TableHeaderCell>
+                  <TableHeaderCell>Location</TableHeaderCell>
+                  <TableHeaderCell>Budget</TableHeaderCell>
+                  <TableHeaderCell>Manager</TableHeaderCell>
+                  <TableHeaderCell>Target</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {projects.map((project) => (
                   <TableRow key={project.id}>
                     <TableCell>
                       <Link
@@ -184,28 +144,45 @@ export default function ProjectsPage() {
                       >
                         {project.name}
                       </Link>
+                      {project.code ? (
+                        <span className="ml-2 text-xs text-slate-400">{project.code}</span>
+                      ) : null}
                     </TableCell>
-                    <TableCell>{formatCurrency(project.budget)}</TableCell>
-                    <TableCell>{formatCurrency(project.committed)}</TableCell>
-                    <TableCell>{formatCurrency(project.spent)}</TableCell>
-                    <TableCell>{formatCurrency(project.forecastToComplete)}</TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      {project.type.replace(/_/g, " ")}
+                    </TableCell>
                     <TableCell>
-                      <span
-                        className={
-                          variance > 0
-                            ? "font-medium text-rose-700"
-                            : "font-medium text-emerald-700"
-                        }
-                      >
-                        {variance > 0 ? "+" : ""}
-                        {formatCurrency(variance)}
-                      </span>
+                      <ProjectStatusBadge status={project.status} />
+                    </TableCell>
+                    <TableCell>
+                      <ProjectHealthBadge health={project.health} />
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      {projectLocation(project.city, project.region)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {project.budgetAmount === null
+                        ? "—"
+                        : formatCurrencyFull(
+                            decimalToNumber(project.budgetAmount) ?? 0,
+                            project.currency,
+                          )}
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      {project.manager
+                        ? (project.manager.name ?? project.manager.email)
+                        : "Unassigned"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {project.targetCompletionDate
+                        ? formatDate(project.targetCompletionDate)
+                        : "—"}
                     </TableCell>
                   </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </Card>
       </section>
     </div>

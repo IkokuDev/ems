@@ -1,8 +1,10 @@
-// Estate Developer–Client Platform — initial Prisma schema.
+// Estate Developer–Client Platform — Prisma schema.
 //
-// Phase 0 establishes the multi-tenant foundation: organisations, users,
-// organisation memberships, and append-only audit events. Later phases add
-// projects, schedules, documents, financials, reports, and the client portal.
+// Phase 0 established the multi-tenant foundation: organisations, users,
+// organisation memberships, and append-only audit events.
+// Phase 2 adds the organisation profile, staff invitations, projects, project
+// locations, and project teams. Later phases add schedules, documents,
+// financials, reports, and the client portal.
 //
 // Multi-tenancy rule: every tenant-owned record is scoped to an organisationId,
 // directly or through a securely enforced relationship.
@@ -11,9 +13,13 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// `url` is the pooled connection (Neon's PgBouncer endpoint) used by the API at
+// runtime. `directUrl` is the unpooled connection, which Prisma Migrate must use
+// because transaction-mode pooling does not support session-level statements.
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 /// Organisation-level role. Determines the baseline permission set; finer
@@ -28,15 +34,71 @@ enum MembershipRole {
   CONTRACTOR
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum ProjectType {
+  RESIDENTIAL
+  COMMERCIAL
+  MIXED_USE
+  INDUSTRIAL
+  LOGISTICS
+  RETAIL
+  HOSPITALITY
+  CIVIC
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectHealth {
+  ON_TRACK
+  AT_RISK
+  DELAYED
+  CRITICAL
+}
+
+/// Assignment of a person to a project. Separate from MembershipRole: an
+/// organisation role says what someone may do, a project role says what they
+/// are responsible for on one development.
+enum ProjectRole {
+  PROJECT_MANAGER
+  DESIGN_LEAD
+  SITE_SUPERVISOR
+  QUANTITY_SURVEYOR
+  FINANCE
+  SALES
+  CLIENT_STAKEHOLDER
+  CONSULTANT
+}
+
 model Organisation {
-  id        String    @id @default(cuid())
-  name      String
-  slug      String    @unique
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  website     String?
+  city        String?
+  region      String?
+  country     String?
+  currency    String    @default("NGN")
+  timezone    String    @default("Africa/Lagos")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 
   memberships OrganisationMembership[]
+  invitations Invitation[]
+  projects    Project[]
   auditEvents AuditEvent[]
 
   @@map("organisations")
@@ -48,11 +110,17 @@ model User {
   name          String?
   passwordHash  String?
   emailVerified DateTime?
+  lastSignedInAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   deletedAt     DateTime?
 
-  memberships OrganisationMembership[]
+  memberships        OrganisationMembership[]
+  projectMemberships ProjectMembership[]
+  managedProjects    Project[]            @relation("ProjectManager")
+  createdProjects    Project[]            @relation("ProjectCreator")
+  sentInvitations    Invitation[]         @relation("InvitationSender")
+  acceptedInvitations Invitation[]        @relation("InvitationAcceptor")
 
   @@map("users")
 }
@@ -64,6 +132,7 @@ model OrganisationMembership {
   organisationId String
   userId         String
   role           MembershipRole @default(MEMBER)
+  jobTitle       String?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   deletedAt      DateTime?
@@ -75,6 +144,93 @@ model OrganisationMembership {
   @@index([organisationId])
   @@index([userId])
   @@map("organisation_memberships")
+}
+
+/// Pending offer of organisation access. Only the hash of the invitation token
+/// is stored: the raw token exists once, in the response that creates it.
+model Invitation {
+  id              String           @id @default(cuid())
+  organisationId  String
+  email           String
+  role            MembershipRole   @default(MEMBER)
+  status          InvitationStatus @default(PENDING)
+  tokenHash       String           @unique
+  invitedByUserId String?
+  acceptedByUserId String?
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  invitedBy    User?        @relation("InvitationSender", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  acceptedBy   User?        @relation("InvitationAcceptor", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([organisationId, status])
+  @@index([email])
+  @@map("invitations")
+}
+
+/// A development the organisation is delivering. Locations are stored on the
+/// project itself in this phase; phases, buildings, and units arrive in Phase 3.
+model Project {
+  id                   String        @id @default(cuid())
+  organisationId       String
+  name                 String
+  slug                 String
+  code                 String?
+  type                 ProjectType   @default(RESIDENTIAL)
+  status               ProjectStatus @default(PLANNING)
+  health               ProjectHealth @default(ON_TRACK)
+  description          String?
+  addressLine          String?
+  city                 String?
+  region               String?
+  country              String?
+  latitude             Decimal?      @db.Decimal(9, 6)
+  longitude            Decimal?      @db.Decimal(9, 6)
+  budgetAmount         Decimal?      @db.Decimal(18, 2)
+  currency             String        @default("NGN")
+  startDate            DateTime?     @db.Date
+  targetCompletionDate DateTime?     @db.Date
+  actualCompletionDate DateTime?     @db.Date
+  managerUserId        String?
+  createdByUserId      String?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  deletedAt            DateTime?
+
+  organisation Organisation        @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  manager      User?               @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  createdBy    User?               @relation("ProjectCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  memberships  ProjectMembership[]
+
+  @@unique([organisationId, slug])
+  @@index([organisationId, status])
+  @@index([organisationId, deletedAt])
+  @@map("projects")
+}
+
+/// Project-level team assignment. A user must already belong to the
+/// organisation before they can be assigned to one of its projects.
+model ProjectMembership {
+  id          String      @id @default(cuid())
+  projectId   String
+  userId      String
+  projectRole ProjectRole @default(SITE_SUPERVISOR)
+  isPrimary   Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+  @@map("project_memberships")
 }
 
 /// Append-only record of important create, update, delete, approval, sharing,

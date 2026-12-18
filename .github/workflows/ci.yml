@@ -31,6 +31,8 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/estate_platform?schema=public
+      # Local Postgres is not pooled, so the direct URL points at the same server.
+      DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/estate_platform?schema=public
       AUTH_SECRET: ci-placeholder-secret-value-32-characters
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       NEXT_PUBLIC_API_URL: http://localhost:4000
@@ -54,6 +56,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: pnpm db:generate
+
+      - name: Apply database migrations
+        run: pnpm db:deploy
 
       - name: Lint
         run: pnpm lint

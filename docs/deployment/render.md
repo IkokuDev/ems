@@ -26,7 +26,8 @@ external to the API bundle and its generated client is required at runtime.
 | `API_PORT` | Render injects `PORT`; map it, or set `API_PORT` to the injected value. |
 | `API_CORS_ORIGINS` | Comma-separated list of allowed web origins (the Vercel URL). |
 | `LOG_LEVEL` | `info`. |
-| `DATABASE_URL` | Managed PostgreSQL connection string (with TLS as required). |
+| `DATABASE_URL` | Neon **pooled** connection string, injected at runtime (with TLS as required). |
+| `DATABASE_URL_UNPOOLED` | Neon **direct** connection string; Prisma Migrate uses it through `directUrl`, so the pre-deploy step needs it too. |
 | `AUTH_SECRET` | Long random secret; unique per environment. |
 | `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET` | Private bucket credentials. |
 

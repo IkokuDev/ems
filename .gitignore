@@ -39,3 +39,4 @@ Thumbs.db
 
 # Prisma
 packages/db/prisma/generated/
+.neon

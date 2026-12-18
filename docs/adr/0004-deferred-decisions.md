@@ -1,31 +1,50 @@
 # ADR 0004 — Deferred decisions
 
-- **Status:** Open
+- **Status:** Partly resolved
 - **Date:** 2026-12-18
 
 This record tracks decisions that are intentionally deferred until the phase
-that needs them, so implementers know they are not yet settled.
+that needs them, so implementers know they are not yet settled. Items that have
+since been decided record the decision that was taken.
 
-## Authentication provider (needed by Phase 2)
+## Authentication provider (Phase 2) — RESOLVED
 
-Candidates: Auth.js (NextAuth) with credentials + JWT sessions, a managed
-identity provider, or a custom implementation.
+**Decision.** Auth.js (NextAuth v5) with a credentials provider and JWT sessions
+in the web application, paired with the Fastify API issuing and verifying its
+own tokens. Organisational authorisation stays entirely in the API.
 
-Constraints that any choice must satisfy:
+Implemented shape:
 
-- Secure sessions, session revocation, and password reset or passwordless flows.
-- Multi-factor authentication readiness.
-- Identity stays separate from application-level authorisation.
-- Organisation membership is modelled in our own database, not delegated.
+- The API issues HS256 JSON Web Tokens signed with `AUTH_SECRET` (`jose`), TTL
+  12 hours, issuer `ems-api`, audience `ems-web`, `sub` = user id. This token is
+  the API's only session concept: it is verified on every protected request, and
+  the API never trusts a browser-supplied identity.
+- The web application's Auth.js credentials provider signs in against
+  `POST /auth/login`, keeps the API token inside the encrypted JWT session
+  cookie (encrypted with the same `AUTH_SECRET`), and forwards it to the API as
+  a bearer token. Both services therefore share one `AUTH_SECRET`.
+- Passwords are hashed with Node's built-in `scrypt`, stored self-describing as
+  `scrypt$N$r$p$saltB64$hashB64`. No third-party password library.
+- Invitations are one-time tokens: 32 random bytes, base64url encoded; only the
+  SHA-256 hash is persisted; 14-day expiry; the raw token is returned once and
+  never again.
 
-Recommended default: Auth.js with credentials and JWT sessions, with all
-organisation authorisation remaining in the Fastify API.
+Constraints the choice satisfies: secure sessions, identity kept separate from
+application-level authorisation, and organisation membership modelled in our own
+database rather than delegated. Access is re-evaluated from membership on every
+request.
 
-## Managed PostgreSQL host (needed by deployment)
+## Password reset and multi-factor authentication — DEFERRED
 
-Candidates: Render PostgreSQL, Neon, or another managed provider. The choice
-affects connection strings, pooling, and backups. It does not affect the Prisma
-schema.
+Still open. Both are required before handling real customer data but neither
+blocks the current phases. The credentials provider already isolates this: adding
+a reset flow or a second-factor step does not change the API token contract.
+
+## Managed PostgreSQL host — RESOLVED
+
+**Decision.** Neon. The Prisma schema is host-agnostic; the pooled/direct split
+is configured through `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. See
+[docs/deployment/database.md](../deployment/database.md).
 
 ## AWS S3 region and bucket topology (needed by Phase 4)
 
