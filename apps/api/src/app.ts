@@ -15,6 +15,7 @@ import { registerPortfolioRoutes } from "./routes/portfolio";
 import { registerStructureRoutes } from "./routes/structure";
 import { registerScheduleRoutes } from "./routes/schedule";
 import { registerSiteUpdateRoutes } from "./routes/site-updates";
+import { registerAuditRoutes } from "./routes/audit";
 
 export interface BuildAppOptions {
   env: ServerEnv;
@@ -77,6 +78,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(registerStructureRoutes, { env });
   await app.register(registerScheduleRoutes, { env });
   await app.register(registerSiteUpdateRoutes, { env });
+  await app.register(registerAuditRoutes, { env });
 
   app.get("/", async () => ({
     service: "ems-api",

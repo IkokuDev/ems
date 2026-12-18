@@ -771,6 +771,7 @@ render demo data, so the two paths never mix.
 | `/projects/[projectId]/schedule` | Delivery schedule: milestones, tasks, dependencies, and deadlines |
 | `/projects/[projectId]/site-updates` | Site updates: progress notes with weather, workforce, and client sharing |
 | `/team` | Staff directory, roles, and invitations |
+| `/activity` | Activity log: the organisation's append-only audit trail, filterable |
 | `/settings` | Organisation profile and counts |
 | `/invitations/accept` | Public one-time invitation acceptance (no session required) |
 | `/sign-in` | Credentials sign-in for the live application |
@@ -793,6 +794,7 @@ visible organisation scope.
 | Delivery structure | `GET /projects/:projectId/structure`, `POST /projects/:projectId/phases|buildings|units|assets`, `PATCH|DELETE /phases|buildings|units|assets/:id` |
 | Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id`, `POST /tasks/:taskId/dependencies`, `DELETE /tasks/:taskId/dependencies/:dependsOnTaskId` |
 | Site updates | `GET|POST /projects/:projectId/site-updates`, `PATCH|DELETE /site-updates/:siteUpdateId`, `POST /site-updates/:siteUpdateId/share` |
+| Audit trail | `GET /audit` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
 
@@ -907,3 +909,30 @@ progress figure, and whether the note may be shown to the client.
 - Photo and media attachments are deferred until the object-store region and
   bucket are settled; the note currently stores only its metadata. See
   `docs/adr/0004-deferred-decisions.md`.
+
+## Audit trail (Phase 3, slice 6)
+
+Every write across the platform — registering an organisation, inviting a
+member, creating or changing a project, filing a site update, and so on — records
+an **audit event**. Events are append-only: there is no update or delete path.
+This slice adds the read surface that turns the trail into an activity log; the
+events themselves were already being written.
+
+- The trail is scoped to the organisation that owns the event, so another
+  organisation's history can never be read even by guessing an id. The tenancy
+  boundary is proven by tests.
+- Reading is gated by `audit:read`: owners, administrators and managers hold it,
+  and members, viewers, clients and contractors are refused (403).
+- An event stores only its actor's user id — there is no relation — so the read
+  layer resolves the actor's name with a follow-up lookup. That keeps the history
+  readable after the actor's membership is removed, which is exactly when an
+  audit trail matters most. An event with no recorded actor renders as the
+  system.
+- The log is filterable by entity type and by action, and is windowed with a
+  limit/offset (`GET /audit?entityType=…&action=…&limit=…&offset=…`); an
+  unrecognised filter value matches nothing rather than failing, so a stale link
+  never breaks the page.
+- Action and entity names live in `packages/domain/src/audit.ts`; the web
+  interface renders them through label maps in `apps/web/src/lib/labels.ts`.
+- Metadata is for context only and must never contain secrets or signed URLs.
+  The activity screen shows it as a compact summary, not as a contract.

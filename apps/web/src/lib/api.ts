@@ -945,6 +945,50 @@ export function setSiteUpdateSharedWithClient(
 }
 
 /* ------------------------------------------------------------------ */
+/* Audit trail                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface AuditEventRecord {
+  id: string;
+  actorUserId: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  actor: { id: string; name: string | null; email: string } | null;
+}
+
+export interface AuditEventFilters {
+  entityType?: string;
+  action?: string;
+  actorUserId?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AuditEventResponse {
+  events: AuditEventRecord[];
+  counts: { events: number; total: number };
+  page: { limit: number; offset: number };
+}
+
+export function fetchAuditEvents(
+  session: ApiSession,
+  filters: AuditEventFilters = {},
+): Promise<AuditEventResponse> {
+  const params = new URLSearchParams();
+  if (filters.entityType) params.set("entityType", filters.entityType);
+  if (filters.action) params.set("action", filters.action);
+  if (filters.actorUserId) params.set("actorUserId", filters.actorUserId);
+  if (filters.limit !== undefined) params.set("limit", String(filters.limit));
+  if (filters.offset !== undefined) params.set("offset", String(filters.offset));
+
+  const query = params.toString();
+  return request<AuditEventResponse>(session, "GET", query ? `/audit?${query}` : "/audit");
+}
+
+/* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 

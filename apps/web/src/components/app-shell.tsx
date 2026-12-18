@@ -25,6 +25,7 @@ export const PRESENTATION_NAV: NavItem[] = [
 export const LIVE_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/projects", label: "Projects" },
+  { href: "/activity", label: "Activity" },
   { href: "/team", label: "Team" },
   { href: "/settings", label: "Settings" },
 ];

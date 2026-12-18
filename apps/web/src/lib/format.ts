@@ -61,6 +61,24 @@ export function formatDateShort(isoDate: string): string {
   }).format(date);
 }
 
+/**
+ * Formats a full ISO timestamp as e.g. 12 Dec 2026, 10:24. Unlike the date
+ * helpers above this keeps the time of day, rendered in UTC so a record's
+ * moment never shifts with the server timezone.
+ */
+export function formatDateTime(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return isoTimestamp;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 /** Whole days between two ISO dates (b - a). */
 export function daysBetween(from: string, to: string): number {
   const start = new Date(`${from}T00:00:00Z`).getTime();
