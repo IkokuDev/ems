@@ -58,5 +58,26 @@ export type {
   ProjectCoordinates,
 } from "./project";
 
+export {
+  PHASE_STATUSES,
+  BUILDING_STATUSES,
+  UNIT_TYPES,
+  UNIT_STATUSES,
+  ASSET_CATEGORIES,
+  ASSET_STATUSES,
+  assertUnitDetails,
+  assertAssetDetails,
+} from "./structure";
+export type {
+  PhaseStatus,
+  BuildingStatus,
+  UnitType,
+  UnitStatus,
+  AssetCategory,
+  AssetStatus,
+  UnitDetails,
+  AssetDetails,
+} from "./structure";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

@@ -19,6 +19,18 @@ export const AUDIT_ACTIONS = {
   projectArchived: "project.archived",
   projectMemberAssigned: "project.member_assigned",
   projectMemberRemoved: "project.member_removed",
+  phaseCreated: "phase.created",
+  phaseUpdated: "phase.updated",
+  phaseDeleted: "phase.deleted",
+  buildingCreated: "building.created",
+  buildingUpdated: "building.updated",
+  buildingDeleted: "building.deleted",
+  unitCreated: "unit.created",
+  unitUpdated: "unit.updated",
+  unitDeleted: "unit.deleted",
+  assetCreated: "asset.created",
+  assetUpdated: "asset.updated",
+  assetDeleted: "asset.deleted",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -29,6 +41,10 @@ export const AUDIT_ENTITY_TYPES = {
   invitation: "invitation",
   project: "project",
   projectMembership: "project_membership",
+  projectPhase: "project_phase",
+  building: "building",
+  unit: "unit",
+  asset: "asset",
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[keyof typeof AUDIT_ENTITY_TYPES];

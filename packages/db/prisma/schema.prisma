@@ -3,8 +3,10 @@
 // Phase 0 established the multi-tenant foundation: organisations, users,
 // organisation memberships, and append-only audit events.
 // Phase 2 adds the organisation profile, staff invitations, projects, project
-// locations, and project teams. Later phases add schedules, documents,
-// financials, reports, and the client portal.
+// locations, and project teams.
+// Phase 3 adds the delivery structure: project phases, buildings, units, and
+// assets. Later phases add tasks, site updates, documents, financials, reports,
+// and the client portal.
 //
 // Multi-tenancy rule: every tenant-owned record is scoped to an organisationId,
 // directly or through a securely enforced relationship.
@@ -79,6 +81,66 @@ enum ProjectRole {
   SALES
   CLIENT_STAKEHOLDER
   CONSULTANT
+}
+
+/// Delivery structure. A project is broken into ordered phases, each phase may
+/// contain buildings, and each building contains units. Assets may be attached
+/// to a project, a building, or a single unit.
+enum PhaseStatus {
+  PLANNED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum BuildingStatus {
+  PLANNED
+  UNDER_CONSTRUCTION
+  COMPLETED
+  ON_HOLD
+}
+
+enum UnitType {
+  APARTMENT
+  DUPLEX
+  TERRACE
+  DETACHED
+  BUNGALOW
+  OFFICE
+  SHOP
+  WAREHOUSE
+  PLOT
+  OTHER
+}
+
+enum UnitStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  HANDED_OVER
+  NOT_FOR_SALE
+}
+
+enum AssetCategory {
+  STRUCTURE
+  MECHANICAL
+  ELECTRICAL
+  PLUMBING
+  FINISHES
+  EQUIPMENT
+  INFRASTRUCTURE
+  LANDSCAPE
+  OTHER
+}
+
+enum AssetStatus {
+  PLANNED
+  PROCURED
+  INSTALLED
+  OPERATIONAL
+  MAINTENANCE
+  DECOMMISSIONED
 }
 
 model Organisation {
@@ -205,11 +267,120 @@ model Project {
   manager      User?               @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
   createdBy    User?               @relation("ProjectCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   memberships  ProjectMembership[]
+  phases       ProjectPhase[]
+  buildings    Building[]
+  assets       Asset[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
   @@index([organisationId, deletedAt])
   @@map("projects")
+}
+
+/// An ordered stage of a development (for example "Enabling works", "Block A").
+/// Phases carry their own schedule so a project's progress can be read at a
+/// glance without opening every building.
+model ProjectPhase {
+  id                   String      @id @default(cuid())
+  projectId            String
+  name                 String
+  code                 String?
+  description          String?
+  sequence             Int         @default(1)
+  status               PhaseStatus @default(PLANNED)
+  startDate            DateTime?   @db.Date
+  targetCompletionDate DateTime?   @db.Date
+  actualCompletionDate DateTime?   @db.Date
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  deletedAt            DateTime?
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  buildings Building[]
+
+  @@index([projectId, deletedAt])
+  @@map("project_phases")
+}
+
+/// A physical structure inside a project. A building optionally belongs to a
+/// phase and contains units and assets.
+model Building {
+  id             String         @id @default(cuid())
+  projectId      String
+  projectPhaseId String?
+  name           String
+  code           String?
+  description    String?
+  floors         Int?
+  status         BuildingStatus @default(PLANNED)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phase   ProjectPhase? @relation(fields: [projectPhaseId], references: [id], onDelete: SetNull)
+  units   Unit[]
+  assets  Asset[]
+
+  @@index([projectId, deletedAt])
+  @@index([projectPhaseId])
+  @@map("buildings")
+}
+
+/// A sellable or lettable space inside a building (an apartment, shop, plot).
+/// Price and area are stored on the unit so the sales view can be built later
+/// from the same record.
+model Unit {
+  id          String     @id @default(cuid())
+  buildingId  String
+  name        String
+  unitType    UnitType   @default(APARTMENT)
+  status      UnitStatus @default(AVAILABLE)
+  bedrooms    Int?
+  bathrooms   Int?
+  floorArea   Decimal?   @db.Decimal(10, 2)
+  priceAmount Decimal?   @db.Decimal(18, 2)
+  currency    String     @default("NGN")
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  assets   Asset[]
+
+  @@index([buildingId, deletedAt])
+  @@map("units")
+}
+
+/// A tracked physical or mechanical asset. It belongs to a project and may be
+/// located in a building and, more precisely, in a single unit.
+model Asset {
+  id           String        @id @default(cuid())
+  projectId    String
+  buildingId   String?
+  unitId       String?
+  name         String
+  category     AssetCategory @default(EQUIPMENT)
+  status       AssetStatus   @default(PLANNED)
+  serialNumber String?
+  quantity     Int           @default(1)
+  valueAmount  Decimal?      @db.Decimal(18, 2)
+  currency     String        @default("NGN")
+  acquiredOn   DateTime?     @db.Date
+  notes        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  building Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  unit     Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([buildingId])
+  @@index([unitId])
+  @@map("assets")
 }
 
 /// Project-level team assignment. A user must already belong to the
