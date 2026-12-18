@@ -245,11 +245,7 @@ export interface PhaseWriteInput {
   actualCompletionDate?: Date | null;
 }
 
-export function createPhase(
-  db: PrismaClient,
-  projectId: string,
-  input: PhaseWriteInput,
-) {
+export function createPhase(db: PrismaClient, projectId: string, input: PhaseWriteInput) {
   return db.projectPhase.create({
     data: { projectId, ...input },
     select: phaseSelect,
@@ -270,7 +266,12 @@ export async function updatePhase(
   return db.projectPhase.update({ where: { id: phaseId }, data, select: phaseSelect });
 }
 
-export async function softDeletePhase(db: PrismaClient, organisationId: string, phaseId: string, at: Date) {
+export async function softDeletePhase(
+  db: PrismaClient,
+  organisationId: string,
+  phaseId: string,
+  at: Date,
+) {
   const owned = await findOwnedPhaseId(db, organisationId, phaseId);
   if (!owned) {
     return null;
@@ -296,11 +297,7 @@ export interface BuildingWriteInput {
   status?: BuildingStatus;
 }
 
-export function createBuilding(
-  db: PrismaClient,
-  projectId: string,
-  input: BuildingWriteInput,
-) {
+export function createBuilding(db: PrismaClient, projectId: string, input: BuildingWriteInput) {
   return db.building.create({
     data: { projectId, ...input },
     select: buildingSelect,
@@ -355,11 +352,7 @@ export interface UnitWriteInput {
   notes?: string | null;
 }
 
-export function createUnit(
-  db: PrismaClient,
-  buildingId: string,
-  input: UnitWriteInput,
-) {
+export function createUnit(db: PrismaClient, buildingId: string, input: UnitWriteInput) {
   return db.unit.create({
     data: { buildingId, ...input },
     select: unitSelect,
@@ -380,7 +373,12 @@ export async function updateUnit(
   return db.unit.update({ where: { id: unitId }, data, select: unitSelect });
 }
 
-export async function softDeleteUnit(db: PrismaClient, organisationId: string, unitId: string, at: Date) {
+export async function softDeleteUnit(
+  db: PrismaClient,
+  organisationId: string,
+  unitId: string,
+  at: Date,
+) {
   const owned = await findOwnedUnitId(db, organisationId, unitId);
   if (!owned) {
     return null;
@@ -432,7 +430,12 @@ export async function updateAsset(
   return db.asset.update({ where: { id: assetId }, data, select: assetSelect });
 }
 
-export async function softDeleteAsset(db: PrismaClient, organisationId: string, assetId: string, at: Date) {
+export async function softDeleteAsset(
+  db: PrismaClient,
+  organisationId: string,
+  assetId: string,
+  at: Date,
+) {
   const owned = await findOwnedAssetId(db, organisationId, assetId);
   if (!owned) {
     return null;

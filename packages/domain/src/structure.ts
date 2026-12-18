@@ -18,12 +18,7 @@ export const PHASE_STATUSES = [
 ] as const;
 export type PhaseStatus = (typeof PHASE_STATUSES)[number];
 
-export const BUILDING_STATUSES = [
-  "PLANNED",
-  "UNDER_CONSTRUCTION",
-  "COMPLETED",
-  "ON_HOLD",
-] as const;
+export const BUILDING_STATUSES = ["PLANNED", "UNDER_CONSTRUCTION", "COMPLETED", "ON_HOLD"] as const;
 export type BuildingStatus = (typeof BUILDING_STATUSES)[number];
 
 export const UNIT_TYPES = [

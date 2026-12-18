@@ -100,6 +100,12 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
         description={`${PROJECT_TYPE_LABELS[project.type]} · ${address || "Location not recorded"}`}
         actions={
           <>
+            <Link
+              href={`/projects/${project.id}/structure`}
+              className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            >
+              Delivery structure
+            </Link>
             <ProjectStatusBadge status={project.status} />
             <ProjectHealthBadge health={project.health} />
           </>

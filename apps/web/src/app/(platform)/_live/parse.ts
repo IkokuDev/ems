@@ -1,11 +1,17 @@
 import {
+  ASSET_CATEGORIES,
+  ASSET_STATUSES,
+  BUILDING_STATUSES,
   MEMBERSHIP_ROLES,
+  PHASE_STATUSES,
   PROJECT_HEALTHS,
   PROJECT_ROLES,
   PROJECT_STATUSES,
   PROJECT_TYPES,
+  UNIT_STATUSES,
+  UNIT_TYPES,
 } from "@ems/domain";
-import type { ProjectInput } from "@/lib/api";
+import type { AssetInput, BuildingInput, PhaseInput, ProjectInput, UnitInput } from "@/lib/api";
 
 /**
  * FormData readers for the live-mode forms.
@@ -116,5 +122,69 @@ export function readOrganisationInput(formData: FormData) {
     country: optionalText(formData, "country"),
     currency: (requiredText(formData, "currency") || "NGN").toUpperCase(),
     timezone: requiredText(formData, "timezone") || "UTC",
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery structure                                                  */
+/* ------------------------------------------------------------------ */
+
+/** A blank currency field leaves the API default (the organisation's) in place. */
+function optionalCurrency(formData: FormData): string | undefined {
+  return requiredText(formData, "currency").toUpperCase() || undefined;
+}
+
+export function readPhaseInput(formData: FormData): PhaseInput {
+  return {
+    name: requiredText(formData, "name"),
+    code: optionalText(formData, "code"),
+    description: optionalText(formData, "description"),
+    sequence: optionalNumber(formData, "sequence") ?? undefined,
+    status: enumValue(formData, "status", PHASE_STATUSES, "PLANNED"),
+    startDate: optionalDate(formData, "startDate"),
+    targetCompletionDate: optionalDate(formData, "targetCompletionDate"),
+    actualCompletionDate: optionalDate(formData, "actualCompletionDate"),
+  };
+}
+
+export function readBuildingInput(formData: FormData): BuildingInput {
+  return {
+    name: requiredText(formData, "name"),
+    code: optionalText(formData, "code"),
+    description: optionalText(formData, "description"),
+    projectPhaseId: optionalText(formData, "projectPhaseId"),
+    floors: optionalNumber(formData, "floors"),
+    status: enumValue(formData, "status", BUILDING_STATUSES, "PLANNED"),
+  };
+}
+
+export function readUnitInput(formData: FormData): UnitInput {
+  return {
+    buildingId: requiredText(formData, "buildingId"),
+    name: requiredText(formData, "name"),
+    unitType: enumValue(formData, "unitType", UNIT_TYPES, "APARTMENT"),
+    status: enumValue(formData, "status", UNIT_STATUSES, "AVAILABLE"),
+    bedrooms: optionalNumber(formData, "bedrooms"),
+    bathrooms: optionalNumber(formData, "bathrooms"),
+    floorArea: optionalNumber(formData, "floorArea"),
+    priceAmount: optionalNumber(formData, "priceAmount"),
+    currency: optionalCurrency(formData),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+export function readAssetInput(formData: FormData): AssetInput {
+  return {
+    name: requiredText(formData, "name"),
+    category: enumValue(formData, "category", ASSET_CATEGORIES, "EQUIPMENT"),
+    status: enumValue(formData, "status", ASSET_STATUSES, "PLANNED"),
+    serialNumber: optionalText(formData, "serialNumber"),
+    quantity: optionalNumber(formData, "quantity") ?? undefined,
+    valueAmount: optionalNumber(formData, "valueAmount"),
+    currency: optionalCurrency(formData),
+    acquiredOn: optionalDate(formData, "acquiredOn"),
+    notes: optionalText(formData, "notes"),
+    buildingId: optionalText(formData, "buildingId"),
+    unitId: optionalText(formData, "unitId"),
   };
 }

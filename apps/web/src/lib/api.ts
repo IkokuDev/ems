@@ -1,11 +1,17 @@
 import type {
+  AssetCategory,
+  AssetStatus,
+  BuildingStatus,
   InvitationStatus,
   MembershipRole,
   Permission,
+  PhaseStatus,
   ProjectHealth,
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  UnitStatus,
+  UnitType,
 } from "@ems/domain";
 import { webEnv } from "@/lib/env";
 
@@ -492,6 +498,224 @@ export interface PortfolioOverview {
 
 export function fetchPortfolio(session: ApiSession): Promise<PortfolioOverview> {
   return request<PortfolioOverview>(session, "GET", "/portfolio/summary");
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery structure: phases, buildings, units, assets                */
+/* ------------------------------------------------------------------ */
+
+export interface PhaseRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  code: string | null;
+  description: string | null;
+  sequence: number;
+  status: PhaseStatus;
+  startDate: string | null;
+  targetCompletionDate: string | null;
+  actualCompletionDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count: { buildings: number };
+}
+
+export interface BuildingRecord {
+  id: string;
+  projectId: string;
+  projectPhaseId: string | null;
+  name: string;
+  code: string | null;
+  description: string | null;
+  floors: number | null;
+  status: BuildingStatus;
+  createdAt: string;
+  updatedAt: string;
+  phase: { id: string; name: string } | null;
+  _count: { units: number };
+}
+
+export interface UnitRecord {
+  id: string;
+  buildingId: string;
+  name: string;
+  unitType: UnitType;
+  status: UnitStatus;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  floorArea: string | null;
+  priceAmount: string | null;
+  currency: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  building: { id: string; name: string; projectId: string };
+}
+
+export interface AssetRecord {
+  id: string;
+  projectId: string;
+  buildingId: string | null;
+  unitId: string | null;
+  name: string;
+  category: AssetCategory;
+  status: AssetStatus;
+  serialNumber: string | null;
+  quantity: number;
+  valueAmount: string | null;
+  currency: string;
+  acquiredOn: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  building: { id: string; name: string } | null;
+  unit: { id: string; name: string } | null;
+}
+
+export interface ProjectStructure {
+  phases: PhaseRecord[];
+  buildings: BuildingRecord[];
+  units: UnitRecord[];
+  assets: AssetRecord[];
+}
+
+export interface StructureResponse {
+  structure: ProjectStructure;
+  counts: { phases: number; buildings: number; units: number; assets: number };
+}
+
+export interface PhaseInput {
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  sequence?: number;
+  status?: PhaseStatus;
+  startDate?: string | null;
+  targetCompletionDate?: string | null;
+  actualCompletionDate?: string | null;
+}
+
+export interface BuildingInput {
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  projectPhaseId?: string | null;
+  floors?: number | null;
+  status?: BuildingStatus;
+}
+
+export interface UnitInput {
+  buildingId: string;
+  name: string;
+  unitType?: UnitType;
+  status?: UnitStatus;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  floorArea?: number | null;
+  priceAmount?: number | null;
+  currency?: string;
+  notes?: string | null;
+}
+
+export interface AssetInput {
+  name: string;
+  category?: AssetCategory;
+  status?: AssetStatus;
+  serialNumber?: string | null;
+  quantity?: number;
+  valueAmount?: number | null;
+  currency?: string;
+  acquiredOn?: string | null;
+  notes?: string | null;
+  buildingId?: string | null;
+  unitId?: string | null;
+}
+
+export function fetchProjectStructure(
+  session: ApiSession,
+  projectId: string,
+): Promise<StructureResponse> {
+  return request<StructureResponse>(session, "GET", `/projects/${projectId}/structure`);
+}
+
+export function createPhase(
+  session: ApiSession,
+  projectId: string,
+  input: PhaseInput,
+): Promise<{ phase: PhaseRecord }> {
+  return request(session, "POST", `/projects/${projectId}/phases`, input);
+}
+
+export function updatePhase(
+  session: ApiSession,
+  phaseId: string,
+  input: Partial<PhaseInput>,
+): Promise<{ phase: PhaseRecord }> {
+  return request(session, "PATCH", `/phases/${phaseId}`, input);
+}
+
+export function deletePhase(session: ApiSession, phaseId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/phases/${phaseId}`);
+}
+
+export function createBuilding(
+  session: ApiSession,
+  projectId: string,
+  input: BuildingInput,
+): Promise<{ building: BuildingRecord }> {
+  return request(session, "POST", `/projects/${projectId}/buildings`, input);
+}
+
+export function updateBuilding(
+  session: ApiSession,
+  buildingId: string,
+  input: Partial<BuildingInput>,
+): Promise<{ building: BuildingRecord }> {
+  return request(session, "PATCH", `/buildings/${buildingId}`, input);
+}
+
+export function deleteBuilding(session: ApiSession, buildingId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/buildings/${buildingId}`);
+}
+
+export function createUnit(
+  session: ApiSession,
+  projectId: string,
+  input: UnitInput,
+): Promise<{ unit: UnitRecord }> {
+  return request(session, "POST", `/projects/${projectId}/units`, input);
+}
+
+export function updateUnit(
+  session: ApiSession,
+  unitId: string,
+  input: Partial<UnitInput>,
+): Promise<{ unit: UnitRecord }> {
+  return request(session, "PATCH", `/units/${unitId}`, input);
+}
+
+export function deleteUnit(session: ApiSession, unitId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/units/${unitId}`);
+}
+
+export function createAsset(
+  session: ApiSession,
+  projectId: string,
+  input: AssetInput,
+): Promise<{ asset: AssetRecord }> {
+  return request(session, "POST", `/projects/${projectId}/assets`, input);
+}
+
+export function updateAsset(
+  session: ApiSession,
+  assetId: string,
+  input: Partial<AssetInput>,
+): Promise<{ asset: AssetRecord }> {
+  return request(session, "PATCH", `/assets/${assetId}`, input);
+}
+
+export function deleteAsset(session: ApiSession, assetId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/assets/${assetId}`);
 }
 
 /* ------------------------------------------------------------------ */

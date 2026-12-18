@@ -11,7 +11,17 @@
  */
 import { createHash } from "node:crypto";
 import { MembershipRole, PrismaClient, ProjectRole } from "@prisma/client";
-import type { ProjectHealth, ProjectStatus, ProjectType } from "@prisma/client";
+import type {
+  AssetCategory,
+  AssetStatus,
+  BuildingStatus,
+  PhaseStatus,
+  ProjectHealth,
+  ProjectStatus,
+  ProjectType,
+  UnitStatus,
+  UnitType,
+} from "@prisma/client";
 import { hashPassword } from "../../../apps/api/src/auth/password";
 
 const prisma = new PrismaClient();
@@ -166,6 +176,441 @@ const PROJECTS: DemoProject[] = [
   },
 ];
 
+interface DemoUnit {
+  name: string;
+  unitType: UnitType;
+  status: UnitStatus;
+  bedrooms?: number;
+  bathrooms?: number;
+  floorArea?: number;
+  priceAmount?: number;
+}
+
+interface DemoBuilding {
+  name: string;
+  code: string;
+  floors?: number;
+  status: BuildingStatus;
+  units: DemoUnit[];
+}
+
+interface DemoPhase {
+  name: string;
+  code: string;
+  sequence: number;
+  status: PhaseStatus;
+  startDate?: string;
+  targetCompletionDate?: string;
+  actualCompletionDate?: string;
+  buildings: DemoBuilding[];
+}
+
+interface DemoAsset {
+  name: string;
+  category: AssetCategory;
+  status: AssetStatus;
+  serialNumber?: string;
+  quantity?: number;
+  valueAmount?: number;
+  acquiredOn?: string;
+  buildingName?: string;
+  unitName?: string;
+}
+
+interface DemoStructure {
+  slug: string;
+  phases: DemoPhase[];
+  assets: DemoAsset[];
+}
+
+/**
+ * Delivery structure for the demonstration projects. Unit names are unique
+ * within a project so a seeded asset can be attached to one by name.
+ */
+const STRUCTURES: DemoStructure[] = [
+  {
+    slug: "marine-drive-estate",
+    phases: [
+      {
+        name: "Enabling works",
+        code: "MDE-P0",
+        sequence: 1,
+        status: "COMPLETED",
+        startDate: "2025-03-01",
+        targetCompletionDate: "2025-06-30",
+        actualCompletionDate: "2025-07-10",
+        buildings: [
+          { name: "Site Office", code: "SO-01", floors: 1, status: "COMPLETED", units: [] },
+        ],
+      },
+      {
+        name: "Phase 1 — Blocks A–C",
+        code: "MDE-P1",
+        sequence: 2,
+        status: "IN_PROGRESS",
+        startDate: "2025-07-01",
+        targetCompletionDate: "2026-12-31",
+        buildings: [
+          {
+            name: "Block A",
+            code: "A",
+            floors: 4,
+            status: "UNDER_CONSTRUCTION",
+            units: [
+              {
+                name: "A-01",
+                unitType: "APARTMENT",
+                status: "AVAILABLE",
+                bedrooms: 3,
+                bathrooms: 3,
+                floorArea: 165.5,
+                priceAmount: 145_000_000,
+              },
+              {
+                name: "A-02",
+                unitType: "APARTMENT",
+                status: "RESERVED",
+                bedrooms: 3,
+                bathrooms: 2,
+                floorArea: 158,
+                priceAmount: 138_000_000,
+              },
+              {
+                name: "A-03",
+                unitType: "DUPLEX",
+                status: "AVAILABLE",
+                bedrooms: 4,
+                bathrooms: 4,
+                floorArea: 240,
+                priceAmount: 265_000_000,
+              },
+            ],
+          },
+          {
+            name: "Block B",
+            code: "B",
+            floors: 4,
+            status: "UNDER_CONSTRUCTION",
+            units: [
+              {
+                name: "B-01",
+                unitType: "APARTMENT",
+                status: "AVAILABLE",
+                bedrooms: 2,
+                bathrooms: 2,
+                floorArea: 120,
+                priceAmount: 98_000_000,
+              },
+              {
+                name: "B-02",
+                unitType: "APARTMENT",
+                status: "SOLD",
+                bedrooms: 2,
+                bathrooms: 2,
+                floorArea: 118,
+                priceAmount: 96_000_000,
+              },
+            ],
+          },
+          { name: "Block C", code: "C", floors: 4, status: "PLANNED", units: [] },
+        ],
+      },
+      {
+        name: "Phase 2 — Amenities",
+        code: "MDE-P2",
+        sequence: 3,
+        status: "PLANNED",
+        startDate: "2027-01-01",
+        targetCompletionDate: "2027-02-28",
+        buildings: [
+          {
+            name: "Clubhouse",
+            code: "CH",
+            floors: 2,
+            status: "PLANNED",
+            units: [
+              {
+                name: "CH-SHOP-01",
+                unitType: "SHOP",
+                status: "AVAILABLE",
+                bathrooms: 1,
+                floorArea: 45,
+                priceAmount: 32_000_000,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    assets: [
+      {
+        name: "Standby generator 500kVA",
+        category: "MECHANICAL",
+        status: "OPERATIONAL",
+        serialNumber: "GEN-500-0192",
+        valueAmount: 42_000_000,
+        acquiredOn: "2025-08-15",
+        buildingName: "Site Office",
+      },
+      {
+        name: "Borehole pump",
+        category: "PLUMBING",
+        status: "OPERATIONAL",
+        quantity: 2,
+        valueAmount: 8_500_000,
+        buildingName: "Block A",
+      },
+      {
+        name: "Passenger lift",
+        category: "MECHANICAL",
+        status: "INSTALLED",
+        quantity: 2,
+        valueAmount: 72_000_000,
+        buildingName: "Block A",
+        unitName: "A-01",
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    phases: [
+      {
+        name: "Podium and parking",
+        code: "ABH-P1",
+        sequence: 1,
+        status: "IN_PROGRESS",
+        startDate: "2024-09-15",
+        targetCompletionDate: "2026-03-31",
+        buildings: [
+          {
+            name: "Retail podium",
+            code: "POD",
+            floors: 2,
+            status: "UNDER_CONSTRUCTION",
+            units: [
+              {
+                name: "SHOP-01",
+                unitType: "SHOP",
+                status: "RESERVED",
+                bathrooms: 1,
+                floorArea: 60,
+                priceAmount: 55_000_000,
+              },
+              {
+                name: "SHOP-02",
+                unitType: "SHOP",
+                status: "AVAILABLE",
+                bathrooms: 1,
+                floorArea: 55,
+                priceAmount: 48_000_000,
+              },
+              {
+                name: "OFFICE-01",
+                unitType: "OFFICE",
+                status: "AVAILABLE",
+                bathrooms: 2,
+                floorArea: 140,
+                priceAmount: 120_000_000,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: "Residential tower",
+        code: "ABH-P2",
+        sequence: 2,
+        status: "PLANNED",
+        startDate: "2026-04-01",
+        targetCompletionDate: "2026-12-31",
+        buildings: [
+          {
+            name: "Tower 1",
+            code: "T1",
+            floors: 8,
+            status: "PLANNED",
+            units: [
+              {
+                name: "T1-1201",
+                unitType: "APARTMENT",
+                status: "AVAILABLE",
+                bedrooms: 3,
+                bathrooms: 3,
+                floorArea: 190,
+                priceAmount: 210_000_000,
+              },
+              {
+                name: "T1-1202",
+                unitType: "APARTMENT",
+                status: "AVAILABLE",
+                bedrooms: 3,
+                bathrooms: 3,
+                floorArea: 188,
+                priceAmount: 205_000_000,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    assets: [
+      {
+        name: "Tower crane",
+        category: "EQUIPMENT",
+        status: "OPERATIONAL",
+        valueAmount: 250_000_000,
+        acquiredOn: "2024-10-01",
+        buildingName: "Retail podium",
+      },
+      {
+        name: "Fire pump set",
+        category: "MECHANICAL",
+        status: "PROCURED",
+        valueAmount: 18_000_000,
+        buildingName: "Retail podium",
+      },
+    ],
+  },
+  {
+    slug: "lekki-logistics-park",
+    phases: [
+      {
+        name: "Site preparation",
+        code: "LLP-P1",
+        sequence: 1,
+        status: "PLANNED",
+        startDate: "2026-04-01",
+        targetCompletionDate: "2026-11-30",
+        buildings: [{ name: "Gatehouse", code: "GH", floors: 1, status: "PLANNED", units: [] }],
+      },
+    ],
+    assets: [
+      {
+        name: "Earth-moving equipment",
+        category: "EQUIPMENT",
+        status: "PLANNED",
+        quantity: 3,
+        valueAmount: 90_000_000,
+      },
+    ],
+  },
+  {
+    slug: "palm-court-retail",
+    phases: [
+      {
+        name: "Shell and core",
+        code: "PCR-P1",
+        sequence: 1,
+        status: "ON_HOLD",
+        startDate: "2025-07-01",
+        targetCompletionDate: "2026-11-30",
+        buildings: [
+          {
+            name: "Retail block",
+            code: "RB",
+            floors: 2,
+            status: "ON_HOLD",
+            units: [
+              {
+                name: "RB-01",
+                unitType: "SHOP",
+                status: "NOT_FOR_SALE",
+                bathrooms: 1,
+                floorArea: 70,
+                priceAmount: 65_000_000,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    assets: [],
+  },
+];
+
+/**
+ * Replace a project's delivery structure. The demonstration dataset is
+ * fictional and single-owner, so it is rebuilt from scratch on each run rather
+ * than merged field by field.
+ */
+async function seedStructure(projectId: string, demo: DemoStructure): Promise<void> {
+  await prisma.asset.deleteMany({ where: { projectId } });
+  await prisma.unit.deleteMany({ where: { building: { projectId } } });
+  await prisma.building.deleteMany({ where: { projectId } });
+  await prisma.projectPhase.deleteMany({ where: { projectId } });
+
+  const buildingIdByName = new Map<string, string>();
+  const unitIdByName = new Map<string, string>();
+
+  for (const phase of demo.phases) {
+    const phaseRecord = await prisma.projectPhase.create({
+      data: {
+        projectId,
+        name: phase.name,
+        code: phase.code,
+        sequence: phase.sequence,
+        status: phase.status,
+        startDate: phase.startDate ? new Date(phase.startDate) : null,
+        targetCompletionDate: phase.targetCompletionDate
+          ? new Date(phase.targetCompletionDate)
+          : null,
+        actualCompletionDate: phase.actualCompletionDate
+          ? new Date(phase.actualCompletionDate)
+          : null,
+      },
+    });
+
+    for (const building of phase.buildings) {
+      const buildingRecord = await prisma.building.create({
+        data: {
+          projectId,
+          projectPhaseId: phaseRecord.id,
+          name: building.name,
+          code: building.code,
+          floors: building.floors ?? null,
+          status: building.status,
+        },
+      });
+      buildingIdByName.set(building.name, buildingRecord.id);
+
+      for (const unit of building.units) {
+        const unitRecord = await prisma.unit.create({
+          data: {
+            buildingId: buildingRecord.id,
+            name: unit.name,
+            unitType: unit.unitType,
+            status: unit.status,
+            bedrooms: unit.bedrooms ?? null,
+            bathrooms: unit.bathrooms ?? null,
+            floorArea: unit.floorArea ?? null,
+            priceAmount: unit.priceAmount ?? null,
+            currency: "NGN",
+          },
+        });
+        unitIdByName.set(unit.name, unitRecord.id);
+      }
+    }
+  }
+
+  for (const asset of demo.assets) {
+    await prisma.asset.create({
+      data: {
+        projectId,
+        buildingId: asset.buildingName ? (buildingIdByName.get(asset.buildingName) ?? null) : null,
+        unitId: asset.unitName ? (unitIdByName.get(asset.unitName) ?? null) : null,
+        name: asset.name,
+        category: asset.category,
+        status: asset.status,
+        serialNumber: asset.serialNumber ?? null,
+        quantity: asset.quantity ?? 1,
+        valueAmount: asset.valueAmount ?? null,
+        currency: "NGN",
+        acquiredOn: asset.acquiredOn ? new Date(asset.acquiredOn) : null,
+      },
+    });
+  }
+}
+
 async function main(): Promise<void> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
@@ -218,6 +663,7 @@ async function main(): Promise<void> {
   }
 
   const ownerId = userIdByEmail.get("owner@example.com");
+  const projectIdBySlug = new Map<string, string>();
 
   for (const project of PROJECTS) {
     const managerUserId = userIdByEmail.get(project.managerEmail) ?? null;
@@ -268,6 +714,8 @@ async function main(): Promise<void> {
       },
     });
 
+    projectIdBySlug.set(project.slug, record.id);
+
     if (managerUserId) {
       await prisma.projectMembership.upsert({
         where: { projectId_userId: { projectId: record.id, userId: managerUserId } },
@@ -295,6 +743,13 @@ async function main(): Promise<void> {
     }
   }
 
+  for (const demo of STRUCTURES) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    if (projectId) {
+      await seedStructure(projectId, demo);
+    }
+  }
+
   await prisma.invitation.upsert({
     where: { tokenHash: createHash("sha256").update(DEMO_INVITATION_TOKEN).digest("hex") },
     update: {},
@@ -308,8 +763,14 @@ async function main(): Promise<void> {
     },
   });
 
+  const buildingCount = STRUCTURES.reduce(
+    (total, demo) => total + demo.phases.reduce((sum, phase) => sum + phase.buildings.length, 0),
+    0,
+  );
+
   console.log(
-    `Seeded "${organisation.name}" with ${MEMBERS.length} members and ${PROJECTS.length} projects.`,
+    `Seeded "${organisation.name}" with ${MEMBERS.length} members, ${PROJECTS.length} projects, ` +
+      `and ${buildingCount} buildings across ${STRUCTURES.length} structured projects.`,
   );
   console.log(`Demo sign-in: owner@example.com / ${DEMO_PASSWORD}`);
 }

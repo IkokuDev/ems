@@ -678,8 +678,10 @@ Add the project license before the first public release.
 ## Status
 
 Phase 0 — repository and delivery foundation — Phase 1 — the presentation
-experience — and Phase 2 — organisation and project portfolio — are implemented.
-Phases 3–6 follow the sequence in this document.
+experience — Phase 2 — organisation and project portfolio — and Phase 3 slice 1
+— delivery structure (phases, buildings, units, and assets) — are implemented.
+The remaining Phase 3 slices and Phases 4–6 follow the sequence in this
+document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -764,6 +766,7 @@ render demo data, so the two paths never mix.
 | `/dashboard` | Portfolio dashboard (totals, budget, attention list, recent projects) |
 | `/projects` | Project register with search and status filter, plus project creation |
 | `/projects/[projectId]` | Project detail: edit, location, team, archive |
+| `/projects/[projectId]/structure` | Delivery structure: phases, buildings, units, and assets |
 | `/team` | Staff directory, roles, and invitations |
 | `/settings` | Organisation profile and counts |
 | `/invitations/accept` | Public one-time invitation acceptance (no session required) |
@@ -784,6 +787,7 @@ visible organisation scope.
 | Invitations | `GET /invitations`, `POST /invitations`, `POST /invitations/accept`, `DELETE /invitations/:invitationId` |
 | Projects | `GET /projects`, `POST /projects`, `GET /projects/:projectId`, `PATCH /projects/:projectId`, `DELETE /projects/:projectId` |
 | Project team | `GET|POST /projects/:projectId/team`, `DELETE /projects/:projectId/team/:membershipId` |
+| Delivery structure | `GET /projects/:projectId/structure`, `POST /projects/:projectId/phases|buildings|units|assets`, `PATCH|DELETE /phases|buildings|units|assets/:id` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
 
@@ -808,5 +812,25 @@ these accounts, all sharing the password `DemoPassw0rd!`:
 | `client@example.com` | Client |
 
 The seed is idempotent and is fictional demo data, not customer data.
+
+## Delivery structure (Phase 3, slice 1)
+
+Each project carries its own delivery structure: **phases** (delivery stages),
+**buildings** (optionally linked to a phase), **units** (within a building), and
+**assets** (optionally tied to a building or unit). Every record is scoped to the
+owning project's organisation, and the whole tree is controlled by the project
+permission: `project:read` to view it, `project:update` to change it.
+
+- Access is proven cross-organisation-safe by tests: another organisation's
+  structure returns 404, and a viewer can read but not write.
+- Cross-project references (a building pointing at another project's phase, a
+  unit at another project's building) are rejected with a 422.
+- Domain invariants the schema cannot express — a unit's floor area must be
+  positive, an asset's quantity must be at least one — are enforced in
+  `packages/domain` and surface as 422 domain-rule violations rather than
+  schema errors.
+- Removals are soft deletes; archived records stay in the database and drop out
+  of the structure view.
+
 
 

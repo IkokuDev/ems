@@ -4,24 +4,40 @@ import { revalidatePath } from "next/cache";
 import {
   archiveProject,
   assignProjectMember,
+  createAsset,
+  createBuilding,
   createInvitation,
+  createPhase,
   createProject,
+  createUnit,
+  deleteAsset,
+  deleteBuilding,
+  deletePhase,
+  deleteUnit,
   isApiError,
   removeMember,
   removeProjectMember,
   revokeInvitation,
+  updateAsset,
+  updateBuilding,
   updateMember,
   updateOrganisation,
+  updatePhase,
   updateProject,
+  updateUnit,
 } from "@/lib/api";
 import { requireLiveSession } from "@/lib/session";
 import type { ActionState } from "./action-state";
 import {
+  readAssetInput,
+  readBuildingInput,
   readInvitationInput,
   readMemberInput,
   readOrganisationInput,
+  readPhaseInput,
   readProjectInput,
   readProjectTeamInput,
+  readUnitInput,
   requiredText,
 } from "./parse";
 
@@ -281,4 +297,294 @@ export async function updateOrganisationAction(
   revalidatePath("/dashboard");
 
   return { error: null, success: "Organisation profile saved." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery structure                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Every structure write happens on the project structure screen. */
+function revalidateStructure(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/structure`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createPhaseAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readPhaseInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A phase name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createPhase(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The phase could not be created."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: `Phase “${input.name}” added.` };
+}
+
+export async function updatePhaseAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const phaseId = requiredText(formData, "phaseId");
+  const input = readPhaseInput(formData);
+
+  if (!projectId || !phaseId) {
+    return { error: "The phase is missing from the form.", success: null };
+  }
+
+  try {
+    await updatePhase(session, phaseId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The phase could not be saved."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Phase saved." };
+}
+
+export async function deletePhaseAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const phaseId = requiredText(formData, "phaseId");
+
+  if (!projectId || !phaseId) {
+    return { error: "The phase is missing from the form.", success: null };
+  }
+
+  try {
+    await deletePhase(session, phaseId);
+  } catch (error) {
+    return { error: messageFor(error, "The phase could not be removed."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Phase removed." };
+}
+
+export async function createBuildingAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readBuildingInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A building name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createBuilding(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The building could not be created."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: `Building “${input.name}” added.` };
+}
+
+export async function updateBuildingAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const buildingId = requiredText(formData, "buildingId");
+  const input = readBuildingInput(formData);
+
+  if (!projectId || !buildingId) {
+    return { error: "The building is missing from the form.", success: null };
+  }
+
+  try {
+    await updateBuilding(session, buildingId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The building could not be saved."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Building saved." };
+}
+
+export async function deleteBuildingAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const buildingId = requiredText(formData, "buildingId");
+
+  if (!projectId || !buildingId) {
+    return { error: "The building is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteBuilding(session, buildingId);
+  } catch (error) {
+    return { error: messageFor(error, "The building could not be removed."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Building removed." };
+}
+
+export async function createUnitAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readUnitInput(formData);
+
+  if (!projectId || !input.buildingId) {
+    return { error: "Choose the building this unit belongs to.", success: null };
+  }
+  if (input.name.trim().length < 1) {
+    return { error: "Give the unit a name or number.", success: null };
+  }
+
+  try {
+    await createUnit(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The unit could not be created."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: `Unit “${input.name}” added.` };
+}
+
+export async function updateUnitAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const unitId = requiredText(formData, "unitId");
+  const input = readUnitInput(formData);
+
+  if (!projectId || !unitId) {
+    return { error: "The unit is missing from the form.", success: null };
+  }
+
+  try {
+    await updateUnit(session, unitId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The unit could not be saved."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Unit saved." };
+}
+
+export async function deleteUnitAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const unitId = requiredText(formData, "unitId");
+
+  if (!projectId || !unitId) {
+    return { error: "The unit is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteUnit(session, unitId);
+  } catch (error) {
+    return { error: messageFor(error, "The unit could not be removed."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Unit removed." };
+}
+
+export async function createAssetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readAssetInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "An asset name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createAsset(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The asset could not be created."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: `Asset “${input.name}” added.` };
+}
+
+export async function updateAssetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const assetId = requiredText(formData, "assetId");
+  const input = readAssetInput(formData);
+
+  if (!projectId || !assetId) {
+    return { error: "The asset is missing from the form.", success: null };
+  }
+
+  try {
+    await updateAsset(session, assetId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The asset could not be saved."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Asset saved." };
+}
+
+export async function deleteAssetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const assetId = requiredText(formData, "assetId");
+
+  if (!projectId || !assetId) {
+    return { error: "The asset is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteAsset(session, assetId);
+  } catch (error) {
+    return { error: messageFor(error, "The asset could not be removed."), success: null };
+  }
+
+  revalidateStructure(projectId);
+  return { error: null, success: "Asset removed." };
 }

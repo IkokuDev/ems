@@ -1,10 +1,16 @@
 import type {
+  AssetCategory,
+  AssetStatus,
+  BuildingStatus,
   InvitationStatus,
   MembershipRole,
+  PhaseStatus,
   ProjectHealth,
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  UnitStatus,
+  UnitType,
 } from "@ems/domain";
 
 /**
@@ -67,4 +73,61 @@ export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
   ACCEPTED: "Accepted",
   REVOKED: "Revoked",
   EXPIRED: "Expired",
+};
+
+export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
+  PLANNED: "Planned",
+  IN_PROGRESS: "In progress",
+  ON_HOLD: "On hold",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+export const BUILDING_STATUS_LABELS: Record<BuildingStatus, string> = {
+  PLANNED: "Planned",
+  UNDER_CONSTRUCTION: "Under construction",
+  COMPLETED: "Completed",
+  ON_HOLD: "On hold",
+};
+
+export const UNIT_TYPE_LABELS: Record<UnitType, string> = {
+  APARTMENT: "Apartment",
+  DUPLEX: "Duplex",
+  TERRACE: "Terrace",
+  DETACHED: "Detached house",
+  BUNGALOW: "Bungalow",
+  OFFICE: "Office",
+  SHOP: "Shop",
+  WAREHOUSE: "Warehouse",
+  PLOT: "Plot",
+  OTHER: "Other",
+};
+
+export const UNIT_STATUS_LABELS: Record<UnitStatus, string> = {
+  AVAILABLE: "Available",
+  RESERVED: "Reserved",
+  SOLD: "Sold",
+  HANDED_OVER: "Handed over",
+  NOT_FOR_SALE: "Not for sale",
+};
+
+export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
+  STRUCTURE: "Structure",
+  MECHANICAL: "Mechanical",
+  ELECTRICAL: "Electrical",
+  PLUMBING: "Plumbing",
+  FINISHES: "Finishes",
+  EQUIPMENT: "Equipment",
+  INFRASTRUCTURE: "Infrastructure",
+  LANDSCAPE: "Landscape",
+  OTHER: "Other",
+};
+
+export const ASSET_STATUS_LABELS: Record<AssetStatus, string> = {
+  PLANNED: "Planned",
+  PROCURED: "Procured",
+  INSTALLED: "Installed",
+  OPERATIONAL: "Operational",
+  MAINTENANCE: "In maintenance",
+  DECOMMISSIONED: "Decommissioned",
 };

@@ -64,10 +64,12 @@ const optionalNumber = () =>
   z.preprocess((value) => (value === "" ? null : value), z.coerce.number().nullable()).optional();
 
 const optionalWholeNumber = (min: number) =>
-  z.preprocess(
-    (value) => (value === "" ? null : value),
-    z.coerce.number().int().min(min).nullable(),
-  ).optional();
+  z
+    .preprocess(
+      (value) => (value === "" ? null : value),
+      z.coerce.number().int().min(min).nullable(),
+    )
+    .optional();
 
 const optionalDate = () =>
   z.preprocess((value) => (value === "" ? null : value), z.coerce.date().nullable()).optional();
@@ -136,7 +138,7 @@ const assetFields = {
   category: z.enum(ASSET_CATEGORIES),
   status: z.enum(ASSET_STATUSES),
   serialNumber: optionalText(120),
-  quantity: z.coerce.number().int().min(1).optional(),
+  quantity: z.coerce.number().int().optional(),
   valueAmount: optionalNumber(),
   currency: z.string().trim().length(3).toUpperCase(),
   acquiredOn: optionalDate(),
@@ -386,7 +388,12 @@ export const registerStructureRoutes: FastifyPluginAsync<StructureRoutesOptions>
     const context = await requireOrganisation(request, env.AUTH_SECRET, "project:update");
     const { buildingId } = buildingIdSchema.parse(request.params);
 
-    const removed = await softDeleteBuilding(prisma, context.organisationId, buildingId, new Date());
+    const removed = await softDeleteBuilding(
+      prisma,
+      context.organisationId,
+      buildingId,
+      new Date(),
+    );
     if (!removed) {
       throw notFound("Building");
     }

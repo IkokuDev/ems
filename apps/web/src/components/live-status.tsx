@@ -1,11 +1,24 @@
 import type { BadgeProps } from "@ems/ui";
 import { Badge } from "@ems/ui";
-import type { InvitationStatus, MembershipRole, ProjectHealth, ProjectStatus } from "@ems/domain";
+import type {
+  AssetStatus,
+  BuildingStatus,
+  InvitationStatus,
+  MembershipRole,
+  PhaseStatus,
+  ProjectHealth,
+  ProjectStatus,
+  UnitStatus,
+} from "@ems/domain";
 import {
+  ASSET_STATUS_LABELS,
+  BUILDING_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
   MEMBERSHIP_ROLE_LABELS,
+  PHASE_STATUS_LABELS,
   PROJECT_HEALTH_LABELS,
   PROJECT_STATUS_LABELS,
+  UNIT_STATUS_LABELS,
 } from "@/lib/labels";
 
 /**
@@ -50,6 +63,38 @@ const MEMBERSHIP_ROLE_TONES: Record<MembershipRole, Tone> = {
   CONTRACTOR: "warning",
 };
 
+const PHASE_STATUS_TONES: Record<PhaseStatus, Tone> = {
+  PLANNED: "neutral",
+  IN_PROGRESS: "info",
+  ON_HOLD: "warning",
+  COMPLETED: "success",
+  CANCELLED: "neutral",
+};
+
+const BUILDING_STATUS_TONES: Record<BuildingStatus, Tone> = {
+  PLANNED: "neutral",
+  UNDER_CONSTRUCTION: "info",
+  COMPLETED: "success",
+  ON_HOLD: "warning",
+};
+
+const UNIT_STATUS_TONES: Record<UnitStatus, Tone> = {
+  AVAILABLE: "success",
+  RESERVED: "info",
+  SOLD: "neutral",
+  HANDED_OVER: "neutral",
+  NOT_FOR_SALE: "warning",
+};
+
+const ASSET_STATUS_TONES: Record<AssetStatus, Tone> = {
+  PLANNED: "neutral",
+  PROCURED: "info",
+  INSTALLED: "info",
+  OPERATIONAL: "success",
+  MAINTENANCE: "warning",
+  DECOMMISSIONED: "neutral",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -64,4 +109,20 @@ export function InvitationStatusBadge({ status }: { status: InvitationStatus }) 
 
 export function MembershipRoleBadge({ role }: { role: MembershipRole }) {
   return <Badge tone={MEMBERSHIP_ROLE_TONES[role]}>{MEMBERSHIP_ROLE_LABELS[role]}</Badge>;
+}
+
+export function PhaseStatusBadge({ status }: { status: PhaseStatus }) {
+  return <Badge tone={PHASE_STATUS_TONES[status]}>{PHASE_STATUS_LABELS[status]}</Badge>;
+}
+
+export function BuildingStatusBadge({ status }: { status: BuildingStatus }) {
+  return <Badge tone={BUILDING_STATUS_TONES[status]}>{BUILDING_STATUS_LABELS[status]}</Badge>;
+}
+
+export function UnitStatusBadge({ status }: { status: UnitStatus }) {
+  return <Badge tone={UNIT_STATUS_TONES[status]}>{UNIT_STATUS_LABELS[status]}</Badge>;
+}
+
+export function AssetStatusBadge({ status }: { status: AssetStatus }) {
+  return <Badge tone={ASSET_STATUS_TONES[status]}>{ASSET_STATUS_LABELS[status]}</Badge>;
 }
