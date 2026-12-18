@@ -1,1 +1,667 @@
-# ems
+# Estate Developer–Client Platform
+
+A multi-tenant development operations platform for estate development organisations and their clients.
+
+The platform helps developers manage projects, locations, phases, units, assets, staff, schedules, documents, financial checkpoints, reports, stakeholders, and client updates from one system. Clients receive a controlled view of the information relevant to their project, unit, contract, investment, or development relationship.
+
+This repository contains the MVP foundation. The architecture should support expansion into client portals, asset operations, facilities management, partner collaboration, and a broader real-estate development network without requiring a rewrite of the core system.
+
+## Product direction
+
+Estate development is usually managed across spreadsheets, email, WhatsApp, paper files, shared drives, and disconnected systems. This creates weak visibility into project status, unclear responsibility, delayed reporting, fragmented client communication, and limited evidence of progress.
+
+The platform creates a structured source of truth for development organisations. The organisation’s internal records produce the client experience through secure, permissioned views.
+
+The first release is designed for developers with multiple active projects. It focuses on operational coordination before attempting to become a public property marketplace.
+
+## MVP objective
+
+Enable an estate development organisation to manage its people, projects, assignments, schedules, documents, financial checkpoints, reports, and selected client updates in one system.
+
+The MVP should allow a pilot organisation to:
+
+- Create an organisation and invite staff.
+- Define teams, roles, and permissions.
+- Create and manage multiple projects.
+- Record project locations, phases, buildings, units, and assets.
+- Assign staff to projects and tasks.
+- Track milestones, dependencies, deadlines, and delays.
+- Store project documents and approvals.
+- Submit site progress updates with photos and notes.
+- Track high-level budgets, commitments, payments, and variations.
+- Generate weekly and monthly project reports.
+- Share approved updates and documents with selected clients or stakeholders.
+
+## Primary users
+
+### Internal organisation users
+
+- Organisation administrators.
+- Executives and portfolio managers.
+- Project managers.
+- Site and construction staff.
+- Finance and procurement staff.
+- Sales and client-service staff.
+- Legal, compliance, and approvals staff.
+- Facility and estate-management staff.
+
+### External users
+
+- Individual homebuyers.
+- Off-plan buyers.
+- Property investors.
+- Diaspora buyers.
+- Corporate and institutional buyers.
+- Custom-build clients.
+- Landowners and development partners.
+- Government and public-institution partners.
+- Contractors, consultants, suppliers, and agents.
+
+External users must only access records explicitly shared with them through a controlled relationship or portal invitation.
+
+## MVP scope
+
+### 1. Organisations and access
+
+- Organisation registration.
+- Organisation profile.
+- User invitations.
+- Departments and teams.
+- Role-based access control.
+- Project assignments.
+- External stakeholder access.
+- Activity and audit history.
+
+### 2. Project portfolio
+
+- Project creation and editing.
+- Project type and status.
+- Project location and map coordinates.
+- Project health indicator.
+- Start and target completion dates.
+- Project manager and team.
+- Phases, buildings, units, and assets.
+- Portfolio-level dashboard.
+
+### 3. Schedule and task management
+
+- Milestones.
+- Tasks and sub-tasks.
+- Task ownership.
+- Dependencies.
+- Planned and actual dates.
+- Overdue work.
+- Delay reasons.
+- Escalation and status history.
+
+### 4. Documents and approvals
+
+- Project document storage.
+- Document metadata.
+- Version tracking.
+- Approval status.
+- Expiry dates.
+- Document permissions.
+- Links to projects, phases, units, tasks, and stakeholders.
+
+### 5. Site updates and reporting
+
+- Mobile-friendly site update form.
+- Progress notes.
+- Photo uploads.
+- Optional location and timestamp metadata.
+- Weekly project report.
+- Monthly portfolio report.
+- Cost and budget summary.
+- Risk and issue summary.
+- Report approval and sharing.
+
+### 6. Financial checkpoints
+
+The MVP is not a replacement for a full accounting system. It provides project-level commercial visibility.
+
+- Approved budget.
+- Budget categories.
+- Committed costs.
+- Actual cost entries.
+- Payment milestones.
+- Client payment records.
+- Variations and change orders.
+- Forecast cost to complete.
+- High-level project financial status.
+
+### 7. Focused client portal
+
+- Secure invitation and authentication.
+- Project or unit association.
+- Approved progress updates.
+- Shared documents.
+- Payment ledger and receipts.
+- Questions and issue tracking.
+- Inspection or snagging records where relevant.
+- Handover checklist where relevant.
+
+## Out of scope for the first release
+
+The following should not delay the MVP:
+
+- Public property marketplace.
+- General-purpose social network.
+- Full accounting replacement.
+- Full quantity-surveying or construction-estimating suite.
+- Automated title verification.
+- Property valuation engine.
+- Investment-return guarantees.
+- Universal facility-management suite.
+- Unrestricted cross-organisation messaging.
+- Native mobile applications before the web workflow is proven.
+
+These may be added later through modules, integrations, or separate bounded services.
+
+## Technology stack
+
+### Application
+
+- **Next.js** with the App Router.
+- **TypeScript** with strict type checking.
+- **Tailwind CSS** for styling.
+- **React** for UI components.
+- **Zod** for runtime validation at application boundaries.
+
+### Data and storage
+
+- **PostgreSQL** as the primary relational database.
+- **Prisma** as the initial ORM and migration tool, unless the team explicitly chooses an alternative before implementation begins.
+- **AWS S3** for secure object storage of documents, images, reports, and site evidence.
+- S3 objects must not be publicly readable by default.
+- Use short-lived signed URLs for authorised uploads and downloads.
+
+### Authentication and authorisation
+
+Use a production-suitable authentication provider or implementation that supports:
+
+- Secure sessions.
+- Organisation membership.
+- Invitations.
+- Password reset or a supported passwordless flow.
+- Multi-factor authentication readiness.
+- Session revocation.
+- Role and permission enforcement.
+
+Authentication identifies the user. Application-level authorisation must determine which organisation, project, asset, document, financial record, or client relationship the user may access.
+
+### Development and quality
+
+- ESLint.
+- Prettier.
+- TypeScript strict mode.
+- Unit tests for domain logic and permission rules.
+- Integration tests for database-backed workflows.
+- End-to-end tests for critical user journeys.
+- CI checks for linting, formatting, type checking, tests, and migrations.
+
+## Suggested repository structure
+
+```text
+.
+├── app/                         # Next.js routes, layouts, and server actions
+│   ├── (auth)/                  # Authentication routes
+│   ├── (dashboard)/             # Authenticated organisation experience
+│   ├── portal/                  # Client and stakeholder portal
+│   └── api/                     # Route handlers where required
+├── components/                 # Shared UI components
+├── features/                   # Feature-oriented application modules
+│   ├── organisations/
+│   ├── users/
+│   ├── projects/
+│   ├── schedules/
+│   ├── documents/
+│   ├── financials/
+│   ├── reports/
+│   └── stakeholders/
+├── lib/                        # Infrastructure and shared utilities
+│   ├── auth/
+│   ├── db/
+│   ├── s3/
+│   ├── permissions/
+│   ├── validation/
+│   └── audit/
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+├── public/                     # Non-sensitive static assets only
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+├── .env.example
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── README.md
+```
+
+The exact structure may change during implementation. Feature boundaries and domain ownership should remain clear.
+
+## Core domain model
+
+The initial domain model should be relational and organisation-aware.
+
+### Required entities
+
+- `Organisation`
+- `User`
+- `OrganisationMembership`
+- `Role`
+- `Permission`
+- `Department`
+- `Project`
+- `ProjectMembership`
+- `ProjectPhase`
+- `Building`
+- `Unit`
+- `Asset`
+- `Task`
+- `Milestone`
+- `TaskDependency`
+- `Stakeholder`
+- `StakeholderRelationship`
+- `Document`
+- `DocumentVersion`
+- `Approval`
+- `SiteUpdate`
+- `SiteUpdateMedia`
+- `Budget`
+- `BudgetLine`
+- `CostEntry`
+- `PaymentMilestone`
+- `Payment`
+- `Variation`
+- `Report`
+- `ReportRecipient`
+- `Comment`
+- `AuditEvent`
+- `Invitation`
+
+### Important modelling rules
+
+1. Every tenant-owned record must be scoped to an `organisationId`, directly or through a securely enforced relationship.
+2. Projects must support multiple phases.
+3. A user may belong to multiple projects with different roles and authority levels.
+4. A stakeholder may be connected to multiple projects and units.
+5. Documents must be linked to the records they describe.
+6. Financial visibility must be permissioned separately from ordinary project visibility.
+7. Audit events must record important create, update, delete, approval, sharing, and permission changes.
+8. Deleting business records should normally use soft deletion or archival rather than destructive deletion.
+9. Dates should be stored in UTC and rendered in the user’s selected timezone.
+10. Status histories should be preserved for milestones, tasks, approvals, payments, reports, and project health.
+
+## Multi-tenancy and security
+
+The application must be designed as a multi-tenant system from the beginning.
+
+### Tenant isolation
+
+- Every organisation-owned query must be scoped to the current organisation.
+- Never trust an organisation ID supplied by the browser without validating membership.
+- Use server-side permission checks for every protected mutation and read.
+- Avoid exposing sequential identifiers where opaque IDs are more appropriate.
+- Add automated tests for cross-organisation access attempts.
+
+### Authentication and authorisation
+
+- Keep authentication and authorisation separate.
+- Enforce permissions on the server, not only in UI components.
+- Use least-privilege defaults.
+- Require explicit access for external stakeholders.
+- Record invitation, membership, permission, and access changes.
+- Design the permission model so more granular project, phase, unit, document, and financial permissions can be added later.
+
+### AWS S3 security
+
+- Use private buckets.
+- Block public access.
+- Encrypt objects at rest.
+- Use server-generated presigned URLs.
+- Validate upload size, MIME type, extension, and ownership.
+- Store object metadata in PostgreSQL.
+- Do not expose raw bucket credentials to the browser.
+- Consider malware scanning and lifecycle policies before production rollout.
+- Use separate prefixes or buckets for environments where appropriate.
+
+### Application security
+
+- Validate all external input with schemas.
+- Protect against CSRF where applicable.
+- Apply rate limits to authentication, invitations, uploads, and public-facing endpoints.
+- Avoid logging tokens, passwords, payment details, signed URLs, or sensitive documents.
+- Use secure cookies and appropriate security headers.
+- Keep secrets in environment or secret-management systems, never in Git.
+- Review dependencies regularly.
+
+This product may contain sensitive identity, financial, contractual, property, and project information. Production deployment requires a formal security review before handling real customer data.
+
+## Environment variables
+
+Create a local `.env` file from `.env.example`.
+
+```bash
+# Application
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+# Database
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/estate_platform
+
+# Authentication
+AUTH_SECRET=replace-with-a-long-random-secret
+AUTH_URL=http://localhost:3000
+
+# AWS
+AWS_REGION=eu-west-1
+AWS_ACCESS_KEY_ID=replace-me
+AWS_SECRET_ACCESS_KEY=replace-me
+AWS_S3_BUCKET=replace-me
+
+# Optional observability and email integrations
+# SENTRY_DSN=
+# EMAIL_FROM=
+# EMAIL_PROVIDER_API_KEY=
+```
+
+Do not commit `.env`, cloud credentials, signed URLs, production database URLs, or real customer data.
+
+## Local development
+
+### Prerequisites
+
+- Node.js LTS.
+- pnpm, npm, or the package manager selected by the repository.
+- PostgreSQL 15 or later.
+- An AWS account or local S3-compatible development service for object-storage testing.
+- Git.
+
+### Install
+
+```bash
+pnpm install
+```
+
+### Configure environment
+
+```bash
+cp .env.example .env
+```
+
+Update `.env` with local PostgreSQL and AWS development values.
+
+### Run database migrations
+
+```bash
+pnpm prisma migrate dev
+pnpm prisma db seed
+```
+
+The exact migration commands may change with the selected database workflow. Migration files must be committed and reviewed.
+
+### Start the development server
+
+```bash
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### Verify the project
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+The scripts above should be defined in `package.json` as the project is bootstrapped.
+
+## Initial user journeys
+
+### Organisation administrator
+
+1. Creates an organisation.
+2. Invites staff.
+3. Creates teams and assigns roles.
+4. Creates a project.
+5. Adds a project location and project team.
+6. Invites selected stakeholders.
+
+### Project manager
+
+1. Opens the project dashboard.
+2. Creates phases, milestones, tasks, and dependencies.
+3. Assigns work to staff or contractors.
+4. Records approvals and project documents.
+5. Submits site progress updates.
+6. Reviews delays, risks, and upcoming deadlines.
+7. Generates a weekly project report.
+
+### Finance or procurement user
+
+1. Opens a project budget.
+2. Adds budget lines and committed costs.
+3. Records payments and variations.
+4. Reviews outstanding amounts.
+5. Shares an approved financial summary with authorised users.
+
+### Client or stakeholder
+
+1. Accepts a secure invitation.
+2. Opens the assigned project or unit.
+3. Views approved progress updates and documents.
+4. Reviews their payment ledger where permitted.
+5. Submits a question, issue, or snagging item.
+6. Tracks the response and resolution.
+
+## Development principles
+
+### One record, many views
+
+Data should be entered once and presented differently to leadership, project teams, finance, sales, and clients.
+
+### Evidence over promises
+
+Progress updates should connect to dates, photos, inspections, approvals, and responsible people.
+
+### Context before chat
+
+Communication should be attached to tasks, documents, reports, decisions, units, and issues wherever possible.
+
+### Mobile at the site, structured at head office
+
+Field users should be able to submit updates quickly. The resulting data should remain structured enough for reporting and analysis.
+
+### Permission by relationship
+
+A user should see only the records required by their role and relationship.
+
+### Expansion without premature complexity
+
+The MVP should establish clean domain boundaries and secure data ownership without implementing every future feature.
+
+## Suggested implementation sequence
+
+### Phase 1: foundation
+
+- Repository bootstrap.
+- Next.js and TypeScript configuration.
+- Tailwind design system.
+- Database connection and Prisma schema.
+- Authentication.
+- Organisation membership and permissions.
+- CI checks.
+
+### Phase 2: organisation and project portfolio
+
+- Organisation settings.
+- Staff directory.
+- Roles and invitations.
+- Project CRUD.
+- Project locations.
+- Project teams.
+- Portfolio dashboard.
+
+### Phase 3: delivery control
+
+- Phases, buildings, units, and assets.
+- Tasks and milestones.
+- Dependencies and deadlines.
+- Site updates.
+- Documents and approvals.
+- Audit trail.
+
+### Phase 4: reporting and financial checkpoints
+
+- Report templates.
+- Report generation.
+- Budget and cost records.
+- Payment milestones.
+- Variations.
+- Portfolio summaries.
+
+### Phase 5: focused client portal
+
+- Stakeholder relationships.
+- Invitations.
+- Permissioned project views.
+- Shared documents.
+- Payment ledger.
+- Questions, issues, inspections, and handover.
+
+## Collaboration with Trae, Kiro, and KiroCrew
+
+This repository is intended to support parallel development by humans and agents.
+
+### Branching
+
+- `main` should remain deployable.
+- Work should happen in short-lived feature branches.
+- Use one branch per coherent feature or fix.
+- Do not have multiple agents modify the same files without coordination.
+- Pull before starting work and rebase or merge carefully before opening a pull request.
+
+Suggested branch names:
+
+```text
+feature/organisation-memberships
+feature/project-dashboard
+feature/s3-document-storage
+feature/site-updates
+fix/project-permission-leak
+chore/ci-typecheck
+```
+
+### Agent task boundaries
+
+Each KiroCrew agent should receive:
+
+- A single bounded objective.
+- The relevant product requirement.
+- The files or feature area it owns.
+- The expected tests.
+- The acceptance criteria.
+- Any known dependency on another branch or agent.
+
+Agents should not silently change the database model, authentication model, permission model, or public API without documenting the change and updating tests.
+
+### Pull request expectations
+
+Every pull request should include:
+
+- Problem statement.
+- Scope of change.
+- Screenshots or recordings for UI changes.
+- Database migration notes.
+- Security and permission implications.
+- Test coverage.
+- Manual verification steps.
+- Known follow-up work.
+
+Before merging:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+### Shared development rules
+
+- Keep commits focused.
+- Avoid drive-by formatting changes.
+- Do not commit generated secrets or local data.
+- Update the README or documentation when setup or architecture changes.
+- Prefer explicit domain code over clever abstractions.
+- Treat permission checks as part of the feature, not a later hardening task.
+
+## Testing strategy
+
+### Unit tests
+
+Use unit tests for:
+
+- Permission decisions.
+- Status transitions.
+- Date and schedule calculations.
+- Budget and payment calculations.
+- Validation schemas.
+- Report data transformations.
+
+### Integration tests
+
+Use integration tests for:
+
+- Organisation membership.
+- Project creation and assignment.
+- Database queries with tenant isolation.
+- Document metadata and S3 object permissions.
+- Report generation.
+- Client and stakeholder access.
+
+### End-to-end tests
+
+Prioritise these journeys:
+
+- Create organisation and invite a user.
+- Create project and assign staff.
+- Create milestone and task.
+- Upload and share a document.
+- Submit a site update.
+- Generate a report.
+- Invite a client and verify restricted access.
+- Confirm one organisation cannot access another organisation’s data.
+
+## Roadmap after the MVP
+
+Potential future modules include:
+
+- Advanced construction planning and earned-value reporting.
+- Procurement and supplier management.
+- Full client relationship management.
+- Sales pipeline and inventory.
+- Facility and estate management.
+- Maintenance and work orders.
+- Resident and estate-association services.
+- Lender and investor data rooms.
+- Public-private partnership and concession tracking.
+- Integrations with accounting, payments, maps, messaging, and identity services.
+- Mobile applications.
+- Cross-organisation partner collaboration.
+
+Future modules should be added around the same organisation, project, asset, stakeholder, document, and permission model.
+
+## License
+
+Add the project license before the first public release.
+
+## Status
+
+Early-stage MVP planning and repository bootstrap.
