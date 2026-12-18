@@ -2,6 +2,7 @@ import {
   ASSET_CATEGORIES,
   ASSET_STATUSES,
   BUILDING_STATUSES,
+  COST_CATEGORIES,
   MEMBERSHIP_ROLES,
   MILESTONE_STATUSES,
   PHASE_STATUSES,
@@ -17,6 +18,8 @@ import {
 } from "@ems/domain";
 import type {
   AssetInput,
+  BudgetInput,
+  BudgetLineInput,
   BuildingInput,
   MilestoneInput,
   PhaseInput,
@@ -251,5 +254,26 @@ export function readSiteUpdateInput(formData: FormData): SiteUpdateInput {
     progressPercent: optionalNumber(formData, "progressPercent"),
     latitude: optionalNumber(formData, "latitude"),
     longitude: optionalNumber(formData, "longitude"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Budgets                                                             */
+/* ------------------------------------------------------------------ */
+
+export function readBudgetInput(formData: FormData): BudgetInput {
+  return {
+    name: requiredText(formData, "name"),
+    currency: (requiredText(formData, "currency") || "NGN").toUpperCase(),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+export function readBudgetLineInput(formData: FormData): BudgetLineInput {
+  return {
+    category: enumValue(formData, "category", COST_CATEGORIES, "OTHER"),
+    name: requiredText(formData, "name"),
+    description: optionalText(formData, "description"),
+    amount: optionalNumber(formData, "amount") ?? 0,
   };
 }

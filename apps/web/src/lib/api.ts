@@ -1,7 +1,9 @@
 import type {
   AssetCategory,
   AssetStatus,
+  BudgetStatus,
   BuildingStatus,
+  CostCategory,
   DeadlineSummary,
   InvitationStatus,
   MembershipRole,
@@ -942,6 +944,111 @@ export function setSiteUpdateSharedWithClient(
   shared: boolean,
 ): Promise<{ siteUpdate: SiteUpdateRecord }> {
   return request(session, "POST", `/site-updates/${siteUpdateId}/share`, { shared });
+}
+
+/* ------------------------------------------------------------------ */
+/* Budgets and budget lines                                            */
+/* ------------------------------------------------------------------ */
+
+export interface BudgetLineRecord {
+  id: string;
+  budgetId: string;
+  category: CostCategory;
+  name: string;
+  description: string | null;
+  amount: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  status: BudgetStatus;
+  currency: string;
+  notes: string | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  approvedBy: { id: string; name: string | null; email: string } | null;
+  lines: BudgetLineRecord[];
+}
+
+/** The budget total and line count, computed server-side from the live lines. */
+export interface BudgetSummary {
+  total: number;
+  lineCount: number;
+}
+
+export interface BudgetResponse {
+  budget: BudgetRecord | null;
+  summary: BudgetSummary | null;
+}
+
+export interface BudgetInput {
+  name: string;
+  currency?: string;
+  notes?: string | null;
+}
+
+export interface BudgetLineInput {
+  category?: CostCategory;
+  name: string;
+  description?: string | null;
+  amount: number;
+}
+
+export function fetchProjectBudget(
+  session: ApiSession,
+  projectId: string,
+): Promise<BudgetResponse> {
+  return request<BudgetResponse>(session, "GET", `/projects/${projectId}/budget`);
+}
+
+export function createBudget(
+  session: ApiSession,
+  projectId: string,
+  input: BudgetInput,
+): Promise<BudgetResponse> {
+  return request<BudgetResponse>(session, "POST", `/projects/${projectId}/budget`, input);
+}
+
+export function updateBudget(
+  session: ApiSession,
+  budgetId: string,
+  input: Partial<BudgetInput>,
+): Promise<BudgetResponse> {
+  return request<BudgetResponse>(session, "PATCH", `/budgets/${budgetId}`, input);
+}
+
+export function approveBudget(session: ApiSession, budgetId: string): Promise<BudgetResponse> {
+  return request<BudgetResponse>(session, "POST", `/budgets/${budgetId}/approve`);
+}
+
+export function deleteBudget(session: ApiSession, budgetId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/budgets/${budgetId}`);
+}
+
+export function addBudgetLine(
+  session: ApiSession,
+  budgetId: string,
+  input: BudgetLineInput,
+): Promise<{ budgetLine: BudgetLineRecord }> {
+  return request(session, "POST", `/budgets/${budgetId}/lines`, input);
+}
+
+export function updateBudgetLine(
+  session: ApiSession,
+  budgetLineId: string,
+  input: Partial<BudgetLineInput>,
+): Promise<{ budgetLine: BudgetLineRecord }> {
+  return request(session, "PATCH", `/budget-lines/${budgetLineId}`, input);
+}
+
+export function deleteBudgetLine(session: ApiSession, budgetLineId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/budget-lines/${budgetLineId}`);
 }
 
 /* ------------------------------------------------------------------ */

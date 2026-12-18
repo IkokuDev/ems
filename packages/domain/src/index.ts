@@ -107,5 +107,22 @@ export type {
 export { WEATHER_CONDITIONS, assertSiteUpdateDetails } from "./site-update";
 export type { WeatherCondition, SiteUpdateDetails } from "./site-update";
 
+export {
+  BUDGET_STATUSES,
+  COST_CATEGORIES,
+  MAX_BUDGET_AMOUNT,
+  assertBudgetLineAmount,
+  assertBudgetEditable,
+  assertBudgetApprovable,
+  summariseBudgetLines,
+  roundMoney,
+} from "./budget";
+export type {
+  BudgetStatus,
+  CostCategory,
+  BudgetLineAmount,
+  BudgetLineSummary,
+} from "./budget";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

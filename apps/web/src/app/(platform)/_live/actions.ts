@@ -2,10 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  addBudgetLine,
   addTaskDependency,
+  approveBudget,
   archiveProject,
   assignProjectMember,
   createAsset,
+  createBudget,
   createBuilding,
   createInvitation,
   createMilestone,
@@ -15,6 +18,8 @@ import {
   createTask,
   createUnit,
   deleteAsset,
+  deleteBudget,
+  deleteBudgetLine,
   deleteBuilding,
   deleteMilestone,
   deletePhase,
@@ -28,6 +33,8 @@ import {
   revokeInvitation,
   setSiteUpdateSharedWithClient,
   updateAsset,
+  updateBudget,
+  updateBudgetLine,
   updateBuilding,
   updateMember,
   updateMilestone,
@@ -43,6 +50,8 @@ import type { ActionState } from "./action-state";
 import {
   checkboxValue,
   readAssetInput,
+  readBudgetInput,
+  readBudgetLineInput,
   readBuildingInput,
   readInvitationInput,
   readMemberInput,
@@ -918,4 +927,189 @@ export async function setSiteUpdateSharedWithClientAction(
 
   revalidateSiteUpdates(projectId);
   return { error: null, success: shared ? "Shared with the client." : "Hidden from the client." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Budgets                                                             */
+/* ------------------------------------------------------------------ */
+
+/** Every budget write happens on the project's finance screen. */
+function revalidateFinance(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/finance`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createBudgetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readBudgetInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A budget name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createBudget(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The budget could not be created."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: `Budget “${input.name}” created.` };
+}
+
+export async function updateBudgetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const budgetId = requiredText(formData, "budgetId");
+  const input = readBudgetInput(formData);
+
+  if (!projectId || !budgetId) {
+    return { error: "The budget is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A budget name needs at least two characters.", success: null };
+  }
+
+  try {
+    await updateBudget(session, budgetId, { name: input.name, notes: input.notes });
+  } catch (error) {
+    return { error: messageFor(error, "The budget could not be saved."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Budget saved." };
+}
+
+export async function approveBudgetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const budgetId = requiredText(formData, "budgetId");
+
+  if (!projectId || !budgetId) {
+    return { error: "The budget is missing from the form.", success: null };
+  }
+
+  try {
+    await approveBudget(session, budgetId);
+  } catch (error) {
+    return { error: messageFor(error, "The budget could not be approved."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Budget approved and frozen." };
+}
+
+export async function deleteBudgetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const budgetId = requiredText(formData, "budgetId");
+
+  if (!projectId || !budgetId) {
+    return { error: "The budget is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteBudget(session, budgetId);
+  } catch (error) {
+    return { error: messageFor(error, "The budget could not be removed."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Budget removed." };
+}
+
+export async function addBudgetLineAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const budgetId = requiredText(formData, "budgetId");
+  const input = readBudgetLineInput(formData);
+
+  if (!projectId || !budgetId) {
+    return { error: "The budget is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A budget line needs a name of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much this line allocates.", success: null };
+  }
+
+  try {
+    await addBudgetLine(session, budgetId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The budget line could not be added."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: `Budget line “${input.name}” added.` };
+}
+
+export async function updateBudgetLineAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const budgetLineId = requiredText(formData, "budgetLineId");
+  const input = readBudgetLineInput(formData);
+
+  if (!projectId || !budgetLineId) {
+    return { error: "The budget line is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A budget line needs a name of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much this line allocates.", success: null };
+  }
+
+  try {
+    await updateBudgetLine(session, budgetLineId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The budget line could not be saved."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Budget line saved." };
+}
+
+export async function deleteBudgetLineAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const budgetLineId = requiredText(formData, "budgetLineId");
+
+  if (!projectId || !budgetLineId) {
+    return { error: "The budget line is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteBudgetLine(session, budgetLineId);
+  } catch (error) {
+    return { error: messageFor(error, "The budget line could not be removed."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Budget line removed." };
 }

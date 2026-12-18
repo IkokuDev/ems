@@ -678,11 +678,13 @@ Add the project license before the first public release.
 ## Status
 
 Phase 0 — repository and delivery foundation — Phase 1 — the presentation
-experience — Phase 2 — organisation and project portfolio — and Phase 3 slices 1
-to 4 — delivery structure (phases, buildings, units, and assets), the delivery
-schedule (milestones and tasks), dependencies and deadlines, and site updates —
-are implemented. The remaining Phase 3 slices and Phases 4–6 follow the sequence
-in this document.
+experience — Phase 2 — organisation and project portfolio — Phase 3 slices 1 to
+4 and 6 — delivery structure (phases, buildings, units, and assets), the delivery
+schedule (milestones and tasks), dependencies and deadlines, site updates, and the
+audit trail — and Phase 4 slice 1 — project budgets — are implemented. Phase 3
+slice 5 (documents and approvals) is parked until the S3 decision in
+`docs/adr/0004-deferred-decisions.md` is settled; the remaining Phase 4 slices and
+Phases 5–6 follow the sequence in this document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -770,6 +772,7 @@ render demo data, so the two paths never mix.
 | `/projects/[projectId]/structure` | Delivery structure: phases, buildings, units, and assets |
 | `/projects/[projectId]/schedule` | Delivery schedule: milestones, tasks, dependencies, and deadlines |
 | `/projects/[projectId]/site-updates` | Site updates: progress notes with weather, workforce, and client sharing |
+| `/projects/[projectId]/finance` | Budget: draft and approve a project budget with category lines |
 | `/team` | Staff directory, roles, and invitations |
 | `/activity` | Activity log: the organisation's append-only audit trail, filterable |
 | `/settings` | Organisation profile and counts |
@@ -794,6 +797,7 @@ visible organisation scope.
 | Delivery structure | `GET /projects/:projectId/structure`, `POST /projects/:projectId/phases|buildings|units|assets`, `PATCH|DELETE /phases|buildings|units|assets/:id` |
 | Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id`, `POST /tasks/:taskId/dependencies`, `DELETE /tasks/:taskId/dependencies/:dependsOnTaskId` |
 | Site updates | `GET|POST /projects/:projectId/site-updates`, `PATCH|DELETE /site-updates/:siteUpdateId`, `POST /site-updates/:siteUpdateId/share` |
+| Budgets | `GET|POST /projects/:projectId/budget`, `PATCH|DELETE /budgets/:budgetId`, `POST /budgets/:budgetId/approve`, `POST /budgets/:budgetId/lines`, `PATCH|DELETE /budget-lines/:budgetLineId` |
 | Audit trail | `GET /audit` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
@@ -936,3 +940,32 @@ events themselves were already being written.
   interface renders them through label maps in `apps/web/src/lib/labels.ts`.
 - Metadata is for context only and must never contain secrets or signed URLs.
   The activity screen shows it as a compact summary, not as a contract.
+
+## Project budget (Phase 4, slice 1)
+
+Phase 4 adds reporting and financial checkpoints. This first slice records a
+project's **budget**: its commercial target broken into category lines. It is not
+a replacement for an accounting system — it is project-level commercial
+visibility.
+
+- A project has **at most one live budget**. A revision soft-deletes the previous
+  budget and creates a new one, so approved figures stay in the audit history
+  while the live view always shows a single target. The rule is enforced by a
+  partial unique index (`budgets(projectId) WHERE "deletedAt" IS NULL`), not by
+  the route alone.
+- A budget is a **draft** until it is approved. Only a draft may be changed or
+  have lines added or removed; approving it freezes the figures. These are domain
+  rules (`packages/domain/src/budget.ts`) and return **422** — distinct from a
+  schema failure (**400**).
+- A line allocates a positive amount to a cost category. Zero and non-positive
+  amounts are rejected; the total is the sum of the live lines, rounded to the
+  two decimal places money is stored with, so a floating-point artefact never
+  reaches the screen.
+- Reads need `finance:read`; every write needs `finance:manage` (owners,
+  administrators and managers). A budget is scoped through its owning project's
+  organisation, so a budget in another tenant returns **404** even when its id is
+  known.
+- Every create, change, approval and removal records an audit event
+  (`budget.created`, `budget.approved`, `budget_line.added`, …).
+- The screen lives at `/projects/[projectId]/finance`; money columns are
+  `Decimal(18, 2)` and arrive over JSON as strings, converted at the point of use.

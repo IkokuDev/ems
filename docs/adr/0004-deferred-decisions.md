@@ -46,10 +46,22 @@ a reset flow or a second-factor step does not change the API token contract.
 is configured through `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. See
 [docs/deployment/database.md](../deployment/database.md).
 
-## AWS S3 region and bucket topology (needed by Phase 4)
+## AWS S3 region and bucket topology (needed by Phase 4) — OPEN
 
 The README example uses `eu-west-1`. Confirm the production region and whether
-separate buckets or prefixes are used per environment.
+separate buckets or prefixes are used per environment. The Agent Toolkit
+sign-in for the AWS CLI did not complete, so the bucket and region are still
+unsettled. Working assumption pending confirmation: region `eu-north-1`.
+
+**Consequence — the documents and approvals slice is parked.** Phase 3 slice 5
+(documents and approvals) needs object storage for file bytes, so it has been
+explicitly postponed until S3 access is configured. Everything it depends on is
+already in place — the storage package builds tenant-prefixed keys, presigned
+upload/download URLs, and validation, and gates on `isStorageConfigured()`. When
+S3 is ready the remaining work is only the two presign routes plus the document
+register that hangs off them; nothing built since needs to be reworked. Phase 4
+financial slices are deliberately database-only and are proceeding in the
+meantime.
 
 ## Node.js runtime version (resolved at bootstrap)
 

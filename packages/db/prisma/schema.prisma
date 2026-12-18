@@ -182,6 +182,35 @@ enum WeatherCondition {
   OTHER
 }
 
+/// Financial checkpoints. A project carries a single budget — the approved
+/// commercial target — broken into category lines. Cost entries (Phase 4) then
+/// record what has been committed and what has actually been spent, so a
+/// project's financial position can be read without a full accounting system.
+enum BudgetStatus {
+  DRAFT
+  APPROVED
+}
+
+enum CostCategory {
+  LAND
+  DESIGN
+  CONSTRUCTION
+  MATERIALS
+  LABOUR
+  EQUIPMENT
+  PROFESSIONAL_FEES
+  PERMITS
+  MARKETING
+  FINANCE
+  CONTINGENCY
+  OTHER
+}
+
+enum CostEntryType {
+  COMMITTED
+  ACTUAL
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -224,6 +253,7 @@ model User {
   acceptedInvitations Invitation[]        @relation("InvitationAcceptor")
   assignedTasks      Task[]               @relation("TaskAssignee")
   authoredSiteUpdates SiteUpdate[]        @relation("SiteUpdateAuthor")
+  approvedBudgets     Budget[]            @relation("BudgetApprover")
 
   @@map("users")
 }
@@ -315,6 +345,7 @@ model Project {
   tasks        Task[]
   taskDependencies TaskDependency[]
   siteUpdates  SiteUpdate[]
+  budgets      Budget[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -546,6 +577,53 @@ model SiteUpdate {
   @@index([projectId, updateDate])
   @@index([projectId, sharedWithClient])
   @@map("site_updates")
+}
+
+/// The single commercial target for a project: an approved budget broken into
+/// category lines. A budget starts as a draft and is frozen once approved — a
+/// revision is a new budget, so the approved figure is never quietly rewritten.
+/// It carries no `organisationId` of its own: it is scoped to its owning
+/// project's organisation through `projectId`, exactly as tasks and site
+/// updates are. At most one budget per project may be live at a time, enforced
+/// by a partial unique index added in the migration.
+model Budget {
+  id               String       @id @default(cuid())
+  projectId        String
+  name             String
+  status           BudgetStatus @default(DRAFT)
+  currency         String       @default("NGN")
+  notes            String?
+  approvedByUserId String?
+  approvedAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  deletedAt        DateTime?
+
+  project    Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  approvedBy User?        @relation("BudgetApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  lines      BudgetLine[]
+
+  @@index([projectId, deletedAt])
+  @@map("budgets")
+}
+
+/// A category line inside a project's budget. The amount is the planned spend
+/// for that category; together the lines make up the budget total.
+model BudgetLine {
+  id          String       @id @default(cuid())
+  budgetId    String
+  category    CostCategory @default(OTHER)
+  name        String
+  description String?
+  amount      Decimal      @db.Decimal(18, 2)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@index([budgetId, deletedAt])
+  @@map("budget_lines")
 }
 
 /// Project-level team assignment. A user must already belong to the

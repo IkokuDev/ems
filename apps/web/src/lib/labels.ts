@@ -3,7 +3,9 @@ import type {
   AssetStatus,
   AuditAction,
   AuditEntityType,
+  BudgetStatus,
   BuildingStatus,
+  CostCategory,
   DeadlineState,
   InvitationStatus,
   MembershipRole,
@@ -180,6 +182,26 @@ export const WEATHER_CONDITION_LABELS: Record<WeatherCondition, string> = {
   OTHER: "Other",
 };
 
+export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
+  DRAFT: "Draft",
+  APPROVED: "Approved",
+};
+
+export const COST_CATEGORY_LABELS: Record<CostCategory, string> = {
+  LAND: "Land",
+  DESIGN: "Design",
+  CONSTRUCTION: "Construction",
+  MATERIALS: "Materials",
+  LABOUR: "Labour",
+  EQUIPMENT: "Equipment",
+  PROFESSIONAL_FEES: "Professional fees",
+  PERMITS: "Permits and approvals",
+  MARKETING: "Marketing",
+  FINANCE: "Finance",
+  CONTINGENCY: "Contingency",
+  OTHER: "Other",
+};
+
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "organisation.registered": "Organisation registered",
   "organisation.updated": "Organisation updated",
@@ -217,6 +239,13 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "site_update.updated": "Site update edited",
   "site_update.deleted": "Site update removed",
   "site_update.shared_with_client": "Site update shared with client",
+  "budget.created": "Budget created",
+  "budget.updated": "Budget updated",
+  "budget.approved": "Budget approved",
+  "budget.deleted": "Budget deleted",
+  "budget_line.added": "Budget line added",
+  "budget_line.updated": "Budget line updated",
+  "budget_line.removed": "Budget line removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -232,4 +261,6 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   milestone: "Milestone",
   task: "Task",
   site_update: "Site update",
+  budget: "Budget",
+  budget_line: "Budget line",
 };
