@@ -1,0 +1,29 @@
+{
+  "name": "@ems/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Next.js presentation and dashboard application for the Estate Developer–Client Platform.",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ems/config": "workspace:*",
+    "@ems/domain": "workspace:*",
+    "@ems/ui": "workspace:*",
+    "next": "^15.5.31",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  }
+}

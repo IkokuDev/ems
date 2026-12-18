@@ -1,0 +1,21 @@
+{
+  "name": "@ems/storage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Server-only AWS S3 storage: private buckets and short-lived presigned URLs.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
+    "@aws-sdk/s3-request-presigner": "^3.1193.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3"
+  }
+}

@@ -664,4 +664,52 @@ Add the project license before the first public release.
 
 ## Status
 
-Early-stage MVP planning and repository bootstrap.
+Phase 0 — repository and delivery foundation — is implemented. Phases 1–6
+follow the sequence in this document.
+
+## Implemented repository structure (Phase 0)
+
+The repository is a pnpm workspace monorepo. Internal packages are consumed as
+TypeScript source.
+
+```text
+apps/
+  web/        Next.js 15 (App Router), React, Tailwind CSS
+  api/        Fastify API (owns domain operations, authz, DB, S3, audit)
+packages/
+  config/     Shared tsconfig presets and Zod environment validation
+  domain/     Permission rules and tenant scoping (unit tested)
+  db/         Prisma schema, client, migrations, seed
+  storage/    Server-only S3 presigned URL service
+  ui/         Shared React design-system components
+docs/
+  adr/        Architecture Decision Records
+  deployment/ Vercel, Render, PostgreSQL, and S3 runbooks
+.trae/agents/ Bounded agent role definitions
+.github/workflows/  CI (lint, format, typecheck, test, build)
+```
+
+See `docs/architecture.md` for boundaries and `docs/adr/` for the decisions
+behind them.
+
+## Local commands (Phase 0)
+
+```bash
+pnpm install        # install all workspaces and generate the Prisma client
+cp .env.example .env
+pnpm db:generate    # prisma generate
+pnpm db:migrate     # prisma migrate dev (requires a running PostgreSQL)
+pnpm db:seed        # seed minimal demo data
+pnpm dev            # web on :3000, api on :4000
+pnpm lint           # eslint
+pnpm format:check   # prettier
+pnpm typecheck      # tsc across all workspaces
+pnpm test           # vitest across all workspaces
+pnpm build          # build web and api
+pnpm verify         # run the full quality gate
+```
+
+Health checks: `GET http://localhost:4000/health` (API liveness),
+`GET http://localhost:4000/health/ready` (API readiness, includes database), and
+`GET http://localhost:3000/api/health` (web).
+

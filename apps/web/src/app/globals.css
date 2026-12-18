@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+/* Include the shared design system in Tailwind's content scan. */
+@source "../../../../packages/ui/src";
+
+@theme {
+  --color-brand-50: #edf7f3;
+  --color-brand-100: #d4ece2;
+  --color-brand-200: #a9d9c5;
+  --color-brand-300: #7ac3a5;
+  --color-brand-400: #4aa985;
+  --color-brand-500: #2b8d6a;
+  --color-brand-600: #1d7155;
+  --color-brand-700: #175b45;
+  --color-brand-800: #134837;
+  --color-brand-900: #0f3a2d;
+}
