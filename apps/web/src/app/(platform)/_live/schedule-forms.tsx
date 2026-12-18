@@ -9,10 +9,12 @@ import type { MilestoneRecord, PhaseRecord, TaskRecord } from "@/lib/api";
 import { dateOnly } from "@/lib/api";
 import { EMPTY_ACTION_STATE } from "./action-state";
 import {
+  addTaskDependencyAction,
   createMilestoneAction,
   createTaskAction,
   deleteMilestoneAction,
   deleteTaskAction,
+  removeTaskDependencyAction,
   updateMilestoneAction,
   updateTaskAction,
 } from "./actions";
@@ -523,5 +525,123 @@ export function DeleteTaskButton({
       </button>
       <FormMessage error={state.error} success={state.success} />
     </form>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Task dependencies                                                   */
+/* ------------------------------------------------------------------ */
+
+function RemoveDependencyButton({
+  projectId,
+  taskId,
+  dependsOnTaskId,
+  name,
+}: {
+  projectId: string;
+  taskId: string;
+  dependsOnTaskId: string;
+  name: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    removeTaskDependencyAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="dependsOnTaskId" value={dependsOnTaskId} />
+      <button
+        type="submit"
+        disabled={pending}
+        aria-label={`Stop waiting on ${name}`}
+        className="text-xs font-medium text-rose-700 hover:underline disabled:text-slate-400"
+      >
+        {pending ? "…" : "Remove"}
+      </button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/**
+ * Shows a task's prerequisites and lets an editor add or remove them. The API
+ * rejects a link that would point at another project's task or close a loop, so
+ * this form only narrows the candidate list; it is not the guard.
+ */
+export function TaskDependencyManager({
+  projectId,
+  task,
+  tasks,
+}: {
+  projectId: string;
+  task: TaskRecord;
+  tasks: TaskRecord[];
+}) {
+  const [addState, addAction, addPending] = useActionState(
+    addTaskDependencyAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  const linked = new Set(task.dependencies.map((dependency) => dependency.dependsOnTaskId));
+  const candidates = tasks.filter(
+    (candidate) => candidate.id !== task.id && !linked.has(candidate.id),
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Waits on ({task.dependencies.length})
+        </p>
+        {task.dependencies.length === 0 ? (
+          <p className="mt-1 text-xs text-slate-500">This task has no prerequisites.</p>
+        ) : (
+          <ul className="mt-1 flex flex-col gap-1">
+            {task.dependencies.map((dependency) => (
+              <li
+                key={dependency.id}
+                className="flex items-center justify-between gap-3 text-xs text-slate-600"
+              >
+                <span>
+                  <span className="font-medium text-slate-800">
+                    {dependency.dependsOnTask.name}
+                  </span>
+                </span>
+                <RemoveDependencyButton
+                  projectId={projectId}
+                  taskId={task.id}
+                  dependsOnTaskId={dependency.dependsOnTaskId}
+                  name={dependency.dependsOnTask.name}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <form action={addAction} className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="projectId" value={projectId} />
+        <input type="hidden" name="taskId" value={task.id} />
+        <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+          Add prerequisite
+          <select name="dependsOnTaskId" defaultValue="" className={selectClass}>
+            <option value="">Choose a task…</option>
+            {candidates.map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>
+                {candidate.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" disabled={addPending || candidates.length === 0}>
+          {addPending ? "Adding…" : "Add"}
+        </Button>
+      </form>
+
+      <FormMessage error={addState.error} success={addState.success} />
+    </div>
   );
 }

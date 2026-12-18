@@ -767,7 +767,7 @@ render demo data, so the two paths never mix.
 | `/projects` | Project register with search and status filter, plus project creation |
 | `/projects/[projectId]` | Project detail: edit, location, team, archive |
 | `/projects/[projectId]/structure` | Delivery structure: phases, buildings, units, and assets |
-| `/projects/[projectId]/schedule` | Delivery schedule: milestones and tasks |
+| `/projects/[projectId]/schedule` | Delivery schedule: milestones, tasks, dependencies, and deadlines |
 | `/team` | Staff directory, roles, and invitations |
 | `/settings` | Organisation profile and counts |
 | `/invitations/accept` | Public one-time invitation acceptance (no session required) |
@@ -789,7 +789,7 @@ visible organisation scope.
 | Projects | `GET /projects`, `POST /projects`, `GET /projects/:projectId`, `PATCH /projects/:projectId`, `DELETE /projects/:projectId` |
 | Project team | `GET|POST /projects/:projectId/team`, `DELETE /projects/:projectId/team/:membershipId` |
 | Delivery structure | `GET /projects/:projectId/structure`, `POST /projects/:projectId/phases|buildings|units|assets`, `PATCH|DELETE /phases|buildings|units|assets/:id` |
-| Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id` |
+| Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id`, `POST /tasks/:taskId/dependencies`, `DELETE /tasks/:taskId/dependencies/:dependsOnTaskId` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
 
@@ -857,5 +857,25 @@ change.
 - Removals are soft deletes. Deleting a milestone leaves its tasks in place (the
   milestone reference is set to null) rather than cascading.
 
+## Dependencies and deadlines (Phase 3, slice 3)
 
+Tasks can wait on one another: a **task dependency** is a finish-to-start link
+that says a task may not start until the task it depends on is done. A task's
+**deadline** is not stored — it is derived on read from the task's own dates and
+whether its prerequisites are finished, in one place
+(`summariseDeadline` in `packages/domain`) so the API and the web application
+always agree.
 
+- A dependency joins two distinct tasks in the **same project**. A self-link, a
+  link to another project's task, or a link that would close a circular chain of
+  tasks is a domain-rule violation (422); an exact repeat of an existing link is
+  a conflict (409).
+- Deadline states, in precedence order: **Done** (the task is finished),
+  **Overdue** (its planned end has passed), **Blocked** (it waits on unfinished
+  work), **Due soon** (within a week of its planned end), **On track**, and
+  **Unscheduled** (no planned end and no blockers).
+- Cross-organisation access is proven impossible by tests — another
+  organisation's task cannot be linked or unlinked (404) — and a viewer can read
+  the schedule but not change a dependency (403).
+- Dependencies cascade away with their tasks; the whole graph is read, scoped,
+  and cleaned through the owning project's organisation in a single query.

@@ -2,6 +2,7 @@ import type {
   AssetCategory,
   AssetStatus,
   BuildingStatus,
+  DeadlineState,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
@@ -155,4 +156,13 @@ export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
   MEDIUM: "Medium",
   HIGH: "High",
   CRITICAL: "Critical",
+};
+
+export const DEADLINE_STATE_LABELS: Record<DeadlineState, string> = {
+  DONE: "Done",
+  OVERDUE: "Overdue",
+  BLOCKED: "Blocked",
+  DUE_SOON: "Due soon",
+  ON_TRACK: "On track",
+  UNSCHEDULED: "Unscheduled",
 };

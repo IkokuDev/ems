@@ -83,8 +83,13 @@ export {
   MILESTONE_STATUSES,
   TASK_STATUSES,
   TASK_PRIORITIES,
+  DEADLINE_STATES,
+  DUE_SOON_DAYS,
   assertMilestoneDetails,
   assertTaskDetails,
+  assertTaskDependency,
+  assertNoDependencyCycle,
+  summariseDeadline,
 } from "./schedule";
 export type {
   MilestoneStatus,
@@ -92,6 +97,11 @@ export type {
   TaskPriority,
   MilestoneDetails,
   TaskDetails,
+  TaskDependencyEdge,
+  TaskDependencyCheck,
+  DeadlineState,
+  DeadlineInput,
+  DeadlineSummary,
 } from "./schedule";
 
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";

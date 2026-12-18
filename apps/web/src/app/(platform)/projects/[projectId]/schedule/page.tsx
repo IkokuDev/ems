@@ -13,7 +13,12 @@ import {
   TableRow,
 } from "@ems/ui";
 import { AccessNotice } from "@/components/access-notice";
-import { MilestoneStatusBadge, TaskPriorityBadge, TaskStatusBadge } from "@/components/live-status";
+import {
+  DeadlineBadge,
+  MilestoneStatusBadge,
+  TaskPriorityBadge,
+  TaskStatusBadge,
+} from "@/components/live-status";
 import { PageHeader } from "@/components/page-header";
 import {
   dateOnly,
@@ -33,6 +38,7 @@ import {
   DeleteTaskButton,
   EditMilestoneForm,
   EditTaskForm,
+  TaskDependencyManager,
 } from "../../../_live/schedule-forms";
 import type { AssigneeOption } from "../../../_live/schedule-forms";
 
@@ -250,6 +256,7 @@ async function LiveSchedule({ params }: { params: Promise<{ projectId: string }>
                   <TableHeaderCell>Priority</TableHeaderCell>
                   <TableHeaderCell>Progress</TableHeaderCell>
                   <TableHeaderCell>Schedule</TableHeaderCell>
+                  <TableHeaderCell>Deadline</TableHeaderCell>
                   {canUpdate ? <TableHeaderCell>Actions</TableHeaderCell> : null}
                 </TableRow>
               </TableHead>
@@ -274,6 +281,9 @@ async function LiveSchedule({ params }: { params: Promise<{ projectId: string }>
                       <TableCell className="whitespace-nowrap text-sm text-slate-600">
                         {dateLine(task.plannedStart, task.plannedEnd)}
                       </TableCell>
+                      <TableCell>
+                        <DeadlineBadge state={task.deadline.state} />
+                      </TableCell>
                       {canUpdate ? (
                         <TableCell className="text-right">
                           <DeleteTaskButton
@@ -287,18 +297,23 @@ async function LiveSchedule({ params }: { params: Promise<{ projectId: string }>
 
                     {canUpdate ? (
                       <TableRow className="bg-slate-50/70">
-                        <TableCell colSpan={8}>
+                        <TableCell colSpan={9}>
                           <details>
                             <summary className="cursor-pointer text-xs font-medium text-slate-600">
                               Edit {task.name}
                             </summary>
-                            <div className="mt-3">
+                            <div className="mt-3 flex flex-col gap-6">
                               <EditTaskForm
                                 projectId={projectId}
                                 task={task}
                                 phases={phases}
                                 milestones={milestones}
                                 assignees={assignees}
+                              />
+                              <TaskDependencyManager
+                                projectId={projectId}
+                                task={task}
+                                tasks={tasks}
                               />
                             </div>
                           </details>

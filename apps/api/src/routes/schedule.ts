@@ -2,15 +2,20 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma } from "@ems/db";
 import {
+  addTaskDependency,
   createMilestone,
   createTask,
   findOwnedMilestone,
   findOwnedMilestoneProject,
   findOwnedProjectId,
   findOwnedTask,
+  findOwnedTaskDependency,
+  findOwnedTaskProject,
+  listDependencyEdges,
   listMilestones,
   listTasks,
   recordAuditEvent,
+  removeTaskDependency,
   softDeleteMilestone,
   softDeleteTask,
   updateMilestone,
@@ -23,8 +28,11 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   assertMilestoneDetails,
+  assertNoDependencyCycle,
+  assertTaskDependency,
   assertTaskDetails,
   normaliseOptionalText,
+  summariseDeadline,
 } from "@ems/domain";
 import type { ServerEnv } from "@ems/config";
 import { ApiError, notFound } from "../errors";
@@ -111,6 +119,11 @@ const updateTaskSchema = z.object(taskFields).partial();
 
 const milestoneIdSchema = z.object({ milestoneId: z.string().min(1) });
 const taskIdSchema = z.object({ taskId: z.string().min(1) });
+const taskDependencySchema = z.object({
+  taskId: z.string().min(1),
+  dependsOnTaskId: z.string().min(1),
+});
+const taskDependencyBodySchema = z.object({ dependsOnTaskId: z.string().min(1) });
 
 export const registerScheduleRoutes: FastifyPluginAsync<ScheduleRoutesOptions> = async (
   app,
@@ -180,10 +193,20 @@ export const registerScheduleRoutes: FastifyPluginAsync<ScheduleRoutesOptions> =
 
     await assertProject(context.organisationId, projectId);
 
-    const [milestones, tasks] = await Promise.all([
+    const [milestones, rawTasks] = await Promise.all([
       listMilestones(prisma, context.organisationId, projectId),
       listTasks(prisma, context.organisationId, projectId),
     ]);
+
+    // A task's deadline state depends on its dates and whether the tasks it
+    // waits on are finished, so it is derived here rather than stored.
+    const tasks = rawTasks.map((task) => ({
+      ...task,
+      deadline: summariseDeadline(
+        { status: task.status, plannedEnd: task.plannedEnd, actualEnd: task.actualEnd },
+        task.dependencies.map((dependency) => dependency.dependsOnTask.status),
+      ),
+    }));
 
     return reply.send({
       schedule: { milestones, tasks },
@@ -386,6 +409,87 @@ export const registerScheduleRoutes: FastifyPluginAsync<ScheduleRoutesOptions> =
       entityType: AUDIT_ENTITY_TYPES.task,
       entityId: removed.id,
       metadata: { projectId: removed.projectId, name: removed.name },
+    });
+
+    return reply.status(204).send();
+  });
+
+  /* ---------------------------------------------------------------- */
+  /* Task dependencies                                                 */
+  /* ---------------------------------------------------------------- */
+
+  app.post("/tasks/:taskId/dependencies", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "project:update");
+    const { taskId } = taskIdSchema.parse(request.params);
+    const { dependsOnTaskId } = taskDependencyBodySchema.parse(request.body);
+
+    const task = await findOwnedTaskProject(prisma, context.organisationId, taskId);
+    if (!task) {
+      throw notFound("Task");
+    }
+
+    const prerequisite = await findOwnedTaskProject(
+      prisma,
+      context.organisationId,
+      dependsOnTaskId,
+    );
+    if (!prerequisite || prerequisite.projectId !== task.projectId) {
+      throw new ApiError(
+        422,
+        "invalid_reference",
+        "The prerequisite task does not belong to this project.",
+      );
+    }
+
+    assertTaskDependency({
+      taskId,
+      dependsOnTaskId,
+      taskProjectId: task.projectId,
+      dependsOnProjectId: prerequisite.projectId,
+    });
+
+    if (await findOwnedTaskDependency(prisma, context.organisationId, taskId, dependsOnTaskId)) {
+      throw new ApiError(409, "conflict", "These tasks are already linked.");
+    }
+
+    const edges = await listDependencyEdges(prisma, context.organisationId, task.projectId);
+    assertNoDependencyCycle(taskId, dependsOnTaskId, edges);
+
+    const dependency = await addTaskDependency(prisma, task.projectId, taskId, dependsOnTaskId);
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.taskDependencyAdded,
+      entityType: AUDIT_ENTITY_TYPES.task,
+      entityId: taskId,
+      metadata: { projectId: task.projectId, dependsOnTaskId },
+    });
+
+    return reply.status(201).send({ dependency });
+  });
+
+  app.delete("/tasks/:taskId/dependencies/:dependsOnTaskId", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "project:update");
+    const { taskId, dependsOnTaskId } = taskDependencySchema.parse(request.params);
+
+    const removed = await removeTaskDependency(
+      prisma,
+      context.organisationId,
+      taskId,
+      dependsOnTaskId,
+    );
+    if (!removed) {
+      throw notFound("Task dependency");
+    }
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.taskDependencyRemoved,
+      entityType: AUDIT_ENTITY_TYPES.task,
+      entityId: taskId,
+      metadata: { dependsOnTaskId },
     });
 
     return reply.status(204).send();

@@ -54,6 +54,16 @@ const taskSelect = {
   phase: { select: { id: true, name: true } },
   milestone: { select: { id: true, name: true } },
   assignee: { select: { id: true, name: true, email: true } },
+  dependencies: {
+    where: { dependsOnTask: { deletedAt: null } },
+    select: {
+      id: true,
+      dependsOnTaskId: true,
+      dependsOnTask: { select: { id: true, name: true, status: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  },
+  _count: { select: { dependents: { where: { task: { deletedAt: null } } } } },
 } satisfies Prisma.TaskSelect;
 
 export type MilestoneRecord = Prisma.MilestoneGetPayload<{ select: typeof milestoneSelect }>;
@@ -254,6 +264,77 @@ export async function softDeleteTask(
     data: { deletedAt: at },
     select: { id: true, name: true, projectId: true },
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Task dependencies                                                   */
+/* ------------------------------------------------------------------ */
+
+export interface TaskDependencyRecord {
+  id: string;
+  taskId: string;
+  dependsOnTaskId: string;
+  createdAt: Date;
+}
+
+const taskDependencySelect = {
+  id: true,
+  taskId: true,
+  dependsOnTaskId: true,
+  createdAt: true,
+} satisfies Prisma.TaskDependencySelect;
+
+/**
+ * Every finish-to-start edge in a project, used to prove that a new link would
+ * not close a cycle before it is stored.
+ */
+export function listDependencyEdges(
+  db: PrismaClient,
+  organisationId: string,
+  projectId: string,
+): Promise<TaskDependencyRecord[]> {
+  return db.taskDependency.findMany({
+    where: { projectId, project: { organisationId, deletedAt: null } },
+    select: taskDependencySelect,
+  });
+}
+
+export function findOwnedTaskDependency(
+  db: PrismaClient,
+  organisationId: string,
+  taskId: string,
+  dependsOnTaskId: string,
+) {
+  return db.taskDependency.findFirst({
+    where: { taskId, dependsOnTaskId, project: { organisationId, deletedAt: null } },
+    select: { id: true, projectId: true },
+  });
+}
+
+export function addTaskDependency(
+  db: PrismaClient,
+  projectId: string,
+  taskId: string,
+  dependsOnTaskId: string,
+): Promise<TaskDependencyRecord> {
+  return db.taskDependency.create({
+    data: { projectId, taskId, dependsOnTaskId },
+    select: taskDependencySelect,
+  });
+}
+
+export async function removeTaskDependency(
+  db: PrismaClient,
+  organisationId: string,
+  taskId: string,
+  dependsOnTaskId: string,
+) {
+  const owned = await findOwnedTaskDependency(db, organisationId, taskId, dependsOnTaskId);
+  if (!owned) {
+    return null;
+  }
+
+  return db.taskDependency.delete({ where: { id: owned.id }, select: taskDependencySelect });
 }
 
 /* ------------------------------------------------------------------ */

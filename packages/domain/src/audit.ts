@@ -37,6 +37,8 @@ export const AUDIT_ACTIONS = {
   taskCreated: "task.created",
   taskUpdated: "task.updated",
   taskDeleted: "task.deleted",
+  taskDependencyAdded: "task.dependency_added",
+  taskDependencyRemoved: "task.dependency_removed",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

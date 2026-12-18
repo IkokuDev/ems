@@ -5,9 +5,9 @@
 // Phase 2 adds the organisation profile, staff invitations, projects, project
 // locations, and project teams.
 // Phase 3 adds the delivery structure — project phases, buildings, units, and
-// assets — and the delivery schedule: milestones and the tasks that satisfy
-// them. Later phases add site updates, documents, financials, reports, and the
-// client portal.
+// assets — and the delivery schedule: milestones, the tasks that satisfy them,
+// and the finish-to-start dependencies between those tasks. Later phases add
+// site updates, documents, financials, reports, and the client portal.
 //
 // Multi-tenancy rule: every tenant-owned record is scoped to an organisationId,
 // directly or through a securely enforced relationship.
@@ -299,6 +299,7 @@ model Project {
   assets       Asset[]
   milestones   Milestone[]
   tasks        Task[]
+  taskDependencies TaskDependency[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -469,11 +470,36 @@ model Task {
   milestone Milestone?    @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   assignee  User?         @relation("TaskAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull)
 
+  dependencies TaskDependency[] @relation("TaskDependencySuccessor")
+  dependents   TaskDependency[] @relation("TaskDependencyPredecessor")
+
   @@index([projectId, deletedAt])
   @@index([projectPhaseId])
   @@index([milestoneId])
   @@index([assigneeUserId])
   @@map("tasks")
+}
+
+/// A finish-to-start link between two tasks in the same project: a task cannot
+/// reasonably proceed until the task it depends on is finished. Both tasks must
+/// live in the same project, no task may depend on itself, and the links may not
+/// form a cycle. `projectId` is stored so a project's whole graph can be read,
+/// scoped, and cleaned up in one query.
+model TaskDependency {
+  id              String   @id @default(cuid())
+  projectId       String
+  taskId          String
+  dependsOnTaskId String
+  createdAt       DateTime @default(now())
+
+  task          Task @relation("TaskDependencySuccessor", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnTask Task @relation("TaskDependencyPredecessor", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+  project       Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, dependsOnTaskId])
+  @@index([projectId])
+  @@index([dependsOnTaskId])
+  @@map("task_dependencies")
 }
 
 /// Project-level team assignment. A user must already belong to the

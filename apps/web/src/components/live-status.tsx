@@ -3,6 +3,7 @@ import { Badge } from "@ems/ui";
 import type {
   AssetStatus,
   BuildingStatus,
+  DeadlineState,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
@@ -16,6 +17,7 @@ import type {
 import {
   ASSET_STATUS_LABELS,
   BUILDING_STATUS_LABELS,
+  DEADLINE_STATE_LABELS,
   INVITATION_STATUS_LABELS,
   MEMBERSHIP_ROLE_LABELS,
   MILESTONE_STATUS_LABELS,
@@ -123,6 +125,15 @@ const TASK_PRIORITY_TONES: Record<TaskPriority, Tone> = {
   CRITICAL: "danger",
 };
 
+const DEADLINE_STATE_TONES: Record<DeadlineState, Tone> = {
+  DONE: "success",
+  OVERDUE: "danger",
+  BLOCKED: "warning",
+  DUE_SOON: "warning",
+  ON_TRACK: "info",
+  UNSCHEDULED: "neutral",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -165,4 +176,8 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
 
 export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
   return <Badge tone={TASK_PRIORITY_TONES[priority]}>{TASK_PRIORITY_LABELS[priority]}</Badge>;
+}
+
+export function DeadlineBadge({ state }: { state: DeadlineState }) {
+  return <Badge tone={DEADLINE_STATE_TONES[state]}>{DEADLINE_STATE_LABELS[state]}</Badge>;
 }

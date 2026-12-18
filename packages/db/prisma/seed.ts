@@ -542,6 +542,8 @@ interface DemoTask {
   actualEnd?: string;
   assigneeEmail?: string;
   phaseName?: string;
+  /** Names of the tasks this one waits on, within the same project. */
+  dependsOn?: string[];
 }
 
 interface DemoMilestone {
@@ -599,6 +601,7 @@ const SCHEDULES: DemoSchedule[] = [
             actualEnd: "2025-07-10",
             assigneeEmail: "member@example.com",
             phaseName: "Enabling works",
+            dependsOn: ["Clear and level the site"],
           },
         ],
       },
@@ -647,6 +650,7 @@ const SCHEDULES: DemoSchedule[] = [
             plannedStart: "2026-04-01",
             plannedEnd: "2026-11-30",
             phaseName: "Phase 1 — Blocks A–C",
+            dependsOn: ["Block A superstructure"],
           },
         ],
       },
@@ -682,6 +686,7 @@ const SCHEDULES: DemoSchedule[] = [
             plannedStart: "2025-11-01",
             plannedEnd: "2026-01-31",
             phaseName: "Podium and parking",
+            dependsOn: ["Podium concrete frame"],
           },
         ],
       },
@@ -787,12 +792,15 @@ async function seedSchedule(
   phaseIdByName: Map<string, string>,
   demo: DemoSchedule,
   userIdByEmail: Map<string, string>,
-): Promise<{ milestones: number; tasks: number }> {
+): Promise<{ milestones: number; tasks: number; dependencies: number }> {
+  await prisma.taskDependency.deleteMany({ where: { projectId } });
   await prisma.task.deleteMany({ where: { projectId } });
   await prisma.milestone.deleteMany({ where: { projectId } });
 
   let milestoneCount = 0;
   let taskCount = 0;
+  const taskIdByName = new Map<string, string>();
+  const pendingDependencies: Array<{ taskId: string; dependsOnTaskId: string }> = [];
 
   for (const milestone of demo.milestones) {
     const milestoneRecord = await prisma.milestone.create({
@@ -812,7 +820,7 @@ async function seedSchedule(
     milestoneCount += 1;
 
     for (const task of milestone.tasks) {
-      await prisma.task.create({
+      const taskRecord = await prisma.task.create({
         data: {
           projectId,
           milestoneId: milestoneRecord.id,
@@ -831,10 +839,30 @@ async function seedSchedule(
         },
       });
       taskCount += 1;
+      taskIdByName.set(task.name, taskRecord.id);
+
+      for (const prerequisite of task.dependsOn ?? []) {
+        pendingDependencies.push({ taskId: taskRecord.id, dependsOnTaskId: prerequisite });
+      }
     }
   }
 
-  return { milestones: milestoneCount, tasks: taskCount };
+  // Resolve prerequisites by name once every task exists, so the order the
+  // schedule is written in does not matter.
+  let dependencyCount = 0;
+  for (const edge of pendingDependencies) {
+    const dependsOnTaskId = taskIdByName.get(edge.dependsOnTaskId);
+    if (!dependsOnTaskId) {
+      continue;
+    }
+
+    await prisma.taskDependency.create({
+      data: { projectId, taskId: edge.taskId, dependsOnTaskId },
+    });
+    dependencyCount += 1;
+  }
+
+  return { milestones: milestoneCount, tasks: taskCount, dependencies: dependencyCount };
 }
 
 async function main(): Promise<void> {
@@ -981,6 +1009,7 @@ async function main(): Promise<void> {
 
   let milestoneCount = 0;
   let taskCount = 0;
+  let dependencyCount = 0;
 
   for (const demo of SCHEDULES) {
     const projectId = projectIdBySlug.get(demo.slug);
@@ -989,6 +1018,7 @@ async function main(): Promise<void> {
       const result = await seedSchedule(projectId, phaseIdByName, demo, userIdByEmail);
       milestoneCount += result.milestones;
       taskCount += result.tasks;
+      dependencyCount += result.dependencies;
     }
   }
 
@@ -1013,7 +1043,8 @@ async function main(): Promise<void> {
   console.log(
     `Seeded "${organisation.name}" with ${MEMBERS.length} members, ${PROJECTS.length} projects, ` +
       `${buildingCount} buildings across ${STRUCTURES.length} structured projects, ` +
-      `and ${milestoneCount} milestones with ${taskCount} tasks across ${SCHEDULES.length} scheduled projects.`,
+      `and ${milestoneCount} milestones with ${taskCount} tasks and ${dependencyCount} dependencies ` +
+      `across ${SCHEDULES.length} scheduled projects.`,
   );
   console.log(`Demo sign-in: owner@example.com / ${DEMO_PASSWORD}`);
 }

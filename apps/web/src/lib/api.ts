@@ -2,6 +2,7 @@ import type {
   AssetCategory,
   AssetStatus,
   BuildingStatus,
+  DeadlineSummary,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
@@ -742,6 +743,12 @@ export interface MilestoneRecord {
   _count: { tasks: number };
 }
 
+export interface TaskDependencyLink {
+  id: string;
+  dependsOnTaskId: string;
+  dependsOnTask: { id: string; name: string; status: TaskStatus };
+}
+
 export interface TaskRecord {
   id: string;
   projectId: string;
@@ -762,6 +769,10 @@ export interface TaskRecord {
   phase: { id: string; name: string } | null;
   milestone: { id: string; name: string } | null;
   assignee: { id: string; name: string | null; email: string } | null;
+  dependencies: TaskDependencyLink[];
+  _count: { dependents: number };
+  /** Derived server-side from the task's dates and its unfinished prerequisites. */
+  deadline: DeadlineSummary;
 }
 
 export interface ScheduleResponse {
@@ -840,6 +851,22 @@ export function updateTask(
 
 export function deleteTask(session: ApiSession, taskId: string): Promise<void> {
   return request<void>(session, "DELETE", `/tasks/${taskId}`);
+}
+
+export function addTaskDependency(
+  session: ApiSession,
+  taskId: string,
+  dependsOnTaskId: string,
+): Promise<{ dependency: { id: string; taskId: string; dependsOnTaskId: string } }> {
+  return request(session, "POST", `/tasks/${taskId}/dependencies`, { dependsOnTaskId });
+}
+
+export function removeTaskDependency(
+  session: ApiSession,
+  taskId: string,
+  dependsOnTaskId: string,
+): Promise<void> {
+  return request<void>(session, "DELETE", `/tasks/${taskId}/dependencies/${dependsOnTaskId}`);
 }
 
 /* ------------------------------------------------------------------ */

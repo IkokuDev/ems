@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  addTaskDependency,
   archiveProject,
   assignProjectMember,
   createAsset,
@@ -21,6 +22,7 @@ import {
   isApiError,
   removeMember,
   removeProjectMember,
+  removeTaskDependency,
   revokeInvitation,
   updateAsset,
   updateBuilding,
@@ -745,4 +747,54 @@ export async function deleteTaskAction(
 
   revalidateSchedule(projectId);
   return { error: null, success: "Task removed." };
+}
+
+export async function addTaskDependencyAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const taskId = requiredText(formData, "taskId");
+  const dependsOnTaskId = requiredText(formData, "dependsOnTaskId");
+
+  if (!projectId || !taskId || !dependsOnTaskId) {
+    return { error: "Choose a task for this dependency first.", success: null };
+  }
+
+  if (taskId === dependsOnTaskId) {
+    return { error: "A task cannot depend on itself.", success: null };
+  }
+
+  try {
+    await addTaskDependency(session, taskId, dependsOnTaskId);
+  } catch (error) {
+    return { error: messageFor(error, "The dependency could not be added."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: "Dependency added." };
+}
+
+export async function removeTaskDependencyAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const taskId = requiredText(formData, "taskId");
+  const dependsOnTaskId = requiredText(formData, "dependsOnTaskId");
+
+  if (!projectId || !taskId || !dependsOnTaskId) {
+    return { error: "The dependency is missing from the form.", success: null };
+  }
+
+  try {
+    await removeTaskDependency(session, taskId, dependsOnTaskId);
+  } catch (error) {
+    return { error: messageFor(error, "The dependency could not be removed."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: "Dependency removed." };
 }
