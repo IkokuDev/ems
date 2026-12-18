@@ -664,8 +664,8 @@ Add the project license before the first public release.
 
 ## Status
 
-Phase 0 — repository and delivery foundation — is implemented. Phases 1–6
-follow the sequence in this document.
+Phase 0 — repository and delivery foundation — and Phase 1 — the presentation
+experience — are implemented. Phases 2–6 follow the sequence in this document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -712,4 +712,28 @@ pnpm verify         # run the full quality gate
 Health checks: `GET http://localhost:4000/health` (API liveness),
 `GET http://localhost:4000/health/ready` (API readiness, includes database), and
 `GET http://localhost:3000/api/health` (web).
+
+## Presentation experience (Phase 1)
+
+The presentation build demonstrates the product with safe fictional demo data.
+It runs without a database or any production credentials and shows a visible
+demo-data banner. See `docs/adr/0003-presentation-mode-and-demo-data.md`.
+
+Presentation views (all server-rendered, no client-side data fetching):
+
+| Route | View |
+| --- | --- |
+| `/` | Branded landing page and product explanation |
+| `/dashboard` | Organisation dashboard (portfolio health, watchlist, activity) |
+| `/projects` | Project portfolio dashboard |
+| `/projects/[projectId]` | Project detail (milestones, tasks, team, client access, costs) |
+| `/projects/[projectId]/timeline` | Project timeline (baseline vs actual, dependencies, delay register) |
+| `/team` | Team and responsibility view |
+| `/progress` | Site progress update view (filterable by project) |
+| `/reports` | Reports view (filterable by weekly/monthly) |
+| `/portal` | Client portal preview (switchable demo client) |
+
+Demo data lives in `apps/web/src/demo/` and is never mixed with repository
+queries. Financial figures are illustrative and are not a replacement for
+accounting software.
 
