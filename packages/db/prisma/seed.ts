@@ -15,10 +15,13 @@ import type {
   AssetCategory,
   AssetStatus,
   BuildingStatus,
+  MilestoneStatus,
   PhaseStatus,
   ProjectHealth,
   ProjectStatus,
   ProjectType,
+  TaskPriority,
+  TaskStatus,
   UnitStatus,
   UnitType,
 } from "@prisma/client";
@@ -528,17 +531,177 @@ const STRUCTURES: DemoStructure[] = [
   },
 ];
 
+interface DemoTask {
+  name: string;
+  status: TaskStatus;
+  priority?: TaskPriority;
+  progressPercent?: number;
+  plannedStart?: string;
+  plannedEnd?: string;
+  actualStart?: string;
+  actualEnd?: string;
+  assigneeEmail?: string;
+  phaseName?: string;
+}
+
+interface DemoMilestone {
+  name: string;
+  status: MilestoneStatus;
+  plannedDate: string;
+  actualDate?: string;
+  weightPercent?: number;
+  sequence?: number;
+  phaseName?: string;
+  tasks: DemoTask[];
+}
+
+interface DemoSchedule {
+  slug: string;
+  milestones: DemoMilestone[];
+}
+
+/**
+ * Delivery schedules for the demonstration projects. Phase names must match the
+ * phases in `STRUCTURES` so a milestone or task can be attached to one by name.
+ */
+const SCHEDULES: DemoSchedule[] = [
+  {
+    slug: "marine-drive-estate",
+    milestones: [
+      {
+        name: "Enabling works complete",
+        status: "COMPLETE",
+        plannedDate: "2025-06-30",
+        actualDate: "2025-07-10",
+        weightPercent: 10,
+        sequence: 1,
+        phaseName: "Enabling works",
+        tasks: [
+          {
+            name: "Clear and level the site",
+            status: "DONE",
+            priority: "HIGH",
+            progressPercent: 100,
+            plannedStart: "2025-03-01",
+            plannedEnd: "2025-05-15",
+            actualStart: "2025-03-03",
+            actualEnd: "2025-05-20",
+            assigneeEmail: "member@example.com",
+            phaseName: "Enabling works",
+          },
+          {
+            name: "Perimeter fencing and gate",
+            status: "DONE",
+            priority: "MEDIUM",
+            progressPercent: 100,
+            plannedStart: "2025-04-01",
+            plannedEnd: "2025-06-30",
+            actualEnd: "2025-07-10",
+            assigneeEmail: "member@example.com",
+            phaseName: "Enabling works",
+          },
+        ],
+      },
+      {
+        name: "Block A reaches roof level",
+        status: "IN_PROGRESS",
+        plannedDate: "2026-03-31",
+        weightPercent: 20,
+        sequence: 2,
+        phaseName: "Phase 1 — Blocks A–C",
+        tasks: [
+          {
+            name: "Block A superstructure",
+            status: "IN_PROGRESS",
+            priority: "HIGH",
+            progressPercent: 60,
+            plannedStart: "2025-07-01",
+            plannedEnd: "2026-03-31",
+            actualStart: "2025-07-14",
+            assigneeEmail: "member@example.com",
+            phaseName: "Phase 1 — Blocks A–C",
+          },
+          {
+            name: "Block B substructure",
+            status: "IN_PROGRESS",
+            priority: "MEDIUM",
+            progressPercent: 40,
+            plannedStart: "2025-09-01",
+            plannedEnd: "2026-02-28",
+            phaseName: "Phase 1 — Blocks A–C",
+          },
+        ],
+      },
+      {
+        name: "Blocks A–C available for sale",
+        status: "NOT_STARTED",
+        plannedDate: "2026-12-31",
+        weightPercent: 30,
+        sequence: 3,
+        phaseName: "Phase 1 — Blocks A–C",
+        tasks: [
+          {
+            name: "Internal fit-out, Block A",
+            status: "TODO",
+            priority: "MEDIUM",
+            plannedStart: "2026-04-01",
+            plannedEnd: "2026-11-30",
+            phaseName: "Phase 1 — Blocks A–C",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    milestones: [
+      {
+        name: "Podium shell complete",
+        status: "AT_RISK",
+        plannedDate: "2026-03-31",
+        weightPercent: 25,
+        sequence: 1,
+        phaseName: "Podium and parking",
+        tasks: [
+          {
+            name: "Podium concrete frame",
+            status: "IN_PROGRESS",
+            priority: "HIGH",
+            progressPercent: 55,
+            plannedStart: "2024-09-15",
+            plannedEnd: "2026-03-31",
+            actualStart: "2024-10-01",
+            assigneeEmail: "member@example.com",
+            phaseName: "Podium and parking",
+          },
+          {
+            name: "Basement waterproofing",
+            status: "BLOCKED",
+            priority: "CRITICAL",
+            progressPercent: 10,
+            plannedStart: "2025-11-01",
+            plannedEnd: "2026-01-31",
+            phaseName: "Podium and parking",
+          },
+        ],
+      },
+    ],
+  },
+];
+
 /**
  * Replace a project's delivery structure. The demonstration dataset is
  * fictional and single-owner, so it is rebuilt from scratch on each run rather
- * than merged field by field.
+ * than merged field by field. Returns the phase ids by name so the schedule can
+ * attach its milestones to the same phases.
  */
-async function seedStructure(projectId: string, demo: DemoStructure): Promise<void> {
+async function seedStructure(projectId: string, demo: DemoStructure): Promise<Map<string, string>> {
   await prisma.asset.deleteMany({ where: { projectId } });
   await prisma.unit.deleteMany({ where: { building: { projectId } } });
   await prisma.building.deleteMany({ where: { projectId } });
   await prisma.projectPhase.deleteMany({ where: { projectId } });
 
+  const phaseIdByName = new Map<string, string>();
   const buildingIdByName = new Map<string, string>();
   const unitIdByName = new Map<string, string>();
 
@@ -559,6 +722,7 @@ async function seedStructure(projectId: string, demo: DemoStructure): Promise<vo
           : null,
       },
     });
+    phaseIdByName.set(phase.name, phaseRecord.id);
 
     for (const building of phase.buildings) {
       const buildingRecord = await prisma.building.create({
@@ -609,6 +773,68 @@ async function seedStructure(projectId: string, demo: DemoStructure): Promise<vo
       },
     });
   }
+
+  return phaseIdByName;
+}
+
+/**
+ * Replace a project's delivery schedule. Like the structure, it is rebuilt from
+ * scratch each run: tasks are removed before their milestones so the foreign
+ * keys stay satisfiable when the schedule is regenerated.
+ */
+async function seedSchedule(
+  projectId: string,
+  phaseIdByName: Map<string, string>,
+  demo: DemoSchedule,
+  userIdByEmail: Map<string, string>,
+): Promise<{ milestones: number; tasks: number }> {
+  await prisma.task.deleteMany({ where: { projectId } });
+  await prisma.milestone.deleteMany({ where: { projectId } });
+
+  let milestoneCount = 0;
+  let taskCount = 0;
+
+  for (const milestone of demo.milestones) {
+    const milestoneRecord = await prisma.milestone.create({
+      data: {
+        projectId,
+        projectPhaseId: milestone.phaseName
+          ? (phaseIdByName.get(milestone.phaseName) ?? null)
+          : null,
+        name: milestone.name,
+        status: milestone.status,
+        plannedDate: new Date(milestone.plannedDate),
+        actualDate: milestone.actualDate ? new Date(milestone.actualDate) : null,
+        weightPercent: milestone.weightPercent ?? null,
+        sequence: milestone.sequence ?? 1,
+      },
+    });
+    milestoneCount += 1;
+
+    for (const task of milestone.tasks) {
+      await prisma.task.create({
+        data: {
+          projectId,
+          milestoneId: milestoneRecord.id,
+          projectPhaseId: task.phaseName ? (phaseIdByName.get(task.phaseName) ?? null) : null,
+          assigneeUserId: task.assigneeEmail
+            ? (userIdByEmail.get(task.assigneeEmail) ?? null)
+            : null,
+          name: task.name,
+          status: task.status,
+          priority: task.priority ?? "MEDIUM",
+          progressPercent: task.progressPercent ?? 0,
+          plannedStart: task.plannedStart ? new Date(task.plannedStart) : null,
+          plannedEnd: task.plannedEnd ? new Date(task.plannedEnd) : null,
+          actualStart: task.actualStart ? new Date(task.actualStart) : null,
+          actualEnd: task.actualEnd ? new Date(task.actualEnd) : null,
+        },
+      });
+      taskCount += 1;
+    }
+  }
+
+  return { milestones: milestoneCount, tasks: taskCount };
 }
 
 async function main(): Promise<void> {
@@ -743,10 +969,26 @@ async function main(): Promise<void> {
     }
   }
 
+  const phaseIdBySlug = new Map<string, Map<string, string>>();
+
   for (const demo of STRUCTURES) {
     const projectId = projectIdBySlug.get(demo.slug);
     if (projectId) {
-      await seedStructure(projectId, demo);
+      const phaseIdByName = await seedStructure(projectId, demo);
+      phaseIdBySlug.set(demo.slug, phaseIdByName);
+    }
+  }
+
+  let milestoneCount = 0;
+  let taskCount = 0;
+
+  for (const demo of SCHEDULES) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    const phaseIdByName = phaseIdBySlug.get(demo.slug);
+    if (projectId && phaseIdByName) {
+      const result = await seedSchedule(projectId, phaseIdByName, demo, userIdByEmail);
+      milestoneCount += result.milestones;
+      taskCount += result.tasks;
     }
   }
 
@@ -770,7 +1012,8 @@ async function main(): Promise<void> {
 
   console.log(
     `Seeded "${organisation.name}" with ${MEMBERS.length} members, ${PROJECTS.length} projects, ` +
-      `and ${buildingCount} buildings across ${STRUCTURES.length} structured projects.`,
+      `${buildingCount} buildings across ${STRUCTURES.length} structured projects, ` +
+      `and ${milestoneCount} milestones with ${taskCount} tasks across ${SCHEDULES.length} scheduled projects.`,
   );
   console.log(`Demo sign-in: owner@example.com / ${DEMO_PASSWORD}`);
 }

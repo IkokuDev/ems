@@ -678,10 +678,10 @@ Add the project license before the first public release.
 ## Status
 
 Phase 0 — repository and delivery foundation — Phase 1 — the presentation
-experience — Phase 2 — organisation and project portfolio — and Phase 3 slice 1
-— delivery structure (phases, buildings, units, and assets) — are implemented.
-The remaining Phase 3 slices and Phases 4–6 follow the sequence in this
-document.
+experience — Phase 2 — organisation and project portfolio — and Phase 3 slices 1
+and 2 — delivery structure (phases, buildings, units, and assets) and the
+delivery schedule (milestones and tasks) — are implemented. The remaining Phase 3
+slices and Phases 4–6 follow the sequence in this document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -767,6 +767,7 @@ render demo data, so the two paths never mix.
 | `/projects` | Project register with search and status filter, plus project creation |
 | `/projects/[projectId]` | Project detail: edit, location, team, archive |
 | `/projects/[projectId]/structure` | Delivery structure: phases, buildings, units, and assets |
+| `/projects/[projectId]/schedule` | Delivery schedule: milestones and tasks |
 | `/team` | Staff directory, roles, and invitations |
 | `/settings` | Organisation profile and counts |
 | `/invitations/accept` | Public one-time invitation acceptance (no session required) |
@@ -788,6 +789,7 @@ visible organisation scope.
 | Projects | `GET /projects`, `POST /projects`, `GET /projects/:projectId`, `PATCH /projects/:projectId`, `DELETE /projects/:projectId` |
 | Project team | `GET|POST /projects/:projectId/team`, `DELETE /projects/:projectId/team/:membershipId` |
 | Delivery structure | `GET /projects/:projectId/structure`, `POST /projects/:projectId/phases|buildings|units|assets`, `PATCH|DELETE /phases|buildings|units|assets/:id` |
+| Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
 
@@ -831,6 +833,29 @@ permission: `project:read` to view it, `project:update` to change it.
   schema errors.
 - Removals are soft deletes; archived records stay in the database and drop out
   of the structure view.
+
+## Delivery schedule (Phase 3, slice 2)
+
+Each project carries its own delivery schedule: **milestones** (its dated goals,
+optionally weighted as a share of the project and optionally linked to a phase)
+and **tasks** (the work that satisfies a milestone, optionally assigned to an
+organisation member). Like the structure, both hang off the owning project, so
+the project permission governs them: `project:read` to view, `project:update` to
+change.
+
+- Access is proven cross-organisation-safe by tests: another organisation's
+  schedule returns 404, and a viewer can read but not write.
+- Cross-project references are rejected with a 422 — a task pointing at another
+  project's milestone, or a milestone or task pointing at another project's
+  phase. Assigning a task to someone who is not a member of the organisation is
+  rejected with a 422.
+- Bounded numeric rules the schema cannot express — a milestone's weight and a
+  task's progress must be between 0 and 100 percent, and a task's planned or
+  actual end cannot precede its start — are enforced in `packages/domain` and
+  surface as 422 domain-rule violations rather than 400 schema errors.
+- A patch that omits a field keeps the stored value; an explicit null clears it.
+- Removals are soft deletes. Deleting a milestone leaves its tasks in place (the
+  milestone reference is set to null) rather than cascading.
 
 
 

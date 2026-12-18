@@ -3,15 +3,26 @@ import {
   ASSET_STATUSES,
   BUILDING_STATUSES,
   MEMBERSHIP_ROLES,
+  MILESTONE_STATUSES,
   PHASE_STATUSES,
   PROJECT_HEALTHS,
   PROJECT_ROLES,
   PROJECT_STATUSES,
   PROJECT_TYPES,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
   UNIT_STATUSES,
   UNIT_TYPES,
 } from "@ems/domain";
-import type { AssetInput, BuildingInput, PhaseInput, ProjectInput, UnitInput } from "@/lib/api";
+import type {
+  AssetInput,
+  BuildingInput,
+  MilestoneInput,
+  PhaseInput,
+  ProjectInput,
+  TaskInput,
+  UnitInput,
+} from "@/lib/api";
 
 /**
  * FormData readers for the live-mode forms.
@@ -186,5 +197,39 @@ export function readAssetInput(formData: FormData): AssetInput {
     notes: optionalText(formData, "notes"),
     buildingId: optionalText(formData, "buildingId"),
     unitId: optionalText(formData, "unitId"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery schedule                                                   */
+/* ------------------------------------------------------------------ */
+
+export function readMilestoneInput(formData: FormData): MilestoneInput {
+  return {
+    name: requiredText(formData, "name"),
+    description: optionalText(formData, "description"),
+    projectPhaseId: optionalText(formData, "projectPhaseId"),
+    status: enumValue(formData, "status", MILESTONE_STATUSES, "NOT_STARTED"),
+    plannedDate: optionalDate(formData, "plannedDate"),
+    actualDate: optionalDate(formData, "actualDate"),
+    weightPercent: optionalNumber(formData, "weightPercent"),
+    sequence: optionalNumber(formData, "sequence") ?? undefined,
+  };
+}
+
+export function readTaskInput(formData: FormData): TaskInput {
+  return {
+    name: requiredText(formData, "name"),
+    description: optionalText(formData, "description"),
+    projectPhaseId: optionalText(formData, "projectPhaseId"),
+    milestoneId: optionalText(formData, "milestoneId"),
+    assigneeUserId: optionalText(formData, "assigneeUserId"),
+    status: enumValue(formData, "status", TASK_STATUSES, "TODO"),
+    priority: enumValue(formData, "priority", TASK_PRIORITIES, "MEDIUM"),
+    progressPercent: optionalNumber(formData, "progressPercent") ?? undefined,
+    plannedStart: optionalDate(formData, "plannedStart"),
+    plannedEnd: optionalDate(formData, "plannedEnd"),
+    actualStart: optionalDate(formData, "actualStart"),
+    actualEnd: optionalDate(formData, "actualEnd"),
   };
 }

@@ -4,12 +4,15 @@ import type {
   BuildingStatus,
   InvitationStatus,
   MembershipRole,
+  MilestoneStatus,
   Permission,
   PhaseStatus,
   ProjectHealth,
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  TaskPriority,
+  TaskStatus,
   UnitStatus,
   UnitType,
 } from "@ems/domain";
@@ -716,6 +719,127 @@ export function updateAsset(
 
 export function deleteAsset(session: ApiSession, assetId: string): Promise<void> {
   return request<void>(session, "DELETE", `/assets/${assetId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery schedule: milestones and tasks                             */
+/* ------------------------------------------------------------------ */
+
+export interface MilestoneRecord {
+  id: string;
+  projectId: string;
+  projectPhaseId: string | null;
+  name: string;
+  description: string | null;
+  status: MilestoneStatus;
+  plannedDate: string | null;
+  actualDate: string | null;
+  weightPercent: number | null;
+  sequence: number;
+  createdAt: string;
+  updatedAt: string;
+  phase: { id: string; name: string } | null;
+  _count: { tasks: number };
+}
+
+export interface TaskRecord {
+  id: string;
+  projectId: string;
+  projectPhaseId: string | null;
+  milestoneId: string | null;
+  assigneeUserId: string | null;
+  name: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  progressPercent: number;
+  plannedStart: string | null;
+  plannedEnd: string | null;
+  actualStart: string | null;
+  actualEnd: string | null;
+  createdAt: string;
+  updatedAt: string;
+  phase: { id: string; name: string } | null;
+  milestone: { id: string; name: string } | null;
+  assignee: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ScheduleResponse {
+  schedule: { milestones: MilestoneRecord[]; tasks: TaskRecord[] };
+  counts: { milestones: number; tasks: number };
+}
+
+export interface MilestoneInput {
+  name: string;
+  description?: string | null;
+  projectPhaseId?: string | null;
+  status?: MilestoneStatus;
+  plannedDate?: string | null;
+  actualDate?: string | null;
+  weightPercent?: number | null;
+  sequence?: number;
+}
+
+export interface TaskInput {
+  name: string;
+  description?: string | null;
+  projectPhaseId?: string | null;
+  milestoneId?: string | null;
+  assigneeUserId?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  progressPercent?: number;
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
+  actualStart?: string | null;
+  actualEnd?: string | null;
+}
+
+export function fetchProjectSchedule(
+  session: ApiSession,
+  projectId: string,
+): Promise<ScheduleResponse> {
+  return request<ScheduleResponse>(session, "GET", `/projects/${projectId}/schedule`);
+}
+
+export function createMilestone(
+  session: ApiSession,
+  projectId: string,
+  input: MilestoneInput,
+): Promise<{ milestone: MilestoneRecord }> {
+  return request(session, "POST", `/projects/${projectId}/milestones`, input);
+}
+
+export function updateMilestone(
+  session: ApiSession,
+  milestoneId: string,
+  input: Partial<MilestoneInput>,
+): Promise<{ milestone: MilestoneRecord }> {
+  return request(session, "PATCH", `/milestones/${milestoneId}`, input);
+}
+
+export function deleteMilestone(session: ApiSession, milestoneId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/milestones/${milestoneId}`);
+}
+
+export function createTask(
+  session: ApiSession,
+  projectId: string,
+  input: TaskInput,
+): Promise<{ task: TaskRecord }> {
+  return request(session, "POST", `/projects/${projectId}/tasks`, input);
+}
+
+export function updateTask(
+  session: ApiSession,
+  taskId: string,
+  input: Partial<TaskInput>,
+): Promise<{ task: TaskRecord }> {
+  return request(session, "PATCH", `/tasks/${taskId}`, input);
+}
+
+export function deleteTask(session: ApiSession, taskId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/tasks/${taskId}`);
 }
 
 /* ------------------------------------------------------------------ */

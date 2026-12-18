@@ -4,11 +4,14 @@ import type {
   BuildingStatus,
   InvitationStatus,
   MembershipRole,
+  MilestoneStatus,
   PhaseStatus,
   ProjectHealth,
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  TaskPriority,
+  TaskStatus,
   UnitStatus,
   UnitType,
 } from "@ems/domain";
@@ -130,4 +133,26 @@ export const ASSET_STATUS_LABELS: Record<AssetStatus, string> = {
   OPERATIONAL: "Operational",
   MAINTENANCE: "In maintenance",
   DECOMMISSIONED: "Decommissioned",
+};
+
+export const MILESTONE_STATUS_LABELS: Record<MilestoneStatus, string> = {
+  NOT_STARTED: "Not started",
+  IN_PROGRESS: "In progress",
+  AT_RISK: "At risk",
+  DELAYED: "Delayed",
+  COMPLETE: "Complete",
+};
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  TODO: "To do",
+  IN_PROGRESS: "In progress",
+  BLOCKED: "Blocked",
+  DONE: "Done",
+};
+
+export const TASK_PRIORITY_LABELS: Record<TaskPriority, string> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  CRITICAL: "Critical",
 };

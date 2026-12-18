@@ -5,9 +5,12 @@ import type {
   BuildingStatus,
   InvitationStatus,
   MembershipRole,
+  MilestoneStatus,
   PhaseStatus,
   ProjectHealth,
   ProjectStatus,
+  TaskPriority,
+  TaskStatus,
   UnitStatus,
 } from "@ems/domain";
 import {
@@ -15,9 +18,12 @@ import {
   BUILDING_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
   MEMBERSHIP_ROLE_LABELS,
+  MILESTONE_STATUS_LABELS,
   PHASE_STATUS_LABELS,
   PROJECT_HEALTH_LABELS,
   PROJECT_STATUS_LABELS,
+  TASK_PRIORITY_LABELS,
+  TASK_STATUS_LABELS,
   UNIT_STATUS_LABELS,
 } from "@/lib/labels";
 
@@ -95,6 +101,28 @@ const ASSET_STATUS_TONES: Record<AssetStatus, Tone> = {
   DECOMMISSIONED: "neutral",
 };
 
+const MILESTONE_STATUS_TONES: Record<MilestoneStatus, Tone> = {
+  NOT_STARTED: "neutral",
+  IN_PROGRESS: "info",
+  AT_RISK: "warning",
+  DELAYED: "danger",
+  COMPLETE: "success",
+};
+
+const TASK_STATUS_TONES: Record<TaskStatus, Tone> = {
+  TODO: "neutral",
+  IN_PROGRESS: "info",
+  BLOCKED: "danger",
+  DONE: "success",
+};
+
+const TASK_PRIORITY_TONES: Record<TaskPriority, Tone> = {
+  LOW: "neutral",
+  MEDIUM: "info",
+  HIGH: "warning",
+  CRITICAL: "danger",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -125,4 +153,16 @@ export function UnitStatusBadge({ status }: { status: UnitStatus }) {
 
 export function AssetStatusBadge({ status }: { status: AssetStatus }) {
   return <Badge tone={ASSET_STATUS_TONES[status]}>{ASSET_STATUS_LABELS[status]}</Badge>;
+}
+
+export function MilestoneStatusBadge({ status }: { status: MilestoneStatus }) {
+  return <Badge tone={MILESTONE_STATUS_TONES[status]}>{MILESTONE_STATUS_LABELS[status]}</Badge>;
+}
+
+export function TaskStatusBadge({ status }: { status: TaskStatus }) {
+  return <Badge tone={TASK_STATUS_TONES[status]}>{TASK_STATUS_LABELS[status]}</Badge>;
+}
+
+export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
+  return <Badge tone={TASK_PRIORITY_TONES[priority]}>{TASK_PRIORITY_LABELS[priority]}</Badge>;
 }

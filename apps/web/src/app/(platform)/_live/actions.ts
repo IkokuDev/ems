@@ -7,12 +7,16 @@ import {
   createAsset,
   createBuilding,
   createInvitation,
+  createMilestone,
   createPhase,
   createProject,
+  createTask,
   createUnit,
   deleteAsset,
   deleteBuilding,
+  deleteMilestone,
   deletePhase,
+  deleteTask,
   deleteUnit,
   isApiError,
   removeMember,
@@ -21,9 +25,11 @@ import {
   updateAsset,
   updateBuilding,
   updateMember,
+  updateMilestone,
   updateOrganisation,
   updatePhase,
   updateProject,
+  updateTask,
   updateUnit,
 } from "@/lib/api";
 import { requireLiveSession } from "@/lib/session";
@@ -33,10 +39,12 @@ import {
   readBuildingInput,
   readInvitationInput,
   readMemberInput,
+  readMilestoneInput,
   readOrganisationInput,
   readPhaseInput,
   readProjectInput,
   readProjectTeamInput,
+  readTaskInput,
   readUnitInput,
   requiredText,
 } from "./parse";
@@ -587,4 +595,154 @@ export async function deleteAssetAction(
 
   revalidateStructure(projectId);
   return { error: null, success: "Asset removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Delivery schedule                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Every schedule write happens on the project schedule screen. */
+function revalidateSchedule(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/schedule`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createMilestoneAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readMilestoneInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A milestone name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createMilestone(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The milestone could not be created."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: `Milestone “${input.name}” added.` };
+}
+
+export async function updateMilestoneAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const milestoneId = requiredText(formData, "milestoneId");
+  const input = readMilestoneInput(formData);
+
+  if (!projectId || !milestoneId) {
+    return { error: "The milestone is missing from the form.", success: null };
+  }
+
+  try {
+    await updateMilestone(session, milestoneId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The milestone could not be saved."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: "Milestone saved." };
+}
+
+export async function deleteMilestoneAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const milestoneId = requiredText(formData, "milestoneId");
+
+  if (!projectId || !milestoneId) {
+    return { error: "The milestone is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteMilestone(session, milestoneId);
+  } catch (error) {
+    return { error: messageFor(error, "The milestone could not be removed."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: "Milestone removed." };
+}
+
+export async function createTaskAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readTaskInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A task name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createTask(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The task could not be created."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: `Task “${input.name}” added.` };
+}
+
+export async function updateTaskAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const taskId = requiredText(formData, "taskId");
+  const input = readTaskInput(formData);
+
+  if (!projectId || !taskId) {
+    return { error: "The task is missing from the form.", success: null };
+  }
+
+  try {
+    await updateTask(session, taskId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The task could not be saved."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: "Task saved." };
+}
+
+export async function deleteTaskAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const taskId = requiredText(formData, "taskId");
+
+  if (!projectId || !taskId) {
+    return { error: "The task is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteTask(session, taskId);
+  } catch (error) {
+    return { error: messageFor(error, "The task could not be removed."), success: null };
+  }
+
+  revalidateSchedule(projectId);
+  return { error: null, success: "Task removed." };
 }

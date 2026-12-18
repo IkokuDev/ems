@@ -106,6 +106,12 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
             >
               Delivery structure
             </Link>
+            <Link
+              href={`/projects/${project.id}/schedule`}
+              className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+            >
+              Delivery schedule
+            </Link>
             <ProjectStatusBadge status={project.status} />
             <ProjectHealthBadge health={project.health} />
           </>

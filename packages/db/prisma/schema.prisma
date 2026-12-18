@@ -4,9 +4,10 @@
 // organisation memberships, and append-only audit events.
 // Phase 2 adds the organisation profile, staff invitations, projects, project
 // locations, and project teams.
-// Phase 3 adds the delivery structure: project phases, buildings, units, and
-// assets. Later phases add tasks, site updates, documents, financials, reports,
-// and the client portal.
+// Phase 3 adds the delivery structure — project phases, buildings, units, and
+// assets — and the delivery schedule: milestones and the tasks that satisfy
+// them. Later phases add site updates, documents, financials, reports, and the
+// client portal.
 //
 // Multi-tenancy rule: every tenant-owned record is scoped to an organisationId,
 // directly or through a securely enforced relationship.
@@ -143,6 +144,31 @@ enum AssetStatus {
   DECOMMISSIONED
 }
 
+/// Delivery schedule. A project carries milestones — dated goals — which group
+/// the tasks that satisfy them. Both live under the project, so the same project
+/// permission that governs its structure governs its schedule.
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  AT_RISK
+  DELAYED
+  COMPLETE
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -183,6 +209,7 @@ model User {
   createdProjects    Project[]            @relation("ProjectCreator")
   sentInvitations    Invitation[]         @relation("InvitationSender")
   acceptedInvitations Invitation[]        @relation("InvitationAcceptor")
+  assignedTasks      Task[]               @relation("TaskAssignee")
 
   @@map("users")
 }
@@ -270,6 +297,8 @@ model Project {
   phases       ProjectPhase[]
   buildings    Building[]
   assets       Asset[]
+  milestones   Milestone[]
+  tasks        Task[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -297,6 +326,8 @@ model ProjectPhase {
 
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   buildings Building[]
+  milestones Milestone[]
+  tasks     Task[]
 
   @@index([projectId, deletedAt])
   @@map("project_phases")
@@ -381,6 +412,68 @@ model Asset {
   @@index([buildingId])
   @@index([unitId])
   @@map("assets")
+}
+
+/// A dated goal on a project, optionally tied to a phase. The weight expresses
+/// how much of the project's progress the milestone accounts for, so a portfolio
+/// can be rolled up without reading every task.
+model Milestone {
+  id             String          @id @default(cuid())
+  projectId      String
+  projectPhaseId String?
+  name           String
+  description    String?
+  status         MilestoneStatus @default(NOT_STARTED)
+  plannedDate    DateTime?       @db.Date
+  actualDate     DateTime?       @db.Date
+  weightPercent  Int?
+  sequence       Int             @default(1)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+
+  project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phase   ProjectPhase? @relation(fields: [projectPhaseId], references: [id], onDelete: SetNull)
+  tasks   Task[]
+
+  @@index([projectId, deletedAt])
+  @@index([projectPhaseId])
+  @@map("milestones")
+}
+
+/// A single piece of work that contributes to a milestone. Tasks carry their
+/// own planned and actual dates plus a progress figure, so slippage is visible
+/// without opening each record. A task may optionally belong to a phase and be
+/// assigned to a person who is already a member of the project's organisation.
+model Task {
+  id              String       @id @default(cuid())
+  projectId       String
+  projectPhaseId  String?
+  milestoneId     String?
+  assigneeUserId  String?
+  name            String
+  description     String?
+  status          TaskStatus   @default(TODO)
+  priority        TaskPriority @default(MEDIUM)
+  progressPercent Int          @default(0)
+  plannedStart    DateTime?    @db.Date
+  plannedEnd      DateTime?    @db.Date
+  actualStart     DateTime?    @db.Date
+  actualEnd       DateTime?    @db.Date
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phase     ProjectPhase? @relation(fields: [projectPhaseId], references: [id], onDelete: SetNull)
+  milestone Milestone?    @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  assignee  User?         @relation("TaskAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([projectPhaseId])
+  @@index([milestoneId])
+  @@index([assigneeUserId])
+  @@map("tasks")
 }
 
 /// Project-level team assignment. A user must already belong to the

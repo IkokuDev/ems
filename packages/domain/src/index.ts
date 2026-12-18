@@ -79,5 +79,20 @@ export type {
   AssetDetails,
 } from "./structure";
 
+export {
+  MILESTONE_STATUSES,
+  TASK_STATUSES,
+  TASK_PRIORITIES,
+  assertMilestoneDetails,
+  assertTaskDetails,
+} from "./schedule";
+export type {
+  MilestoneStatus,
+  TaskStatus,
+  TaskPriority,
+  MilestoneDetails,
+  TaskDetails,
+} from "./schedule";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";
