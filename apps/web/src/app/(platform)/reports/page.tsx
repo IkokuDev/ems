@@ -1,14 +1,231 @@
 import Link from "next/link";
-import { Card, StatCard, cn } from "@ems/ui";
+import {
+  Card,
+  SectionHeading,
+  StatCard,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+  cn,
+} from "@ems/ui";
+import { AccessNotice } from "@/components/access-notice";
+import { ReportStatusBadge } from "@/components/live-status";
 import { DemoBanner } from "@/components/demo-banner";
 import { PageHeader } from "@/components/page-header";
 import { ReportStatusPill } from "@/components/status-pill";
 import { getProject, getReports, teamMemberName } from "@/demo";
+import { fetchReports, fetchReportTemplates } from "@/lib/api";
+import { webEnv } from "@/lib/env";
 import { formatDate } from "@/lib/format";
+import { REPORT_KIND_LABELS } from "@/lib/labels";
+import { hasPermission, requireLiveSession } from "@/lib/session";
+import {
+  AddReportTemplateForm,
+  DeleteReportTemplateButton,
+  EditReportTemplateForm,
+} from "../_live/report-forms";
 
 export const metadata = {
   title: "Reports — Estate Developer–Client Platform",
 };
+
+/**
+ * The reports index.
+ *
+ * The presentation build renders fictional demo reports. The live build reads
+ * the organisation's real reports and report templates, which the API scopes to
+ * the caller's tenant. A generated report is project-scoped; the template that
+ * shapes it is reusable across the portfolio.
+ */
+export default function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kind?: string | string[] }>;
+}) {
+  if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
+    return <DemoReportsPage searchParams={searchParams} />;
+  }
+
+  return <LiveReports />;
+}
+
+/* ------------------------------------------------------------------ */
+/* Live build                                                          */
+/* ------------------------------------------------------------------ */
+
+async function LiveReports() {
+  const session = await requireLiveSession();
+
+  if (!hasPermission(session, "report:read")) {
+    return <AccessNotice scope="reports" />;
+  }
+
+  const [{ reports }, { reportTemplates }] = await Promise.all([
+    fetchReports(session),
+    fetchReportTemplates(session),
+  ]);
+
+  const canManageTemplates = hasPermission(session, "report:generate");
+  const draftCount = reports.filter((report) => report.status === "DRAFT").length;
+  const approvedCount = reports.filter((report) => report.status === "APPROVED").length;
+  const sharedCount = reports.filter((report) => report.sharedWithClient).length;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        eyebrow="Reports"
+        title="Reporting"
+        description="Every report across the portfolio, and the reusable templates that shape them. A report is only visible to a client once it has been approved and shared."
+      />
+
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Reports" value={reports.length} hint="Across the portfolio" />
+        <StatCard label="Drafts" value={draftCount} hint="Awaiting approval" />
+        <StatCard label="Approved" value={approvedCount} hint="Signed off internally" />
+        <StatCard label="Shared" value={sharedCount} hint="Issued to clients" />
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Register"
+          title="All reports"
+          description="Reports are prepared against a project. Open a project to prepare a new report or move one through its approval."
+        />
+
+        <Card className="p-0">
+          {reports.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No reports have been prepared yet. Open a project to prepare the first one.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Report</TableHeaderCell>
+                  <TableHeaderCell>Project</TableHeaderCell>
+                  <TableHeaderCell>Kind</TableHeaderCell>
+                  <TableHeaderCell>Period</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Prepared</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {reports.map((report) => (
+                  <TableRow key={report.id}>
+                    <TableCell>
+                      <Link
+                        href={`/projects/${report.projectId}/reports`}
+                        className="font-medium text-slate-900 hover:text-brand-700"
+                      >
+                        {report.title}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {report.project.name}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {REPORT_KIND_LABELS[report.kind]}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {report.periodLabel}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <ReportStatusBadge status={report.status} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {report.preparedBy
+                        ? (report.preparedBy.name ?? report.preparedBy.email)
+                        : "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Templates"
+          title="Report templates"
+          description="Templates are reusable across the portfolio. They describe what a report should cover, so every project reports consistently."
+        />
+
+        <Card className="p-0">
+          {reportTemplates.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No templates yet. Create one to standardise reporting.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Template</TableHeaderCell>
+                  <TableHeaderCell>Kind</TableHeaderCell>
+                  <TableHeaderCell>Sections</TableHeaderCell>
+                  <TableHeaderCell>Active</TableHeaderCell>
+                  {canManageTemplates ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {reportTemplates.map((template) => (
+                  <TableRow key={template.id}>
+                    <TableCell>
+                      <p className="font-medium text-slate-800">{template.name}</p>
+                      {template.description ? (
+                        <p className="mt-1 max-w-prose text-sm text-slate-500">
+                          {template.description}
+                        </p>
+                      ) : null}
+                      {canManageTemplates ? (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                            Edit {template.name}
+                          </summary>
+                          <div className="mt-3">
+                            <EditReportTemplateForm template={template} />
+                          </div>
+                        </details>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {REPORT_KIND_LABELS[template.kind]}
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">
+                      <ul className="flex list-disc flex-col gap-0.5 pl-5">
+                        {template.sections.map((section) => (
+                          <li key={section}>{section}</li>
+                        ))}
+                      </ul>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {template.isActive ? "Yes" : "No"}
+                    </TableCell>
+                    {canManageTemplates ? (
+                      <TableCell className="text-right">
+                        <DeleteReportTemplateButton template={template} />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        {canManageTemplates ? <AddReportTemplateForm /> : null}
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Presentation build                                                  */
+/* ------------------------------------------------------------------ */
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
@@ -21,7 +238,7 @@ const FILTERS = [
   { value: "monthly", label: "Monthly portfolio reports" },
 ] as const;
 
-export default async function ReportsPage({
+async function DemoReportsPage({
   searchParams,
 }: {
   searchParams: Promise<{ kind?: string | string[] }>;

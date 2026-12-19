@@ -5,9 +5,14 @@ import type {
   AuditEntityType,
   BudgetStatus,
   BuildingStatus,
+  ClientIssueCategory,
+  ClientIssueStatus,
   CostCategory,
   CostEntryType,
   DeadlineState,
+  HandoverStatus,
+  InspectionStatus,
+  InspectionType,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
@@ -18,6 +23,9 @@ import type {
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  ReportKind,
+  ReportStatus,
+  StakeholderRelationship,
   TaskPriority,
   TaskStatus,
   UnitStatus,
@@ -238,6 +246,68 @@ export const VARIATION_STATUS_LABELS: Record<VariationStatus, string> = {
   REJECTED: "Rejected",
 };
 
+export const REPORT_KIND_LABELS: Record<ReportKind, string> = {
+  WEEKLY: "Weekly project report",
+  MONTHLY: "Monthly portfolio report",
+};
+
+export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
+  DRAFT: "Draft",
+  APPROVED: "Approved",
+  SHARED: "Shared with client",
+};
+
+export const STAKEHOLDER_RELATIONSHIP_LABELS: Record<StakeholderRelationship, string> = {
+  HOMEOWNER: "Homeowner",
+  OFF_PLAN_BUYER: "Off-plan buyer",
+  INVESTOR: "Investor",
+  CORPORATE_BUYER: "Corporate buyer",
+  LANDOWNER: "Landowner",
+  DEVELOPMENT_PARTNER: "Development partner",
+  GOVERNMENT_PARTNER: "Government partner",
+  CONTRACTOR: "Contractor",
+  CONSULTANT: "Consultant",
+  AGENT: "Agent",
+  OTHER: "Other",
+};
+
+export const CLIENT_ISSUE_CATEGORY_LABELS: Record<ClientIssueCategory, string> = {
+  QUESTION: "Question",
+  REQUEST: "Request",
+  DEFECT: "Defect",
+  COMPLAINT: "Complaint",
+};
+
+export const CLIENT_ISSUE_STATUS_LABELS: Record<ClientIssueStatus, string> = {
+  OPEN: "Open",
+  IN_PROGRESS: "In progress",
+  RESOLVED: "Resolved",
+  CLOSED: "Closed",
+};
+
+export const INSPECTION_TYPE_LABELS: Record<InspectionType, string> = {
+  STRUCTURAL: "Structural",
+  MEP: "Mechanical, electrical & plumbing",
+  SNAGGING: "Snagging",
+  PRE_HANDOVER: "Pre-handover",
+  FINAL: "Final",
+};
+
+export const INSPECTION_STATUS_LABELS: Record<InspectionStatus, string> = {
+  SCHEDULED: "Scheduled",
+  IN_PROGRESS: "In progress",
+  COMPLETED: "Completed",
+  COMPLETED_WITH_SNAGS: "Completed with snags",
+  CANCELLED: "Cancelled",
+};
+
+export const HANDOVER_STATUS_LABELS: Record<HandoverStatus, string> = {
+  PENDING: "Pending",
+  IN_PROGRESS: "In progress",
+  COMPLETE: "Complete",
+  NOT_APPLICABLE: "Not applicable",
+};
+
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "organisation.registered": "Organisation registered",
   "organisation.updated": "Organisation updated",
@@ -297,6 +367,30 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "variation.approved": "Variation approved",
   "variation.rejected": "Variation rejected",
   "variation.deleted": "Variation removed",
+  "report_template.created": "Report template created",
+  "report_template.updated": "Report template updated",
+  "report_template.deleted": "Report template removed",
+  "report.created": "Report generated",
+  "report.updated": "Report updated",
+  "report.approved": "Report approved",
+  "report.shared": "Report shared with client",
+  "report.unshared": "Report sharing withdrawn",
+  "report.deleted": "Report removed",
+  "stakeholder.created": "Stakeholder added",
+  "stakeholder.updated": "Stakeholder updated",
+  "stakeholder.deleted": "Stakeholder removed",
+  "stakeholder.access_granted": "Portal access granted",
+  "stakeholder.access_revoked": "Portal access withdrawn",
+  "client_issue.created": "Issue raised",
+  "client_issue.updated": "Issue updated",
+  "client_issue.responded": "Issue answered",
+  "client_issue.deleted": "Issue removed",
+  "inspection.created": "Inspection scheduled",
+  "inspection.updated": "Inspection updated",
+  "inspection.deleted": "Inspection removed",
+  "handover_item.created": "Handover step added",
+  "handover_item.updated": "Handover step updated",
+  "handover_item.deleted": "Handover step removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -318,4 +412,10 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   payment_milestone: "Payment milestone",
   payment: "Payment",
   variation: "Variation",
+  report_template: "Report template",
+  report: "Report",
+  stakeholder: "Stakeholder",
+  client_issue: "Client issue",
+  inspection: "Inspection",
+  handover_item: "Handover step",
 };

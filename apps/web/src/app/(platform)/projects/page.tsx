@@ -16,7 +16,7 @@ import { AccessNotice } from "@/components/access-notice";
 import { ProjectHealthBadge, ProjectStatusBadge } from "@/components/live-status";
 import { Field, inputClass, selectClass } from "@/components/form";
 import { PageHeader } from "@/components/page-header";
-import { decimalToNumber, fetchMembers, fetchProjects } from "@/lib/api";
+import { decimalToNumber, fetchMembers, fetchPortfolioFinancials, fetchProjects } from "@/lib/api";
 import { webEnv } from "@/lib/env";
 import { formatCurrencyFull, formatDate } from "@/lib/format";
 import { PROJECT_STATUS_LABELS } from "@/lib/labels";
@@ -65,9 +65,12 @@ async function LiveProjects({
   const search = params.search?.trim() ?? "";
   const status = isProjectStatus(params.status) ? params.status : undefined;
 
-  const [{ projects }, { members }] = await Promise.all([
+  const canReadFinance = hasPermission(session, "finance:read");
+
+  const [{ projects }, { members }, financials] = await Promise.all([
     fetchProjects(session, { search: search || undefined, status }),
     fetchMembers(session),
+    canReadFinance ? fetchPortfolioFinancials(session) : Promise.resolve(null),
   ]);
 
   const currency = projects[0]?.currency ?? "NGN";
@@ -185,6 +188,119 @@ async function LiveProjects({
           )}
         </Card>
       </section>
+
+      {financials ? (
+        <section className="flex flex-col gap-4">
+          <SectionHeading
+            eyebrow="Commercial checkpoints"
+            title="Portfolio financial summary"
+            description="High-level commercial visibility across the organisation: the budget behind each project, the committed and actual costs recorded against it, and what its approved variations moved. It is not a replacement for the organisation's accounting system."
+          />
+
+          <Card className="p-0">
+            {financials.positions.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-slate-500">
+                No project has been recorded yet, so there is no commercial position to show.
+              </p>
+            ) : (
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell>Project</TableHeaderCell>
+                    <TableHeaderCell>Budget</TableHeaderCell>
+                    <TableHeaderCell>Committed</TableHeaderCell>
+                    <TableHeaderCell>Spent</TableHeaderCell>
+                    <TableHeaderCell>Total cost</TableHeaderCell>
+                    <TableHeaderCell>Remaining</TableHeaderCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {financials.positions.map((position) => (
+                    <TableRow key={position.projectId}>
+                      <TableCell>
+                        <Link
+                          href={`/projects/${position.projectId}`}
+                          className="font-medium text-slate-900 hover:text-brand-700"
+                        >
+                          {position.name}
+                        </Link>
+                        {position.code ? (
+                          <span className="ml-2 text-xs text-slate-400">{position.code}</span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatCurrencyFull(position.revisedBudget, position.currency)}
+                        {position.netApprovedVariations !== 0 ? (
+                          <span className="ml-2 text-xs text-slate-400">
+                            {position.netApprovedVariations > 0 ? "+" : ""}
+                            {formatCurrencyFull(
+                              position.netApprovedVariations,
+                              position.currency,
+                            )}{" "}
+                            rev
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatCurrencyFull(position.committed, position.currency)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatCurrencyFull(position.actual, position.currency)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatCurrencyFull(position.totalCost, position.currency)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <span
+                          className={
+                            position.remaining < 0
+                              ? "font-medium text-rose-700"
+                              : "font-medium text-emerald-700"
+                          }
+                        >
+                          {formatCurrencyFull(position.remaining, position.currency)}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow className="border-t-2 border-slate-200 font-semibold text-slate-900">
+                    <TableCell>Portfolio total</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatCurrencyFull(financials.totals.revisedBudget, financials.currency)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatCurrencyFull(financials.totals.committed, financials.currency)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatCurrencyFull(financials.totals.actual, financials.currency)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatCurrencyFull(financials.totals.totalCost, financials.currency)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <span
+                        className={
+                          financials.totals.remaining < 0
+                            ? "font-medium text-rose-700"
+                            : "font-medium text-emerald-700"
+                        }
+                      >
+                        {formatCurrencyFull(financials.totals.remaining, financials.currency)}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            )}
+          </Card>
+
+          <p className="text-xs text-slate-500">
+            Budget is the revised contract: each project&rsquo;s live budget, or its recorded budget
+            where no budget exists, moved by its approved variations. Figures are not converted
+            between currencies.
+          </p>
+        </section>
+      ) : null}
     </div>
   );
 }

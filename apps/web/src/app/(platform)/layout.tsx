@@ -3,7 +3,7 @@ import { AppShell, LIVE_NAV, PRESENTATION_NAV } from "@/components/app-shell";
 import { demoOrganisation, demoTeam } from "@/demo";
 import { webEnv } from "@/lib/env";
 import { MEMBERSHIP_ROLE_LABELS } from "@/lib/labels";
-import { requireLiveSession } from "@/lib/session";
+import { hasPermission, requireLiveSession } from "@/lib/session";
 
 /**
  * Shared shell for the platform views. This is a server component so that
@@ -19,9 +19,13 @@ export default async function PlatformLayout({ children }: { children: ReactNode
   if (!isPresentation) {
     const session = await requireLiveSession();
 
+    const nav = LIVE_NAV.filter(
+      (item) => !item.permission || hasPermission(session, item.permission),
+    );
+
     return (
       <AppShell
-        nav={LIVE_NAV}
+        nav={nav}
         organisationName={session.organisation.name}
         organisationTagline={session.organisation.name}
         userName={session.userName}

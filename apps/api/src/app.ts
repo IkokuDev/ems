@@ -19,6 +19,13 @@ import { registerBudgetRoutes } from "./routes/budgets";
 import { registerCostEntryRoutes } from "./routes/cost-entries";
 import { registerPaymentPlanRoutes } from "./routes/payment-plan";
 import { registerVariationRoutes } from "./routes/variations";
+import { registerReportTemplateRoutes } from "./routes/report-templates";
+import { registerReportRoutes } from "./routes/reports";
+import { registerStakeholderRoutes } from "./routes/stakeholders";
+import { registerClientIssueRoutes } from "./routes/client-issues";
+import { registerInspectionRoutes } from "./routes/inspections";
+import { registerHandoverRoutes } from "./routes/handover";
+import { registerPortalRoutes } from "./routes/portal";
 import { registerAuditRoutes } from "./routes/audit";
 
 export interface BuildAppOptions {
@@ -63,12 +70,15 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       request.log.error({ err: error }, "unhandled request error");
     }
 
-    return reply.status(statusCode).send(body);
+    // Echo the request id so a client-visible error can be correlated with the
+    // matching log line during support.
+    return reply.status(statusCode).send({ ...body, requestId: request.id });
   });
 
   app.setNotFoundHandler((request, reply) =>
     reply.status(404).send({
       error: { code: "not_found", message: `No route for ${request.method} ${request.url}.` },
+      requestId: request.id,
     }),
   );
 
@@ -86,6 +96,13 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(registerCostEntryRoutes, { env });
   await app.register(registerPaymentPlanRoutes, { env });
   await app.register(registerVariationRoutes, { env });
+  await app.register(registerReportTemplateRoutes, { env });
+  await app.register(registerReportRoutes, { env });
+  await app.register(registerStakeholderRoutes, { env });
+  await app.register(registerClientIssueRoutes, { env });
+  await app.register(registerInspectionRoutes, { env });
+  await app.register(registerHandoverRoutes, { env });
+  await app.register(registerPortalRoutes, { env });
   await app.register(registerAuditRoutes, { env });
 
   app.get("/", async () => ({

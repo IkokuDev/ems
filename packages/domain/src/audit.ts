@@ -65,6 +65,30 @@ export const AUDIT_ACTIONS = {
   variationApproved: "variation.approved",
   variationRejected: "variation.rejected",
   variationDeleted: "variation.deleted",
+  reportTemplateCreated: "report_template.created",
+  reportTemplateUpdated: "report_template.updated",
+  reportTemplateDeleted: "report_template.deleted",
+  reportCreated: "report.created",
+  reportUpdated: "report.updated",
+  reportApproved: "report.approved",
+  reportShared: "report.shared",
+  reportUnshared: "report.unshared",
+  reportDeleted: "report.deleted",
+  stakeholderCreated: "stakeholder.created",
+  stakeholderUpdated: "stakeholder.updated",
+  stakeholderDeleted: "stakeholder.deleted",
+  stakeholderAccessGranted: "stakeholder.access_granted",
+  stakeholderAccessRevoked: "stakeholder.access_revoked",
+  clientIssueCreated: "client_issue.created",
+  clientIssueUpdated: "client_issue.updated",
+  clientIssueResponded: "client_issue.responded",
+  clientIssueDeleted: "client_issue.deleted",
+  inspectionCreated: "inspection.created",
+  inspectionUpdated: "inspection.updated",
+  inspectionDeleted: "inspection.deleted",
+  handoverItemCreated: "handover_item.created",
+  handoverItemUpdated: "handover_item.updated",
+  handoverItemDeleted: "handover_item.deleted",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -88,6 +112,12 @@ export const AUDIT_ENTITY_TYPES = {
   paymentMilestone: "payment_milestone",
   payment: "payment",
   variation: "variation",
+  reportTemplate: "report_template",
+  report: "report",
+  stakeholder: "stakeholder",
+  clientIssue: "client_issue",
+  inspection: "inspection",
+  handoverItem: "handover_item",
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[keyof typeof AUDIT_ENTITY_TYPES];

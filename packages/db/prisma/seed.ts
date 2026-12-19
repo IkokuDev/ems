@@ -15,15 +15,28 @@ import type {
   AssetCategory,
   AssetStatus,
   BuildingStatus,
+  ClientIssueCategory,
+  ClientIssueStatus,
+  CostCategory,
+  CostEntryType,
+  HandoverStatus,
+  InspectionStatus,
+  InspectionType,
   MilestoneStatus,
+  PaymentMethod,
   PhaseStatus,
   ProjectHealth,
   ProjectStatus,
   ProjectType,
+  ReportKind,
+  ReportStatus,
+  StakeholderRelationship,
   TaskPriority,
   TaskStatus,
   UnitStatus,
   UnitType,
+  VariationStatus,
+  VariationType,
   WeatherCondition,
 } from "@prisma/client";
 import { hashPassword } from "../../../apps/api/src/auth/password";
@@ -783,6 +796,889 @@ const SITE_UPDATES: DemoSiteUpdateSet[] = [
   },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Financial checkpoints (Phase 4) and client relations (Phase 5)      */
+/* ------------------------------------------------------------------ */
+
+interface DemoBudgetLine {
+  category: CostCategory;
+  name: string;
+  amount: number;
+}
+
+interface DemoBudget {
+  name: string;
+  lines: DemoBudgetLine[];
+}
+
+interface DemoCostEntry {
+  type: CostEntryType;
+  category: CostCategory;
+  name: string;
+  reference?: string;
+  amount: number;
+  incurredOn?: string;
+}
+
+interface DemoPaymentMilestone {
+  name: string;
+  sequence: number;
+  dueDate?: string;
+  amount: number;
+}
+
+interface DemoPayment {
+  /** The instalment this receipt settles, by name; omitted for a lump sum. */
+  milestoneName?: string;
+  amount: number;
+  receivedOn: string;
+  method: PaymentMethod;
+  reference?: string;
+}
+
+interface DemoVariation {
+  reference: string;
+  title: string;
+  type: VariationType;
+  amount: number;
+  status: VariationStatus;
+  reason?: string;
+}
+
+interface DemoFinancials {
+  slug: string;
+  budget: DemoBudget;
+  costEntries: DemoCostEntry[];
+  paymentMilestones: DemoPaymentMilestone[];
+  payments: DemoPayment[];
+  variations: DemoVariation[];
+}
+
+/**
+ * The commercial record for the demonstration projects. Each budget's lines sum
+ * to the project's own `budgetAmount`, so the finance screen, the portfolio
+ * roll-up, and the project record all agree.
+ */
+const FINANCIALS: DemoFinancials[] = [
+  {
+    slug: "marine-drive-estate",
+    budget: {
+      name: "Approved development budget",
+      lines: [
+        { category: "LAND", name: "Land acquisition and fees", amount: 350_000_000 },
+        { category: "DESIGN", name: "Design, engineering, and consultants", amount: 120_000_000 },
+        { category: "CONSTRUCTION", name: "Main construction works", amount: 1_050_000_000 },
+        { category: "PROFESSIONAL_FEES", name: "Project management and legal", amount: 80_000_000 },
+        { category: "MARKETING", name: "Sales and marketing", amount: 70_000_000 },
+        { category: "CONTINGENCY", name: "Contingency", amount: 180_000_000 },
+      ],
+    },
+    costEntries: [
+      {
+        type: "ACTUAL",
+        category: "LAND",
+        name: "Land acquisition — Plot 12, Marine Drive",
+        reference: "INV-0042",
+        amount: 350_000_000,
+        incurredOn: "2025-03-15",
+      },
+      {
+        type: "ACTUAL",
+        category: "CONSTRUCTION",
+        name: "Enabling works and site clearance",
+        reference: "PO-1140",
+        amount: 74_500_000,
+        incurredOn: "2025-06-30",
+      },
+      {
+        type: "ACTUAL",
+        category: "CONSTRUCTION",
+        name: "Block A frame to second floor",
+        reference: "PO-1204",
+        amount: 265_000_000,
+        incurredOn: "2026-01-10",
+      },
+      {
+        type: "COMMITTED",
+        category: "CONSTRUCTION",
+        name: "Block B superstructure contract",
+        reference: "PO-1230",
+        amount: 420_000_000,
+      },
+      {
+        type: "COMMITTED",
+        category: "MATERIALS",
+        name: "Rebar and cement supply framework",
+        reference: "PO-1188",
+        amount: 95_000_000,
+      },
+    ],
+    paymentMilestones: [
+      { name: "Reservation deposit", sequence: 1, dueDate: "2025-04-01", amount: 30_000_000 },
+      { name: "Foundation complete", sequence: 2, dueDate: "2025-09-01", amount: 90_000_000 },
+      { name: "Structure to roof level", sequence: 3, dueDate: "2026-04-01", amount: 120_000_000 },
+      { name: "Handover", sequence: 4, dueDate: "2027-02-01", amount: 60_000_000 },
+    ],
+    payments: [
+      {
+        milestoneName: "Reservation deposit",
+        amount: 30_000_000,
+        receivedOn: "2025-04-03",
+        method: "BANK_TRANSFER",
+        reference: "TRX-99120",
+      },
+      {
+        milestoneName: "Foundation complete",
+        amount: 90_000_000,
+        receivedOn: "2025-09-05",
+        method: "BANK_TRANSFER",
+        reference: "TRX-100144",
+      },
+      {
+        amount: 15_000_000,
+        receivedOn: "2026-01-15",
+        method: "CHEQUE",
+        reference: "CHQ-2201",
+      },
+    ],
+    variations: [
+      {
+        reference: "VO-01",
+        title: "Upgrade kitchen specification",
+        type: "ADDITION",
+        amount: 48_000_000,
+        status: "APPROVED",
+        reason: "Buyer selected the premium kitchen package.",
+      },
+      {
+        reference: "VO-02",
+        title: "Omit boundary wall to the north",
+        type: "OMISSION",
+        amount: 12_000_000,
+        status: "APPROVED",
+        reason: "Adjacent plot is already walled.",
+      },
+      {
+        reference: "VO-03",
+        title: "Add rooftop solar array",
+        type: "ADDITION",
+        amount: 75_000_000,
+        status: "SUBMITTED",
+        reason: "Sustainability target for the estate.",
+      },
+      {
+        reference: "VO-04",
+        title: "Add second borehole",
+        type: "ADDITION",
+        amount: 22_000_000,
+        status: "DRAFT",
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    budget: {
+      name: "Approved development budget",
+      lines: [
+        { category: "LAND", name: "Site acquisition and fees", amount: 600_000_000 },
+        { category: "DESIGN", name: "Design, engineering, and consultants", amount: 210_000_000 },
+        { category: "CONSTRUCTION", name: "Main construction works", amount: 2_000_000_000 },
+        { category: "MATERIALS", name: "Curtain wall and finishes", amount: 200_000_000 },
+        {
+          category: "PROFESSIONAL_FEES",
+          name: "Project management and legal",
+          amount: 140_000_000,
+        },
+        { category: "FINANCE", name: "Finance and insurance costs", amount: 100_000_000 },
+        { category: "CONTINGENCY", name: "Contingency", amount: 150_000_000 },
+      ],
+    },
+    costEntries: [
+      {
+        type: "ACTUAL",
+        category: "LAND",
+        name: "Site acquisition — 5 Aberdeen Road",
+        reference: "INV-0031",
+        amount: 600_000_000,
+        incurredOn: "2024-09-05",
+      },
+      {
+        type: "ACTUAL",
+        category: "EQUIPMENT",
+        name: "Tower crane mobilisation and inspection",
+        reference: "PO-1055",
+        amount: 85_000_000,
+        incurredOn: "2024-10-01",
+      },
+      {
+        type: "ACTUAL",
+        category: "CONSTRUCTION",
+        name: "Podium concrete frame to level 2",
+        reference: "PO-1180",
+        amount: 780_000_000,
+        incurredOn: "2026-01-08",
+      },
+      {
+        type: "COMMITTED",
+        category: "CONSTRUCTION",
+        name: "Podium and tower shell contract",
+        reference: "PO-1210",
+        amount: 1_400_000_000,
+      },
+      {
+        type: "COMMITTED",
+        category: "MATERIALS",
+        name: "Curtain wall package",
+        reference: "PO-1225",
+        amount: 260_000_000,
+      },
+    ],
+    paymentMilestones: [
+      { name: "Reservation deposit", sequence: 1, dueDate: "2024-10-01", amount: 50_000_000 },
+      { name: "Podium complete", sequence: 2, dueDate: "2026-04-01", amount: 150_000_000 },
+      { name: "Tower topping out", sequence: 3, dueDate: "2026-10-01", amount: 200_000_000 },
+      { name: "Handover", sequence: 4, dueDate: "2027-01-01", amount: 100_000_000 },
+    ],
+    payments: [
+      {
+        milestoneName: "Reservation deposit",
+        amount: 50_000_000,
+        receivedOn: "2024-10-02",
+        method: "BANK_TRANSFER",
+        reference: "TRX-88031",
+      },
+      {
+        milestoneName: "Podium complete",
+        amount: 75_000_000,
+        receivedOn: "2026-02-01",
+        method: "BANK_TRANSFER",
+        reference: "TRX-101220",
+      },
+    ],
+    variations: [
+      {
+        reference: "VO-11",
+        title: "Retail facade redesign",
+        type: "ADDITION",
+        amount: 96_000_000,
+        status: "APPROVED",
+        reason: "Planning authority condition on shopfronts.",
+      },
+      {
+        reference: "VO-12",
+        title: "Defer basement car park ventilation",
+        type: "OMISSION",
+        amount: 34_000_000,
+        status: "APPROVED",
+        reason: "Phased to the fit-out stage.",
+      },
+      {
+        reference: "VO-13",
+        title: "Add estate signage package",
+        type: "ADDITION",
+        amount: 8_000_000,
+        status: "DRAFT",
+      },
+    ],
+  },
+];
+
+interface DemoReportTemplate {
+  name: string;
+  kind: ReportKind;
+  description: string;
+  sections: string[];
+}
+
+const REPORT_TEMPLATES: DemoReportTemplate[] = [
+  {
+    name: "Weekly progress report",
+    kind: "WEEKLY",
+    description: "The week's site progress, issues, and next steps for one project.",
+    sections: ["Progress this week", "Site activity", "Issues and risks", "Next steps"],
+  },
+  {
+    name: "Monthly portfolio report",
+    kind: "MONTHLY",
+    description: "A month's progress and commercial position for one project.",
+    sections: [
+      "Executive summary",
+      "Financial position",
+      "Milestones",
+      "Risks and issues",
+      "Client matters",
+    ],
+  },
+];
+
+interface DemoReport {
+  title: string;
+  kind: ReportKind;
+  periodLabel: string;
+  status: ReportStatus;
+  summary: string;
+  highlights: string[];
+  progressPercent?: number;
+}
+
+interface DemoReportSet {
+  slug: string;
+  reports: DemoReport[];
+}
+
+const REPORTS: DemoReportSet[] = [
+  {
+    slug: "marine-drive-estate",
+    reports: [
+      {
+        title: "Marine Drive — weekly report, week 2 2026",
+        kind: "WEEKLY",
+        periodLabel: "Week 2, 2026",
+        status: "SHARED",
+        summary:
+          "Block A reached the second floor and Block B excavation completed. A reinforcement delivery slipped a week but the programme absorbed the delay.",
+        highlights: [
+          "Block A second-floor slab poured",
+          "Block B excavation at formation level",
+          "Rebar delivery rescheduled without programme impact",
+        ],
+        progressPercent: 46,
+      },
+      {
+        title: "Marine Drive — monthly report, January 2026",
+        kind: "MONTHLY",
+        periodLabel: "January 2026",
+        status: "APPROVED",
+        summary:
+          "The project is 44% complete against a 46% plan. Cost exposure remains within the approved budget after two approved variations.",
+        highlights: [
+          "Two approved variations net +36m to the contract",
+          "Budget held with contingency intact",
+        ],
+        progressPercent: 44,
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    reports: [
+      {
+        title: "Aberdeen Heights — weekly report, week 2 2026",
+        kind: "WEEKLY",
+        periodLabel: "Week 2, 2026",
+        status: "SHARED",
+        summary:
+          "The podium frame reached level 2. Basement waterproofing is held pending membrane test results.",
+        highlights: [
+          "Podium frame reaches level 2",
+          "Waterproofing held for membrane test results",
+        ],
+        progressPercent: 58,
+      },
+      {
+        title: "Aberdeen Heights — monthly report, January 2026",
+        kind: "MONTHLY",
+        periodLabel: "January 2026",
+        status: "DRAFT",
+        summary:
+          "Draft for review: the podium programme has slipped nine days after the crane outage. Commercial position to be confirmed.",
+        highlights: ["Podium programme slipped nine days", "Curtain wall package committed"],
+        progressPercent: 56,
+      },
+    ],
+  },
+];
+
+interface DemoStakeholder {
+  name: string;
+  email: string;
+  phone?: string;
+  relationship: StakeholderRelationship;
+  /** A unit in the same project, by name, if the relationship is unit-specific. */
+  unitName?: string;
+  /** Grants portal access by linking the user account with this email. */
+  grantAccess?: boolean;
+}
+
+interface DemoStakeholderSet {
+  slug: string;
+  stakeholders: DemoStakeholder[];
+}
+
+const STAKEHOLDERS: DemoStakeholderSet[] = [
+  {
+    slug: "marine-drive-estate",
+    stakeholders: [
+      {
+        name: "Grace Adeyemi",
+        email: "client@example.com",
+        phone: "+234 803 000 0001",
+        relationship: "OFF_PLAN_BUYER",
+        unitName: "A-01",
+        grantAccess: true,
+      },
+      {
+        name: "Emeka Obi",
+        email: "emeka.obi@example.com",
+        relationship: "HOMEOWNER",
+        unitName: "B-02",
+      },
+      {
+        name: "Fatima Bello",
+        email: "fatima.bello@example.com",
+        relationship: "INVESTOR",
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    stakeholders: [
+      {
+        name: "Ngozi Kalu",
+        email: "ngozi.kalu@example.com",
+        relationship: "CORPORATE_BUYER",
+        unitName: "OFFICE-01",
+      },
+      {
+        name: "Aberdeen Contracts Ltd",
+        email: "aberdeen.contracts@example.com",
+        relationship: "CONTRACTOR",
+      },
+    ],
+  },
+];
+
+interface DemoClientIssue {
+  stakeholderEmail: string;
+  title: string;
+  body?: string;
+  category: ClientIssueCategory;
+  status: ClientIssueStatus;
+  response?: string;
+}
+
+interface DemoInspection {
+  unitName?: string;
+  stakeholderEmail?: string;
+  inspectionType: InspectionType;
+  status: InspectionStatus;
+  scheduledFor?: string;
+  completedAt?: string;
+  inspectorName?: string;
+  findings?: string;
+  openSnags?: number;
+}
+
+interface DemoHandoverItem {
+  stakeholderEmail?: string;
+  label: string;
+  owner?: string;
+  status: HandoverStatus;
+  sequence: number;
+  completedAt?: string;
+}
+
+interface DemoClientRelations {
+  slug: string;
+  issues: DemoClientIssue[];
+  inspections: DemoInspection[];
+  handover: DemoHandoverItem[];
+}
+
+const CLIENT_RELATIONS: DemoClientRelations[] = [
+  {
+    slug: "marine-drive-estate",
+    issues: [
+      {
+        stakeholderEmail: "client@example.com",
+        title: "When will Block A reach roof level?",
+        body: "I would like to understand the current programme for Block A.",
+        category: "QUESTION",
+        status: "RESOLVED",
+        response:
+          "Block A is scheduled to reach roof level by the end of March 2026, weather permitting. We will confirm the date in the weekly report.",
+      },
+      {
+        stakeholderEmail: "emeka.obi@example.com",
+        title: "Snag: kitchen window seal",
+        body: "The seal around the kitchen window in B-02 looks incomplete.",
+        category: "DEFECT",
+        status: "IN_PROGRESS",
+      },
+    ],
+    inspections: [
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        inspectionType: "PRE_HANDOVER",
+        status: "COMPLETED_WITH_SNAGS",
+        scheduledFor: "2026-01-20",
+        completedAt: "2026-01-21T10:30:00.000Z",
+        inspectorName: "Chiamaka Eze",
+        findings: "Twelve minor snags raised; none structural. Snag list issued to the contractor.",
+        openSnags: 12,
+      },
+      {
+        unitName: "B-02",
+        inspectionType: "SNAGGING",
+        status: "SCHEDULED",
+        scheduledFor: "2026-02-10",
+        inspectorName: "Chiamaka Eze",
+      },
+    ],
+    handover: [
+      {
+        stakeholderEmail: "client@example.com",
+        label: "Sale agreement executed",
+        owner: "Legal",
+        status: "COMPLETE",
+        sequence: 1,
+        completedAt: "2025-03-10T09:00:00.000Z",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        label: "Balance payment received",
+        owner: "Finance",
+        status: "IN_PROGRESS",
+        sequence: 2,
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        label: "Pre-handover inspection closed out",
+        owner: "Projects",
+        status: "PENDING",
+        sequence: 3,
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        label: "Keys issued",
+        owner: "Projects",
+        status: "PENDING",
+        sequence: 4,
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        label: "Estate service charge briefing",
+        owner: "Facilities",
+        status: "NOT_APPLICABLE",
+        sequence: 5,
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    issues: [
+      {
+        stakeholderEmail: "ngozi.kalu@example.com",
+        title: "Clarify the service charge scope",
+        body: "Please confirm what the annual service charge covers for the office floor.",
+        category: "QUESTION",
+        status: "OPEN",
+      },
+    ],
+    inspections: [
+      {
+        inspectionType: "STRUCTURAL",
+        status: "COMPLETED",
+        completedAt: "2025-12-15T14:00:00.000Z",
+        inspectorName: "Tunde Bello",
+        findings: "Structural frame verified; no remedial works required.",
+        openSnags: 0,
+      },
+    ],
+    handover: [
+      {
+        label: "Sale agreement executed",
+        owner: "Legal",
+        status: "COMPLETE",
+        sequence: 1,
+        completedAt: "2024-10-01T09:00:00.000Z",
+      },
+      { label: "Shell and core handover", owner: "Projects", status: "PENDING", sequence: 2 },
+    ],
+  },
+];
+
+/** Replace a project's budget, cost entries, payment plan, and variations. */
+async function seedFinancials(
+  projectId: string,
+  demo: DemoFinancials,
+  actorUserId: string | null,
+): Promise<{
+  budgetLines: number;
+  costEntries: number;
+  paymentMilestones: number;
+  payments: number;
+  variations: number;
+}> {
+  await prisma.budget.deleteMany({ where: { projectId } });
+  await prisma.costEntry.deleteMany({ where: { projectId } });
+  await prisma.payment.deleteMany({ where: { projectId } });
+  await prisma.paymentMilestone.deleteMany({ where: { projectId } });
+  await prisma.variation.deleteMany({ where: { projectId } });
+
+  await prisma.budget.create({
+    data: {
+      projectId,
+      name: demo.budget.name,
+      status: "APPROVED",
+      currency: "NGN",
+      approvedByUserId: actorUserId,
+      approvedAt: new Date(),
+      lines: {
+        create: demo.budget.lines.map((line) => ({
+          category: line.category,
+          name: line.name,
+          amount: line.amount,
+        })),
+      },
+    },
+  });
+
+  for (const entry of demo.costEntries) {
+    await prisma.costEntry.create({
+      data: {
+        projectId,
+        type: entry.type,
+        category: entry.category,
+        name: entry.name,
+        reference: entry.reference ?? null,
+        amount: entry.amount,
+        incurredOn: entry.incurredOn ? new Date(entry.incurredOn) : null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  const milestoneIdByName = new Map<string, string>();
+  for (const milestone of demo.paymentMilestones) {
+    const record = await prisma.paymentMilestone.create({
+      data: {
+        projectId,
+        name: milestone.name,
+        sequence: milestone.sequence,
+        dueDate: milestone.dueDate ? new Date(milestone.dueDate) : null,
+        amount: milestone.amount,
+      },
+    });
+    milestoneIdByName.set(milestone.name, record.id);
+  }
+
+  for (const payment of demo.payments) {
+    await prisma.payment.create({
+      data: {
+        projectId,
+        paymentMilestoneId: payment.milestoneName
+          ? (milestoneIdByName.get(payment.milestoneName) ?? null)
+          : null,
+        amount: payment.amount,
+        receivedOn: new Date(payment.receivedOn),
+        method: payment.method,
+        reference: payment.reference ?? null,
+        recordedByUserId: actorUserId,
+      },
+    });
+  }
+
+  for (const variation of demo.variations) {
+    const decided = variation.status === "APPROVED" || variation.status === "REJECTED";
+    await prisma.variation.create({
+      data: {
+        projectId,
+        reference: variation.reference,
+        title: variation.title,
+        type: variation.type,
+        amount: variation.amount,
+        status: variation.status,
+        reason: variation.reason ?? null,
+        createdByUserId: actorUserId,
+        submittedAt: variation.status === "DRAFT" ? null : new Date(),
+        decidedAt: decided ? new Date() : null,
+        decidedByUserId: decided ? actorUserId : null,
+      },
+    });
+  }
+
+  return {
+    budgetLines: demo.budget.lines.length,
+    costEntries: demo.costEntries.length,
+    paymentMilestones: demo.paymentMilestones.length,
+    payments: demo.payments.length,
+    variations: demo.variations.length,
+  };
+}
+
+/** Replace the organisation's reusable report templates, keyed by kind. */
+async function seedReportTemplates(
+  organisationId: string,
+  actorUserId: string | null,
+): Promise<Map<ReportKind, string>> {
+  await prisma.reportTemplate.deleteMany({ where: { organisationId } });
+
+  const idByKind = new Map<ReportKind, string>();
+  for (const template of REPORT_TEMPLATES) {
+    const record = await prisma.reportTemplate.create({
+      data: {
+        organisationId,
+        name: template.name,
+        kind: template.kind,
+        description: template.description,
+        sections: template.sections,
+        createdByUserId: actorUserId,
+      },
+    });
+    idByKind.set(template.kind, record.id);
+  }
+
+  return idByKind;
+}
+
+/** Replace a project's generated reports; a shared report is issued to the client. */
+async function seedReports(
+  projectId: string,
+  demo: DemoReportSet,
+  templateIdByKind: Map<ReportKind, string>,
+  preparedByUserId: string | null,
+  approvedByUserId: string | null,
+): Promise<number> {
+  await prisma.report.deleteMany({ where: { projectId } });
+
+  for (const report of demo.reports) {
+    const approved = report.status === "APPROVED" || report.status === "SHARED";
+    const shared = report.status === "SHARED";
+
+    await prisma.report.create({
+      data: {
+        projectId,
+        templateId: templateIdByKind.get(report.kind) ?? null,
+        title: report.title,
+        kind: report.kind,
+        periodLabel: report.periodLabel,
+        status: report.status,
+        summary: report.summary,
+        highlights: report.highlights,
+        progressPercent: report.progressPercent ?? null,
+        preparedByUserId,
+        createdByUserId: preparedByUserId,
+        approvedByUserId: approved ? approvedByUserId : null,
+        approvedAt: approved ? new Date() : null,
+        sharedWithClient: shared,
+        sharedAt: shared ? new Date() : null,
+      },
+    });
+  }
+
+  return demo.reports.length;
+}
+
+/** Replace a project's stakeholders, returning their ids keyed by email. */
+async function seedStakeholders(
+  organisationId: string,
+  projectId: string,
+  demo: DemoStakeholderSet,
+  userIdByEmail: Map<string, string>,
+  unitIdByName: Map<string, string>,
+  actorUserId: string | null,
+): Promise<Map<string, string>> {
+  await prisma.stakeholder.deleteMany({ where: { projectId } });
+
+  const idByEmail = new Map<string, string>();
+  for (const stakeholder of demo.stakeholders) {
+    const userId = stakeholder.grantAccess ? (userIdByEmail.get(stakeholder.email) ?? null) : null;
+
+    const record = await prisma.stakeholder.create({
+      data: {
+        organisationId,
+        projectId,
+        name: stakeholder.name,
+        email: stakeholder.email,
+        phone: stakeholder.phone ?? null,
+        relationship: stakeholder.relationship,
+        unitId: stakeholder.unitName ? (unitIdByName.get(stakeholder.unitName) ?? null) : null,
+        userId,
+        accessGrantedAt: userId ? new Date() : null,
+        createdByUserId: actorUserId,
+      },
+    });
+
+    idByEmail.set(stakeholder.email, record.id);
+  }
+
+  return idByEmail;
+}
+
+/** Replace a project's client issues, inspections, and handover checklist. */
+async function seedClientRelations(
+  projectId: string,
+  demo: DemoClientRelations,
+  stakeholderIdByEmail: Map<string, string>,
+  unitIdByName: Map<string, string>,
+  respondedByUserId: string | null,
+): Promise<{ issues: number; inspections: number; handover: number }> {
+  await prisma.clientIssue.deleteMany({ where: { projectId } });
+  await prisma.inspection.deleteMany({ where: { projectId } });
+  await prisma.handoverItem.deleteMany({ where: { projectId } });
+
+  for (const issue of demo.issues) {
+    const responded = issue.status === "RESOLVED" || issue.status === "CLOSED";
+    await prisma.clientIssue.create({
+      data: {
+        projectId,
+        stakeholderId: stakeholderIdByEmail.get(issue.stakeholderEmail) ?? "",
+        title: issue.title,
+        body: issue.body ?? null,
+        category: issue.category,
+        status: issue.status,
+        response: issue.response ?? null,
+        respondedByUserId: responded ? respondedByUserId : null,
+        respondedAt: responded ? new Date() : null,
+      },
+    });
+  }
+
+  for (const inspection of demo.inspections) {
+    await prisma.inspection.create({
+      data: {
+        projectId,
+        unitId: inspection.unitName ? (unitIdByName.get(inspection.unitName) ?? null) : null,
+        stakeholderId: inspection.stakeholderEmail
+          ? (stakeholderIdByEmail.get(inspection.stakeholderEmail) ?? null)
+          : null,
+        inspectionType: inspection.inspectionType,
+        status: inspection.status,
+        scheduledFor: inspection.scheduledFor ? new Date(inspection.scheduledFor) : null,
+        completedAt: inspection.completedAt ? new Date(inspection.completedAt) : null,
+        inspectorUserId: inspection.inspectorName ? respondedByUserId : null,
+        inspectorName: inspection.inspectorName ?? null,
+        findings: inspection.findings ?? null,
+        openSnags: inspection.openSnags ?? 0,
+      },
+    });
+  }
+
+  for (const item of demo.handover) {
+    await prisma.handoverItem.create({
+      data: {
+        projectId,
+        stakeholderId: item.stakeholderEmail
+          ? (stakeholderIdByEmail.get(item.stakeholderEmail) ?? null)
+          : null,
+        label: item.label,
+        owner: item.owner ?? null,
+        status: item.status,
+        sequence: item.sequence,
+        completedAt: item.completedAt ? new Date(item.completedAt) : null,
+      },
+    });
+  }
+
+  return {
+    issues: demo.issues.length,
+    inspections: demo.inspections.length,
+    handover: demo.handover.length,
+  };
+}
+
 /**
  * Replace a project's site updates. Like the schedule and structure, the
  * fictional notes are rebuilt from scratch on each run.
@@ -816,10 +1712,13 @@ async function seedSiteUpdates(
 /**
  * Replace a project's delivery structure. The demonstration dataset is
  * fictional and single-owner, so it is rebuilt from scratch on each run rather
- * than merged field by field. Returns the phase ids by name so the schedule can
- * attach its milestones to the same phases.
+ * than merged field by field. Returns the phase and unit ids by name so the
+ * schedule, stakeholders, and inspections can attach to the same records.
  */
-async function seedStructure(projectId: string, demo: DemoStructure): Promise<Map<string, string>> {
+async function seedStructure(
+  projectId: string,
+  demo: DemoStructure,
+): Promise<{ phaseIdByName: Map<string, string>; unitIdByName: Map<string, string> }> {
   await prisma.asset.deleteMany({ where: { projectId } });
   await prisma.unit.deleteMany({ where: { building: { projectId } } });
   await prisma.building.deleteMany({ where: { projectId } });
@@ -898,7 +1797,7 @@ async function seedStructure(projectId: string, demo: DemoStructure): Promise<Ma
     });
   }
 
-  return phaseIdByName;
+  return { phaseIdByName, unitIdByName };
 }
 
 /**
@@ -1117,12 +2016,14 @@ async function main(): Promise<void> {
   }
 
   const phaseIdBySlug = new Map<string, Map<string, string>>();
+  const unitIdBySlug = new Map<string, Map<string, string>>();
 
   for (const demo of STRUCTURES) {
     const projectId = projectIdBySlug.get(demo.slug);
     if (projectId) {
-      const phaseIdByName = await seedStructure(projectId, demo);
+      const { phaseIdByName, unitIdByName } = await seedStructure(projectId, demo);
       phaseIdBySlug.set(demo.slug, phaseIdByName);
+      unitIdBySlug.set(demo.slug, unitIdByName);
     }
   }
 
@@ -1150,6 +2051,82 @@ async function main(): Promise<void> {
     }
   }
 
+  const managerId = userIdByEmail.get("manager@example.com") ?? null;
+
+  /* ---- Phase 4: budgets, cost entries, the payment plan, variations ---- */
+  let budgetLineCount = 0;
+  let costEntryCount = 0;
+  let paymentMilestoneCount = 0;
+  let paymentCount = 0;
+  let variationCount = 0;
+
+  for (const demo of FINANCIALS) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    if (projectId) {
+      const result = await seedFinancials(projectId, demo, ownerId ?? null);
+      budgetLineCount += result.budgetLines;
+      costEntryCount += result.costEntries;
+      paymentMilestoneCount += result.paymentMilestones;
+      paymentCount += result.payments;
+      variationCount += result.variations;
+    }
+  }
+
+  /* ---- Phase 4: report templates and generated reports ---- */
+  const templateIdByKind = await seedReportTemplates(organisation.id, managerId);
+  let reportCount = 0;
+
+  for (const demo of REPORTS) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    if (projectId) {
+      reportCount += await seedReports(
+        projectId,
+        demo,
+        templateIdByKind,
+        managerId,
+        ownerId ?? null,
+      );
+    }
+  }
+
+  /* ---- Phase 5: stakeholders, issues, inspections, handover ---- */
+  let stakeholderCount = 0;
+  let clientIssueCount = 0;
+  let inspectionCount = 0;
+  let handoverCount = 0;
+
+  for (const demo of STAKEHOLDERS) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    if (!projectId) {
+      continue;
+    }
+
+    const unitIdByName = unitIdBySlug.get(demo.slug) ?? new Map<string, string>();
+    const stakeholderIdByEmail = await seedStakeholders(
+      organisation.id,
+      projectId,
+      demo,
+      userIdByEmail,
+      unitIdByName,
+      managerId,
+    );
+    stakeholderCount += stakeholderIdByEmail.size;
+
+    const relations = CLIENT_RELATIONS.find((entry) => entry.slug === demo.slug);
+    if (relations) {
+      const result = await seedClientRelations(
+        projectId,
+        relations,
+        stakeholderIdByEmail,
+        unitIdByName,
+        managerId,
+      );
+      clientIssueCount += result.issues;
+      inspectionCount += result.inspections;
+      handoverCount += result.handover;
+    }
+  }
+
   await prisma.invitation.upsert({
     where: { tokenHash: createHash("sha256").update(DEMO_INVITATION_TOKEN).digest("hex") },
     update: {},
@@ -1174,7 +2151,18 @@ async function main(): Promise<void> {
       `and ${milestoneCount} milestones with ${taskCount} tasks and ${dependencyCount} dependencies ` +
       `across ${SCHEDULES.length} scheduled projects, plus ${siteUpdateCount} site updates.`,
   );
+  console.log(
+    `Financials: ${budgetLineCount} budget lines, ${costEntryCount} cost entries, ` +
+      `${paymentMilestoneCount} payment milestones with ${paymentCount} receipts, ` +
+      `and ${variationCount} variations. Reports: ${REPORT_TEMPLATES.length} templates, ` +
+      `${reportCount} reports.`,
+  );
+  console.log(
+    `Client relations: ${stakeholderCount} stakeholders, ${clientIssueCount} issues, ` +
+      `${inspectionCount} inspections, and ${handoverCount} handover steps.`,
+  );
   console.log(`Demo sign-in: owner@example.com / ${DEMO_PASSWORD}`);
+  console.log(`Client portal demo: client@example.com / ${DEMO_PASSWORD} (Marine Drive Estate)`);
 }
 
 main()

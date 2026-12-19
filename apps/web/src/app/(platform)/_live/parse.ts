@@ -2,8 +2,13 @@ import {
   ASSET_CATEGORIES,
   ASSET_STATUSES,
   BUILDING_STATUSES,
+  CLIENT_ISSUE_CATEGORIES,
+  CLIENT_ISSUE_STATUSES,
   COST_CATEGORIES,
   COST_ENTRY_TYPES,
+  HANDOVER_STATUSES,
+  INSPECTION_STATUSES,
+  INSPECTION_TYPES,
   MEMBERSHIP_ROLES,
   MILESTONE_STATUSES,
   PAYMENT_METHODS,
@@ -12,6 +17,8 @@ import {
   PROJECT_ROLES,
   PROJECT_STATUSES,
   PROJECT_TYPES,
+  REPORT_KINDS,
+  STAKEHOLDER_RELATIONSHIPS,
   TASK_PRIORITIES,
   TASK_STATUSES,
   UNIT_STATUSES,
@@ -25,12 +32,18 @@ import type {
   BudgetLineInput,
   BuildingInput,
   CostEntryInput,
+  CreateClientIssueInput,
+  CreateHandoverItemInput,
+  CreateInspectionInput,
   MilestoneInput,
   PaymentInput,
   PaymentMilestoneInput,
   PhaseInput,
   ProjectInput,
+  ReportInput,
+  ReportTemplateInput,
   SiteUpdateInput,
+  StakeholderInput,
   TaskInput,
   UnitInput,
   VariationInput,
@@ -339,5 +352,118 @@ export function readVariationInput(formData: FormData): VariationInput {
     type: enumValue(formData, "type", VARIATION_TYPES, "ADDITION"),
     amount: optionalNumber(formData, "amount") ?? 0,
     reason: optionalText(formData, "reason"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Reports                                                             */
+/* ------------------------------------------------------------------ */
+
+/** A textarea of one value per line, trimmed with the blanks dropped. */
+export function linesValue(formData: FormData, name: string): string[] {
+  return requiredText(formData, name)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+export function readReportTemplateInput(formData: FormData): ReportTemplateInput {
+  return {
+    name: requiredText(formData, "name"),
+    kind: enumValue(formData, "kind", REPORT_KINDS, "WEEKLY"),
+    description: optionalText(formData, "description"),
+    sections: linesValue(formData, "sections"),
+    isActive: checkboxValue(formData, "isActive"),
+  };
+}
+
+export function readReportInput(formData: FormData): ReportInput {
+  return {
+    templateId: optionalText(formData, "templateId"),
+    title: requiredText(formData, "title"),
+    kind: enumValue(formData, "kind", REPORT_KINDS, "WEEKLY"),
+    periodLabel: requiredText(formData, "periodLabel"),
+    summary: requiredText(formData, "summary"),
+    highlights: linesValue(formData, "highlights"),
+    progressPercent: optionalNumber(formData, "progressPercent"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client register (stakeholders)                                      */
+/* ------------------------------------------------------------------ */
+
+export function readStakeholderInput(formData: FormData): StakeholderInput {
+  return {
+    name: requiredText(formData, "name"),
+    email: requiredText(formData, "email"),
+    phone: optionalText(formData, "phone"),
+    relationship: enumValue(formData, "relationship", STAKEHOLDER_RELATIONSHIPS, "HOMEOWNER"),
+    unitId: optionalText(formData, "unitId"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client relations (issues, inspections, handover)                    */
+/* ------------------------------------------------------------------ */
+
+export function readClientIssueInput(formData: FormData): CreateClientIssueInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    title: requiredText(formData, "title"),
+    body: optionalText(formData, "body"),
+    category: enumValue(formData, "category", CLIENT_ISSUE_CATEGORIES, "QUESTION"),
+  };
+}
+
+/** Read the answer a member records against a client's issue. */
+export function readClientIssueResponseInput(formData: FormData) {
+  return {
+    response: requiredText(formData, "response"),
+    status: enumValue(formData, "status", CLIENT_ISSUE_STATUSES, "RESOLVED"),
+  };
+}
+
+export function readInspectionInput(formData: FormData): CreateInspectionInput {
+  return {
+    unitId: optionalText(formData, "unitId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    inspectionType: enumValue(formData, "inspectionType", INSPECTION_TYPES, "SNAGGING"),
+    status: enumValue(formData, "status", INSPECTION_STATUSES, "SCHEDULED"),
+    scheduledFor: optionalDate(formData, "scheduledFor"),
+    completedAt: optionalDate(formData, "completedAt"),
+    inspectorName: optionalText(formData, "inspectorName"),
+    findings: optionalText(formData, "findings"),
+    openSnags: optionalNumber(formData, "openSnags") ?? 0,
+  };
+}
+
+export function readHandoverItemInput(formData: FormData): CreateHandoverItemInput {
+  return {
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    label: requiredText(formData, "label"),
+    owner: optionalText(formData, "owner"),
+    status: enumValue(formData, "status", HANDOVER_STATUSES, "PENDING"),
+    sequence: optionalNumber(formData, "sequence") ?? undefined,
+    completedAt: optionalDate(formData, "completedAt"),
+  };
+}
+
+/** The subset a member can amend once an inspection exists. */
+export function readInspectionUpdateInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", INSPECTION_STATUSES, "SCHEDULED"),
+    completedAt: optionalDate(formData, "completedAt"),
+    findings: optionalText(formData, "findings"),
+    openSnags: optionalNumber(formData, "openSnags") ?? 0,
+  };
+}
+
+/** The subset a member can amend once a handover step exists. */
+export function readHandoverItemUpdateInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", HANDOVER_STATUSES, "PENDING"),
+    completedAt: optionalDate(formData, "completedAt"),
   };
 }

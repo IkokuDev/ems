@@ -16,6 +16,7 @@ import {
 } from "@ems/ui";
 import { DemoBanner } from "@/components/demo-banner";
 import { PageHeader } from "@/components/page-header";
+import { webEnv } from "@/lib/env";
 import {
   DocumentStatusPill,
   HandoverStatusPill,
@@ -39,9 +40,10 @@ import {
   teamMemberName,
 } from "@/demo";
 import { formatCurrency, formatCurrencyFull, formatDate, formatNumber } from "@/lib/format";
+import { LivePortal } from "./live-portal";
 
 export const metadata = {
-  title: "Client portal preview — Estate Developer–Client Platform",
+  title: "Client portal — Estate Developer–Client Platform",
 };
 
 function firstParam(value: string | string[] | undefined): string | undefined {
@@ -49,7 +51,27 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return value;
 }
 
+/**
+ * The client portal.
+ *
+ * The presentation build renders a fictional client's view. The live build
+ * resolves the caller's own stakeholder relationships and shows only the
+ * records the organisation has explicitly shared with them.
+ */
 export default async function PortalPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ client?: string | string[]; project?: string | string[] }>;
+}) {
+  if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
+    return <DemoPortalPage searchParams={searchParams} />;
+  }
+
+  const params = await searchParams;
+  return <LivePortal projectId={firstParam(params.project)} />;
+}
+
+async function DemoPortalPage({
   searchParams,
 }: {
   searchParams: Promise<{ client?: string | string[] }>;

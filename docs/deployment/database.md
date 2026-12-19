@@ -71,7 +71,7 @@ direct string rather than swapping `DATABASE_URL`.
 
 ```bash
 pnpm db:migrate      # prisma migrate dev — create and apply a migration
-pnpm db:seed         # seed minimal demo data
+pnpm db:seed         # seed the demo dataset
 pnpm db:deploy       # prisma migrate deploy — apply existing migrations only
 ```
 

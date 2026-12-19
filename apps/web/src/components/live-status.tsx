@@ -3,13 +3,19 @@ import { Badge } from "@ems/ui";
 import type {
   AssetStatus,
   BuildingStatus,
+  ClientIssueStatus,
   DeadlineState,
+  HandoverStatus,
+  InspectionStatus,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
+  PaymentState,
   PhaseStatus,
   ProjectHealth,
   ProjectStatus,
+  ReportStatus,
+  StakeholderRelationship,
   TaskPriority,
   TaskStatus,
   UnitStatus,
@@ -17,13 +23,19 @@ import type {
 import {
   ASSET_STATUS_LABELS,
   BUILDING_STATUS_LABELS,
+  CLIENT_ISSUE_STATUS_LABELS,
   DEADLINE_STATE_LABELS,
+  HANDOVER_STATUS_LABELS,
+  INSPECTION_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
   MEMBERSHIP_ROLE_LABELS,
   MILESTONE_STATUS_LABELS,
+  PAYMENT_STATE_LABELS,
   PHASE_STATUS_LABELS,
   PROJECT_HEALTH_LABELS,
   PROJECT_STATUS_LABELS,
+  REPORT_STATUS_LABELS,
+  STAKEHOLDER_RELATIONSHIP_LABELS,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
   UNIT_STATUS_LABELS,
@@ -134,6 +146,54 @@ const DEADLINE_STATE_TONES: Record<DeadlineState, Tone> = {
   UNSCHEDULED: "neutral",
 };
 
+const REPORT_STATUS_TONES: Record<ReportStatus, Tone> = {
+  DRAFT: "neutral",
+  APPROVED: "info",
+  SHARED: "success",
+};
+
+const STAKEHOLDER_RELATIONSHIP_TONES: Record<StakeholderRelationship, Tone> = {
+  HOMEOWNER: "info",
+  OFF_PLAN_BUYER: "info",
+  INVESTOR: "info",
+  CORPORATE_BUYER: "info",
+  LANDOWNER: "neutral",
+  DEVELOPMENT_PARTNER: "neutral",
+  GOVERNMENT_PARTNER: "neutral",
+  CONTRACTOR: "warning",
+  CONSULTANT: "warning",
+  AGENT: "warning",
+  OTHER: "neutral",
+};
+
+const CLIENT_ISSUE_STATUS_TONES: Record<ClientIssueStatus, Tone> = {
+  OPEN: "danger",
+  IN_PROGRESS: "info",
+  RESOLVED: "success",
+  CLOSED: "neutral",
+};
+
+const INSPECTION_STATUS_TONES: Record<InspectionStatus, Tone> = {
+  SCHEDULED: "info",
+  IN_PROGRESS: "info",
+  COMPLETED: "success",
+  COMPLETED_WITH_SNAGS: "warning",
+  CANCELLED: "neutral",
+};
+
+const HANDOVER_STATUS_TONES: Record<HandoverStatus, Tone> = {
+  PENDING: "neutral",
+  IN_PROGRESS: "info",
+  COMPLETE: "success",
+  NOT_APPLICABLE: "neutral",
+};
+
+const PAYMENT_STATE_TONES: Record<PaymentState, Tone> = {
+  PAID: "success",
+  PART_PAID: "info",
+  OUTSTANDING: "warning",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -180,4 +240,42 @@ export function TaskPriorityBadge({ priority }: { priority: TaskPriority }) {
 
 export function DeadlineBadge({ state }: { state: DeadlineState }) {
   return <Badge tone={DEADLINE_STATE_TONES[state]}>{DEADLINE_STATE_LABELS[state]}</Badge>;
+}
+
+export function ReportStatusBadge({ status }: { status: ReportStatus }) {
+  return <Badge tone={REPORT_STATUS_TONES[status]}>{REPORT_STATUS_LABELS[status]}</Badge>;
+}
+
+export function StakeholderRelationshipBadge({
+  relationship,
+}: {
+  relationship: StakeholderRelationship;
+}) {
+  return (
+    <Badge tone={STAKEHOLDER_RELATIONSHIP_TONES[relationship]}>
+      {STAKEHOLDER_RELATIONSHIP_LABELS[relationship]}
+    </Badge>
+  );
+}
+
+export function PortalAccessBadge({ hasAccess }: { hasAccess: boolean }) {
+  return <Badge tone={hasAccess ? "success" : "neutral"}>{hasAccess ? "Active" : "None"}</Badge>;
+}
+
+export function IssueStatusBadge({ status }: { status: ClientIssueStatus }) {
+  return (
+    <Badge tone={CLIENT_ISSUE_STATUS_TONES[status]}>{CLIENT_ISSUE_STATUS_LABELS[status]}</Badge>
+  );
+}
+
+export function InspectionStatusBadge({ status }: { status: InspectionStatus }) {
+  return <Badge tone={INSPECTION_STATUS_TONES[status]}>{INSPECTION_STATUS_LABELS[status]}</Badge>;
+}
+
+export function HandoverStatusBadge({ status }: { status: HandoverStatus }) {
+  return <Badge tone={HANDOVER_STATUS_TONES[status]}>{HANDOVER_STATUS_LABELS[status]}</Badge>;
+}
+
+export function PaymentStateBadge({ state }: { state: PaymentState }) {
+  return <Badge tone={PAYMENT_STATE_TONES[state]}>{PAYMENT_STATE_LABELS[state]}</Badge>;
 }

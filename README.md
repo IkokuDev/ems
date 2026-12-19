@@ -677,15 +677,24 @@ Add the project license before the first public release.
 
 ## Status
 
-Phase 0 — repository and delivery foundation — Phase 1 — the presentation
-experience — Phase 2 — organisation and project portfolio — Phase 3 slices 1 to
-4 and 6 — delivery structure (phases, buildings, units, and assets), the delivery
-schedule (milestones and tasks), dependencies and deadlines, site updates, and the
-audit trail — Phase 4 slice 1 — project budgets — Phase 4 slice 2 — cost entries
-and the financial summary — and Phase 4 slice 3 — payment milestones and client
-payments — are implemented. Phase 3 slice 5 (documents and approvals) is parked
-until the S3 decision in `docs/adr/0004-deferred-decisions.md` is settled; the
-remaining Phase 4 slices and Phases 5–6 follow the sequence in this document.
+Phases 0 to 5 are implemented, and Phase 6 — hardening and release readiness —
+is complete. Phase 0 — repository and delivery foundation — Phase 1 — the
+presentation experience — Phase 2 — organisation and project portfolio —
+Phase 3 slices 1 to 4 and 6 — delivery structure (phases, buildings, units, and
+assets), the delivery schedule (milestones and tasks), dependencies and
+deadlines, site updates, and the audit trail — Phase 4 — project budgets, cost
+entries and the financial summary, payment milestones and client payments,
+variations and change orders, report templates and generated reports, and
+portfolio financial summaries — Phase 5 slices 1 to 5 — the stakeholder register
+and client access, the client portal, the client payment ledger, questions and
+issues, and inspections and handover.
+
+Phase 6 added no product surface. It delivered the seed and demo dataset, an
+authorization review, CI hardening, request-correlated error responses, and the
+deployment runbooks under `docs/deployment/`.
+
+Phase 3 slice 5 (documents and approvals) remains parked until the S3 decision
+in `docs/adr/0004-deferred-decisions.md` is settled.
 
 ## Implemented repository structure (Phase 0)
 
@@ -775,6 +784,12 @@ render demo data, so the two paths never mix.
 | `/projects/[projectId]/site-updates` | Site updates: progress notes with weather, workforce, and client sharing |
 | `/projects/[projectId]/finance` | Finance: budget with category lines, plus committed and actual cost entries |
 | `/projects/[projectId]/finance/payments` | Payment plan: scheduled instalments and the payments received against them |
+| `/projects/[projectId]/finance/variations` | Variations: change orders and the revised contract value |
+| `/projects/[projectId]/reports` | Reports: periodic reports and their approval and sharing |
+| `/projects/[projectId]/client-relations` | Client relations: a project's client issues, inspections, and handover checklist |
+| `/reports` | Reporting: the portfolio report register and reusable templates |
+| `/clients` | Client register: stakeholders, their project, and portal access |
+| `/portal` | Client portal: the client's own projects and the records shared with them |
 | `/team` | Staff directory, roles, and invitations |
 | `/activity` | Activity log: the organisation's append-only audit trail, filterable |
 | `/settings` | Organisation profile and counts |
@@ -802,8 +817,16 @@ visible organisation scope.
 | Budgets | `GET|POST /projects/:projectId/budget`, `PATCH|DELETE /budgets/:budgetId`, `POST /budgets/:budgetId/approve`, `POST /budgets/:budgetId/lines`, `PATCH|DELETE /budget-lines/:budgetLineId` |
 | Cost entries | `GET|POST /projects/:projectId/cost-entries`, `PATCH|DELETE /cost-entries/:costEntryId` |
 | Payment plan | `GET /projects/:projectId/payments`, `POST /projects/:projectId/payment-milestones`, `PATCH|DELETE /payment-milestones/:paymentMilestoneId`, `POST /projects/:projectId/payments`, `PATCH|DELETE /payments/:paymentId` |
+| Variations | `GET|POST /projects/:projectId/variations`, `PATCH|DELETE /variations/:variationId`, `POST /variations/:variationId/submit`, `POST /variations/:variationId/approve`, `POST /variations/:variationId/reject` |
+| Report templates | `GET|POST /report-templates`, `PATCH|DELETE /report-templates/:templateId` |
+| Reports | `GET /reports`, `GET|POST /projects/:projectId/reports`, `PATCH|DELETE /reports/:reportId`, `POST /reports/:reportId/approve`, `POST /reports/:reportId/share` |
+| Client register | `GET /stakeholders`, `GET|POST /projects/:projectId/stakeholders`, `PATCH|DELETE /stakeholders/:stakeholderId`, `POST|DELETE /stakeholders/:stakeholderId/access` |
+| Client issues | `GET|POST /projects/:projectId/issues`, `PATCH|DELETE /issues/:issueId`, `POST /issues/:issueId/respond` |
+| Inspections | `GET|POST /projects/:projectId/inspections`, `PATCH|DELETE /inspections/:inspectionId` |
+| Handover | `GET|POST /projects/:projectId/handover`, `PATCH|DELETE /handover-items/:handoverItemId` |
+| Client portal | `GET /portal/projects`, `GET /portal/projects/:projectId` |
 | Audit trail | `GET /audit` |
-| Portfolio | `GET /portfolio/summary` |
+| Portfolio | `GET /portfolio/summary`, `GET /portfolio/financials` |
 | Health | `GET /health`, `GET /health/ready` |
 
 Every protected route requires a bearer token and the caller's organisation
@@ -826,7 +849,13 @@ these accounts, all sharing the password `DemoPassw0rd!`:
 | `contractor@example.com` | Contractor |
 | `client@example.com` | Client |
 
-The seed is idempotent and is fictional demo data, not customer data.
+The seed is idempotent and is fictional demo data, not customer data. It covers
+the full surface implemented so far — delivery structure and schedule, site
+updates, budgets, cost entries, the payment plan and receipts, variations,
+report templates and reports, and the Phase 5 client records (stakeholders,
+issues, inspections, and handover). The `client@example.com` account is a
+stakeholder on "Marine Drive Estate" with portal access granted, so the client
+portal can be explored end to end.
 
 ## Delivery structure (Phase 3, slice 1)
 
@@ -1045,3 +1074,233 @@ an accounting system.
 - The screen lives at `/projects/[projectId]/finance/payments`, linked from the
   finance position screen: a position strip (scheduled, received, outstanding),
   the plan with each instalment's derived state, and the receipts register.
+
+## Project variations (Phase 4, slice 4)
+
+The fourth Phase 4 slice records **change orders**: the additions and omissions
+raised against a project after the budget was set, and the movement they make to
+the contract value. A variation is the paper trail for a change — what was asked
+for, who raised it, what was decided — as well as the figure that moves the
+bottom line.
+
+- A **variation** is a project-scoped change: an optional reference, a title, an
+  optional description, a type (addition or omission), a positive **magnitude**
+  amount, an optional reason, and a status. The type carries the direction;
+  the amount is always a positive magnitude, so an omission of 200,000 is held
+  as `type: OMISSION, amount: 200000`, never a negative addition.
+- Variations hang off the project, which carries `organisationId`, so a change
+  in another tenant returns **404** even when its id is known. The tenancy
+  boundary is proven by tests.
+- A variation moves through a fixed lifecycle: raised as a **Draft**, then
+  **Submitted** for a decision, then **Approved** or **Rejected**. The gates are
+  enforced on the server (`assertVariationEditable`, `assertVariationSubmittable`,
+  `assertVariationDecidable` in `packages/domain/src/variation.ts`): a variation
+  is editable **only while a draft**, submittable **only from a draft**, and
+  decidable **only once submitted**. A submitted change is frozen — a further
+  change is a new variation. A decided change is never edited or reopened.
+- Only **approved** variations move the contract. A rejected change is kept for
+  the record without changing any figure. The summary is derived, never stored
+  (`summariseVariations`): approved additions, approved omissions, their net,
+  and the counts by status. The **revised contract value** is the base budget
+  plus the net approved change (`revisedBudget`). Every figure is rounded to the
+  two decimal places money is stored with.
+- Amounts must be positive and representable; zero is rejected as a domain rule
+  (**422**). A decided variation records who decided it and when.
+- Removing a variation is a soft delete and is allowed **only while it is a
+  draft**; a submitted or decided change cannot be removed.
+- Reads need `finance:read`; every write needs `finance:manage`. Every create,
+  change, submission, decision and removal records an audit event
+  (`variation.created`, `variation.submitted`, `variation.approved`, …).
+- The screen lives at `/projects/[projectId]/finance/variations`, linked from
+  the finance position screen: a position strip (approved additions, approved
+  omissions, net approved change, revised contract value), the change register
+  with each variation's status and decision, and raise/edit/submit/decide
+  controls gated on the lifecycle and the viewer's role.
+
+## Report templates and generated reports (Phase 4, slice 5)
+
+The fifth Phase 4 slice adds **reporting**: reusable templates that describe what
+a report should cover, and the generated reports that record what it did cover.
+Together they turn the delivery record already in the platform into a periodic,
+signed-off account a client can be shown.
+
+- A **report template** belongs to the organisation, not a single project, so it
+  is reusable across the whole portfolio. It carries a name, a kind (weekly or
+  monthly), an optional description, an ordered list of **sections**, and an
+  active flag. Sections describe what a report should cover (progress, issues,
+  next steps); the sections are normalised — trimmed, with blank lines dropped —
+  and must number between one and twenty (`assertReportTemplateSections`).
+- A **report** belongs to a project: a title, a kind, a period label, a summary,
+  a list of **highlights**, an optional progress percentage, and an optional
+  link to the template it was prepared from. Highlights are normalised and
+  bounded (`assertReportHighlights`); a report may carry at most twenty.
+- Reports and templates hang off records that carry `organisationId` — a
+  template off the organisation, a report off its project — so a report or
+  template in another tenant returns **404** even when its id is known. The
+  tenancy boundary is proven by tests.
+- A report moves through a fixed lifecycle: prepared as a **Draft**, then
+  **Approved** internally, then **Shared** with the client. The gates are
+  enforced on the server (`assertReportEditable`, `assertReportApprovable`,
+  `assertReportShareable` in `packages/domain/src/report.ts`): a report may be
+  edited **only while a draft**, approved **only from a draft**, and shared
+  **only once approved**. An approved report is frozen — its content is a
+  snapshot, not a live view. Withdrawing an issued report is always allowed;
+  sharing an unapproved one is not, so a client never sees an unsigned report.
+- Reads need `report:read`; preparing, editing, approving and removing need
+  `report:generate`; sharing with the client needs `report:share`. Every create,
+  change, approval, sharing and removal records an audit event
+  (`report.created`, `report.approved`, `report.shared`, `report.unshared`, …),
+  as does every template change (`report_template.created`, …).
+- The project screen lives at `/projects/[projectId]/reports`, linked from the
+  project detail: a position strip (total, drafts, approved, shared), the report
+  register with each report's status and sign-off, and prepare/edit/approve/
+  share/remove controls gated on the lifecycle and the viewer's role. The
+  portfolio screen lives at `/reports`: the cross-project register of reports
+  plus the reusable templates, where the templates are managed once for the
+  organisation.
+
+## Portfolio financial summaries (Phase 4, slice 6)
+
+The sixth Phase 4 slice rolls the per-project financials up to the portfolio:
+one row per project and a column total, so an executive can compare budgets,
+commitments, spend, and remaining headroom across every live project at once.
+
+- The arithmetic is composed in `packages/domain/src/portfolio.ts` from the
+  summaries already in the domain, so there is a single definition of each
+  figure. `summariseProjectPosition` turns a project's quick budget, its cost
+  entries, and its variations into a position; `summarisePortfolioFinancials`
+  sums the positions into column totals. Every value is rounded to two decimal
+  places (`roundMoney`), so the totals equal the sum of the rows.
+- A project's **revised contract** is its base budget plus the **net approved**
+  variations only (`revisedBudget`): draft, submitted, and rejected variations
+  never move it. Committed and actual costs are then measured against the
+  revised contract, and **remaining** is what is left (`revisedBudget −
+  totalCost`); it goes negative when a project overspends, and the row is
+  coloured to say so.
+- The data comes from `portfolioFinancialData` in `packages/db`, scoped to the
+  caller's organisation. A project's budget is the sum of its approved budget
+  lines where one exists, falling back to the project's quick `budgetAmount`
+  otherwise. The repository returns raw grouped buckets; the API route composes
+  the domain arithmetic, keeping `packages/db` free of `@ems/domain` imports.
+- Reads need `finance:read`, so a viewer — who holds `project:read` but not
+  `finance:read` — can see the portfolio summary but is refused the financial
+  roll-up with a **403**. The endpoint is `GET /portfolio/financials`.
+- The live view is the "Portfolio financial summary" table on `/projects`,
+  showing each project's revised contract (with a "+X rev" note when approved
+  variations moved it), committed, spent, total cost, and remaining, followed by
+  a bold portfolio total. Figures are not currency-converted; the organisation's
+  currency is shown, and a project that carries its own currency is labelled with
+  it.
+- The roll-up is proven cross-organisation-safe by tests: another organisation's
+  projects contribute nothing to the totals, and the portfolio is empty when the
+  organisation has no projects.
+
+## Stakeholder register and client access (Phase 5, slice 1)
+
+Phase 5 turns the platform outward. The first slice introduces the **stakeholder**
+— a first-class relationship between a person and the organisation, tied to a
+project and, optionally, a unit — and the explicit grant that lets that person
+sign in and see a controlled view of their own development.
+
+- A stakeholder carries `organisationId` directly **and** a `projectId`, so it
+  serves both the organisation-wide register and per-project scoping through the
+  project's organisation. Relationships are typed (`HOMEOWNER`, `OFF_PLAN_BUYER`,
+  `INVESTOR`, `CONTRACTOR`, and so on) so the register reads meaningfully without
+  free-text.
+- Portal access is a **separate, explicit grant**, not a property of the
+  relationship. Granting links a user account (`userId`) and stamps
+  `accessGrantedAt`; revoking clears both while keeping the relationship. A
+  stakeholder with no linked user is simply a record — it can never sign in.
+- The register is readable across the organisation (`GET /stakeholders`, with an
+  optional `?projectId=`) and per project
+  (`GET /projects/:projectId/stakeholders`), both behind `client:read`. Creating,
+  editing, removing, and granting or revoking access need `client:manage`. A
+  viewer, who holds neither, is refused the register entirely with a **403**.
+- A unit named on a stakeholder must belong to the same project; a mismatch is a
+  **422** `invalid_reference`, and the referenced project and stakeholder are
+  resolved through the caller's organisation, so another tenant's record is a
+  **404**.
+- Every change is audited (`stakeholder.created`, `stakeholder.updated`,
+  `stakeholder.deleted`, `stakeholder.access_granted`,
+  `stakeholder.access_revoked`). The live register is the `/clients` page.
+- Because an external client must never reach the internal registers, the
+  `CLIENT` role now holds **only** `portal:read`. It reaches its own records
+  exclusively through the portal, which serves the shared projection.
+
+## Client portal (Phase 5, slice 2)
+
+The second slice is the portal itself: the controlled projection a client sees.
+It is deliberately narrow — a client reaches only their own projects and only the
+records the organisation has explicitly shared.
+
+- `GET /portal/projects` returns the projects the signed-in user holds a
+  **granted, active** relationship with (`userId` matches and `accessGrantedAt`
+  is set). `GET /portal/projects/:projectId` returns that relationship plus the
+  shared records. Both require `portal:read`, which only the `CLIENT` role holds.
+- Within a project, the API returns only **site updates marked
+  `sharedWithClient`** and **reports that are both shared and `SHARED`** (approved
+  then issued). The projection lives in `packages/domain`
+  (`clientVisibleSiteUpdates`, `clientVisibleReports`) so the interface and the
+  API agree on exactly what "shared" means; nothing else is fetched, so nothing
+  else can leak.
+- A project the client is not linked to, a project in another tenant, and a
+  relationship whose access has been withdrawn are all indistinguishable — each
+  is a **404**. The list endpoint returns an empty array rather than an error.
+- The live view is `/portal`; in presentation mode the same route renders the
+  fictional demo client. The live navigation is role-aware: a client sees only
+  the portal, while staff see the portal alongside the internal sections.
+
+## Client payment ledger (Phase 5, slice 3)
+
+The third slice adds the client's own money view. It reuses the internal payment
+plan arithmetic rather than inventing a second one.
+
+- `clientPaymentLedger` (in `packages/domain`) takes a project's payment
+  milestones and its recorded receipts and pairs each receipt with the
+  instalment it settles, producing a ledger of entries with `amount`,
+  `paidAmount`, `outstanding`, and a `PaymentState` of `PAID`, `PART_PAID`, or
+  `OUTSTANDING`. It is built on the same `summarisePaymentPlan` the internal
+  finance screens use, so a client and a member never disagree about a balance.
+- The ledger is part of the portal projection: `GET /portal/projects/:projectId`
+  returns `ledger` alongside the shared records, resolved in one scoped fetch.
+  A receipt not attributed to an instalment still counts toward the totals but
+  belongs to no entry, so the numbers always reconcile.
+- The portal renders the ledger with a scheduled/received/outstanding summary
+  and per-instalment status. A client never sees internal cost or procurement.
+
+## Questions and issues (Phase 5, slice 4)
+
+The fourth slice lets a client raise something and receive an answer.
+
+- A **client issue** is scoped to a stakeholder relationship. A client sees only
+  their own issues through the portal projection; staff see every live issue on
+  the project through `GET /projects/:projectId/issues` (`client:read`).
+- Staff record an issue on a client's behalf, answer it, change its status
+  (`OPEN`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`), or remove it
+  (`client:manage`). The answer stamps `respondedAt` and the answering user.
+- An issue that names a stakeholder outside the project is a **422**
+  `invalid_reference`; another tenant's project or issue is a **404**. Every
+  change is audited (`client_issue.*`).
+- Staff work the register on the project's **Client relations** screen; a client
+  reads their own issues on `/portal`.
+
+## Inspections and handover (Phase 5, slice 5)
+
+The fifth slice covers the run-up to possession: what was inspected and what has
+to be handed over.
+
+- An **inspection** is tied to a project, optionally to a unit and to the client
+  it concerns. A clean completion (`COMPLETED`) cannot leave open snags behind —
+  the domain rejects it with a **422** `domain_rule_violation`, so the count and
+  the status can never contradict each other.
+- A **handover item** is one step of the client's checklist, ordered by
+  `sequence`. `summariseHandover` rolls the list up for the portal, counting only
+  the steps that still apply (`NOT_APPLICABLE` is excluded from the denominator),
+  so a step that does not apply never holds the percentage back.
+- Staff list, record, update, and remove both
+  (`GET /projects/:projectId/inspections`, `/handover` at `client:read`; writes at
+  `client:manage`), each write audited (`inspection.*`, `handover_item.*`). The
+  portal projection returns the client's own inspections and their checklist plus
+  its roll-up; a client's own records only, and another tenant's is a **404**.
+
+

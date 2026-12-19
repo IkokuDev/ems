@@ -83,7 +83,10 @@ const ROLE_PERMISSIONS: Record<MembershipRole, readonly Permission[]> = {
   ],
   VIEWER: ["organisation:read", "project:read", "document:read", "report:read"],
   // External client access is a controlled projection of shared records only.
-  CLIENT: ["portal:read", "document:read", "report:read"],
+  // A client reaches records exclusively through the portal, which serves the
+  // shared projection; granting the internal read permissions would expose the
+  // organisation-wide registers, so they are deliberately withheld.
+  CLIENT: ["portal:read"],
   CONTRACTOR: [
     "project:read",
     "document:read",

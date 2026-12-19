@@ -3,10 +3,16 @@ import type {
   AssetStatus,
   BudgetStatus,
   BuildingStatus,
+  ClientIssueCategory,
+  ClientIssueStatus,
   CostCategory,
   CostEntryType,
   DeadlineSummary,
   FinancialSummary,
+  HandoverStatus,
+  HandoverSummary,
+  InspectionStatus,
+  InspectionType,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
@@ -14,10 +20,14 @@ import type {
   PaymentPlanSummary,
   Permission,
   PhaseStatus,
+  PortalLedger,
   ProjectHealth,
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  ReportKind,
+  ReportStatus,
+  StakeholderRelationship,
   TaskPriority,
   TaskStatus,
   UnitStatus,
@@ -512,6 +522,44 @@ export interface PortfolioOverview {
 
 export function fetchPortfolio(session: ApiSession): Promise<PortfolioOverview> {
   return request<PortfolioOverview>(session, "GET", "/portfolio/summary");
+}
+
+/** One project's commercial position in the portfolio financial summary. */
+export interface PortfolioFinancialPosition {
+  projectId: string;
+  name: string;
+  code: string | null;
+  currency: string;
+  budgetTotal: number;
+  netApprovedVariations: number;
+  revisedBudget: number;
+  committed: number;
+  actual: number;
+  totalCost: number;
+  remaining: number;
+  costEntryCount: number;
+  variationCount: number;
+}
+
+export interface PortfolioFinancialTotals {
+  projectCount: number;
+  budgetTotal: number;
+  netApprovedVariations: number;
+  revisedBudget: number;
+  committed: number;
+  actual: number;
+  totalCost: number;
+  remaining: number;
+}
+
+export interface PortfolioFinancials {
+  currency: string;
+  totals: PortfolioFinancialTotals;
+  positions: PortfolioFinancialPosition[];
+}
+
+export function fetchPortfolioFinancials(session: ApiSession): Promise<PortfolioFinancials> {
+  return request<PortfolioFinancials>(session, "GET", "/portfolio/financials");
 }
 
 /* ------------------------------------------------------------------ */
@@ -1312,6 +1360,472 @@ export function rejectVariation(
 
 export function deleteVariation(session: ApiSession, variationId: string): Promise<void> {
   return request<void>(session, "DELETE", `/variations/${variationId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Report templates and generated reports                              */
+/* ------------------------------------------------------------------ */
+
+export interface ReportTemplateRecord {
+  id: string;
+  organisationId: string;
+  name: string;
+  kind: ReportKind;
+  description: string | null;
+  sections: string[];
+  isActive: boolean;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ReportTemplateInput {
+  name: string;
+  kind: ReportKind;
+  description?: string | null;
+  sections: string[];
+  isActive?: boolean;
+}
+
+export interface ReportRecord {
+  id: string;
+  projectId: string;
+  templateId: string | null;
+  title: string;
+  kind: ReportKind;
+  periodLabel: string;
+  status: ReportStatus;
+  summary: string;
+  highlights: string[];
+  progressPercent: number | null;
+  preparedByUserId: string | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  sharedWithClient: boolean;
+  sharedAt: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  preparedBy: { id: string; name: string | null; email: string } | null;
+  approvedBy: { id: string; name: string | null; email: string } | null;
+  template: { id: string; name: string; kind: ReportKind } | null;
+}
+
+export interface ReportInput {
+  templateId?: string | null;
+  title: string;
+  kind: ReportKind;
+  periodLabel: string;
+  summary: string;
+  highlights: string[];
+  progressPercent?: number | null;
+  preparedByUserId?: string | null;
+}
+
+/** A report in the cross-portfolio register, carrying its owning project. */
+export interface ReportRegisterRecord extends ReportRecord {
+  project: { id: string; name: string; code: string | null; currency: string };
+}
+
+export function fetchReports(session: ApiSession): Promise<{ reports: ReportRegisterRecord[] }> {
+  return request(session, "GET", "/reports");
+}
+
+export function fetchReportTemplates(
+  session: ApiSession,
+): Promise<{ reportTemplates: ReportTemplateRecord[] }> {
+  return request(session, "GET", "/report-templates");
+}
+
+export function createReportTemplate(
+  session: ApiSession,
+  input: ReportTemplateInput,
+): Promise<{ reportTemplate: ReportTemplateRecord }> {
+  return request(session, "POST", "/report-templates", input);
+}
+
+export function updateReportTemplate(
+  session: ApiSession,
+  templateId: string,
+  input: Partial<ReportTemplateInput>,
+): Promise<{ reportTemplate: ReportTemplateRecord }> {
+  return request(session, "PATCH", `/report-templates/${templateId}`, input);
+}
+
+export function deleteReportTemplate(session: ApiSession, templateId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/report-templates/${templateId}`);
+}
+
+export function fetchProjectReports(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ reports: ReportRecord[] }> {
+  return request(session, "GET", `/projects/${projectId}/reports`);
+}
+
+export function createReport(
+  session: ApiSession,
+  projectId: string,
+  input: ReportInput,
+): Promise<{ report: ReportRecord }> {
+  return request(session, "POST", `/projects/${projectId}/reports`, input);
+}
+
+export function updateReport(
+  session: ApiSession,
+  reportId: string,
+  input: Partial<ReportInput>,
+): Promise<{ report: ReportRecord }> {
+  return request(session, "PATCH", `/reports/${reportId}`, input);
+}
+
+export function approveReport(
+  session: ApiSession,
+  reportId: string,
+): Promise<{ report: ReportRecord }> {
+  return request(session, "POST", `/reports/${reportId}/approve`);
+}
+
+export function shareReport(
+  session: ApiSession,
+  reportId: string,
+  shared: boolean,
+): Promise<{ report: ReportRecord }> {
+  return request(session, "POST", `/reports/${reportId}/share`, { shared });
+}
+
+export function deleteReport(session: ApiSession, reportId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/reports/${reportId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Client register (stakeholders)                                      */
+/* ------------------------------------------------------------------ */
+
+export interface StakeholderRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  unitId: string | null;
+  userId: string | null;
+  name: string;
+  email: string;
+  phone: string | null;
+  relationship: StakeholderRelationship;
+  notes: string | null;
+  accessGrantedAt: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null; currency: string };
+  unit: { id: string; name: string } | null;
+  user: { id: string; name: string | null; email: string } | null;
+}
+
+export interface StakeholderInput {
+  name: string;
+  email: string;
+  phone?: string | null;
+  relationship: StakeholderRelationship;
+  unitId?: string | null;
+  notes?: string | null;
+}
+
+export function fetchStakeholders(
+  session: ApiSession,
+  projectId?: string,
+): Promise<{ stakeholders: StakeholderRecord[] }> {
+  const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+  return request<{ stakeholders: StakeholderRecord[] }>(session, "GET", `/stakeholders${query}`);
+}
+
+export function createStakeholder(
+  session: ApiSession,
+  projectId: string,
+  input: StakeholderInput,
+): Promise<{ stakeholder: StakeholderRecord }> {
+  return request(session, "POST", `/projects/${projectId}/stakeholders`, input);
+}
+
+export function updateStakeholder(
+  session: ApiSession,
+  stakeholderId: string,
+  input: Partial<StakeholderInput>,
+): Promise<{ stakeholder: StakeholderRecord }> {
+  return request(session, "PATCH", `/stakeholders/${stakeholderId}`, input);
+}
+
+export function deleteStakeholder(session: ApiSession, stakeholderId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/stakeholders/${stakeholderId}`);
+}
+
+export function grantStakeholderAccess(
+  session: ApiSession,
+  stakeholderId: string,
+  userId: string,
+): Promise<{ stakeholder: StakeholderRecord }> {
+  return request(session, "POST", `/stakeholders/${stakeholderId}/access`, { userId });
+}
+
+export function revokeStakeholderAccess(
+  session: ApiSession,
+  stakeholderId: string,
+): Promise<{ stakeholder: StakeholderRecord }> {
+  return request(session, "DELETE", `/stakeholders/${stakeholderId}/access`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Client issues                                                       */
+/* ------------------------------------------------------------------ */
+
+export interface ClientIssueRecord {
+  id: string;
+  projectId: string;
+  stakeholderId: string;
+  authorUserId: string | null;
+  title: string;
+  body: string | null;
+  category: ClientIssueCategory;
+  status: ClientIssueStatus;
+  response: string | null;
+  respondedByUserId: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author: { id: string; name: string | null; email: string } | null;
+  respondedBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface CreateClientIssueInput {
+  stakeholderId: string;
+  title: string;
+  body?: string | null;
+  category: ClientIssueCategory;
+}
+
+export interface UpdateClientIssueInput {
+  title?: string;
+  body?: string | null;
+  category?: ClientIssueCategory;
+}
+
+export function fetchProjectIssues(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ issues: ClientIssueRecord[] }> {
+  return request<{ issues: ClientIssueRecord[] }>(session, "GET", `/projects/${projectId}/issues`);
+}
+
+export function createClientIssue(
+  session: ApiSession,
+  projectId: string,
+  input: CreateClientIssueInput,
+): Promise<{ issue: ClientIssueRecord }> {
+  return request(session, "POST", `/projects/${projectId}/issues`, input);
+}
+
+export function updateClientIssue(
+  session: ApiSession,
+  issueId: string,
+  input: UpdateClientIssueInput,
+): Promise<{ issue: ClientIssueRecord }> {
+  return request(session, "PATCH", `/issues/${issueId}`, input);
+}
+
+export function respondToClientIssue(
+  session: ApiSession,
+  issueId: string,
+  input: { response: string; status: ClientIssueStatus },
+): Promise<{ issue: ClientIssueRecord }> {
+  return request(session, "POST", `/issues/${issueId}/respond`, input);
+}
+
+export function deleteClientIssue(session: ApiSession, issueId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/issues/${issueId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Inspections                                                         */
+/* ------------------------------------------------------------------ */
+
+export interface InspectionRecord {
+  id: string;
+  projectId: string;
+  unitId: string | null;
+  stakeholderId: string | null;
+  inspectionType: InspectionType;
+  status: InspectionStatus;
+  scheduledFor: string | null;
+  completedAt: string | null;
+  inspectorUserId: string | null;
+  inspectorName: string | null;
+  findings: string | null;
+  openSnags: number;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+  inspector: { id: string; name: string | null; email: string } | null;
+}
+
+export interface CreateInspectionInput {
+  unitId?: string | null;
+  stakeholderId?: string | null;
+  inspectionType: InspectionType;
+  status: InspectionStatus;
+  scheduledFor?: string | null;
+  completedAt?: string | null;
+  inspectorName?: string | null;
+  findings?: string | null;
+  openSnags?: number;
+}
+
+export type UpdateInspectionInput = Partial<CreateInspectionInput>;
+
+export function fetchProjectInspections(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ inspections: InspectionRecord[] }> {
+  return request<{ inspections: InspectionRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/inspections`,
+  );
+}
+
+export function createInspection(
+  session: ApiSession,
+  projectId: string,
+  input: CreateInspectionInput,
+): Promise<{ inspection: InspectionRecord }> {
+  return request(session, "POST", `/projects/${projectId}/inspections`, input);
+}
+
+export function updateInspection(
+  session: ApiSession,
+  inspectionId: string,
+  input: UpdateInspectionInput,
+): Promise<{ inspection: InspectionRecord }> {
+  return request(session, "PATCH", `/inspections/${inspectionId}`, input);
+}
+
+export function deleteInspection(session: ApiSession, inspectionId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/inspections/${inspectionId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Handover checklist                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface HandoverItemRecord {
+  id: string;
+  projectId: string;
+  stakeholderId: string | null;
+  label: string;
+  owner: string | null;
+  status: HandoverStatus;
+  sequence: number;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  stakeholder: { id: string; name: string } | null;
+}
+
+export interface CreateHandoverItemInput {
+  stakeholderId?: string | null;
+  label: string;
+  owner?: string | null;
+  status: HandoverStatus;
+  sequence?: number;
+  completedAt?: string | null;
+}
+
+export type UpdateHandoverItemInput = Partial<CreateHandoverItemInput>;
+
+/** The checklist together with the roll-up the API computes for it. */
+export interface HandoverResponse {
+  items: HandoverItemRecord[];
+  summary: HandoverSummary;
+}
+
+export function fetchProjectHandover(
+  session: ApiSession,
+  projectId: string,
+): Promise<HandoverResponse> {
+  return request<HandoverResponse>(session, "GET", `/projects/${projectId}/handover`);
+}
+
+export function createHandoverItem(
+  session: ApiSession,
+  projectId: string,
+  input: CreateHandoverItemInput,
+): Promise<{ item: HandoverItemRecord }> {
+  return request(session, "POST", `/projects/${projectId}/handover`, input);
+}
+
+export function updateHandoverItem(
+  session: ApiSession,
+  handoverItemId: string,
+  input: UpdateHandoverItemInput,
+): Promise<{ item: HandoverItemRecord }> {
+  return request(session, "PATCH", `/handover-items/${handoverItemId}`, input);
+}
+
+export function deleteHandoverItem(session: ApiSession, handoverItemId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/handover-items/${handoverItemId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Client portal                                                       */
+/* ------------------------------------------------------------------ */
+
+/** One of the projects a signed-in client holds an active relationship with. */
+export interface PortalProjectRecord {
+  id: string;
+  projectId: string;
+  unitId: string | null;
+  name: string;
+  email: string;
+  relationship: StakeholderRelationship;
+  accessGrantedAt: string | null;
+  project: {
+    id: string;
+    name: string;
+    code: string | null;
+    status: ProjectStatus;
+    health: ProjectHealth;
+    city: string | null;
+    region: string | null;
+    country: string | null;
+    currency: string;
+    targetCompletionDate: string | null;
+  };
+  unit: { id: string; name: string; unitType: UnitType; status: UnitStatus } | null;
+}
+
+/** A project as the client sees it: their relationship plus the shared records. */
+export interface PortalProjectView {
+  portal: PortalProjectRecord;
+  siteUpdates: SiteUpdateRecord[];
+  reports: ReportRecord[];
+  ledger: PortalLedger;
+  issues: ClientIssueRecord[];
+  inspections: InspectionRecord[];
+  handover: HandoverResponse;
+}
+
+export function fetchPortalProjects(
+  session: ApiSession,
+): Promise<{ projects: PortalProjectRecord[] }> {
+  return request<{ projects: PortalProjectRecord[] }>(session, "GET", "/portal/projects");
+}
+
+export function fetchPortalProject(
+  session: ApiSession,
+  projectId: string,
+): Promise<PortalProjectView> {
+  return request<PortalProjectView>(session, "GET", `/portal/projects/${projectId}`);
 }
 
 /* ------------------------------------------------------------------ */

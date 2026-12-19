@@ -7,8 +7,11 @@
 // Phase 3 adds the delivery structure — project phases, buildings, units, and
 // assets — the delivery schedule: milestones, the tasks that satisfy them, and
 // the finish-to-start dependencies between those tasks, and the site updates
-// filed from site against a project. Later phases add documents, financials,
-// reports, and the client portal.
+// filed from site against a project. Phase 4 adds budgets, cost entries, the
+// payment plan, variations, reports, and portfolio summaries. Phase 5 adds the
+// focused client portal: stakeholder relationships, client questions and
+// issues, inspections, and handover. Documents remain parked until the S3
+// decision in `docs/adr/0004-deferred-decisions.md` is settled.
 //
 // Multi-tenancy rule: every tenant-owned record is scoped to an organisationId,
 // directly or through a securely enforced relationship.
@@ -239,6 +242,88 @@ enum VariationStatus {
   REJECTED
 }
 
+/// Reporting. A report template is a reusable definition — the kind of report
+/// and the sections it carries — held against the organisation that owns it, so
+/// the same shape can be applied to any of its projects. A generated report is
+/// the snapshot produced from a template for one project at one period; it
+/// records what was reported and is frozen once issued to a client.
+enum ReportKind {
+  WEEKLY
+  MONTHLY
+}
+
+enum ReportStatus {
+  DRAFT
+  APPROVED
+  SHARED
+}
+
+/// The client portal. A person's relationship to a development is the root of
+/// their portal access: a homebuyer, an off-plan buyer, an investor, a
+/// landowner, or one of the organisation's partners or professionals. The
+/// relationship decides what the person is to the project, not what they may do
+/// internally.
+enum StakeholderRelationship {
+  HOMEOWNER
+  OFF_PLAN_BUYER
+  INVESTOR
+  CORPORATE_BUYER
+  LANDOWNER
+  DEVELOPMENT_PARTNER
+  GOVERNMENT_PARTNER
+  CONTRACTOR
+  CONSULTANT
+  AGENT
+  OTHER
+}
+
+/// A question, request, defect report, or complaint a client raises through the
+/// portal. It is answered once and the answer is kept, so the exchange is a
+/// record rather than a message thread.
+enum ClientIssueCategory {
+  QUESTION
+  REQUEST
+  DEFECT
+  COMPLAINT
+}
+
+/// An issue is opened by a client, worked on by the organisation, then resolved
+/// or closed. The status is the organisation's answer to "are we done with
+/// this?"; the response is what the client is told.
+enum ClientIssueStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+/// The stages of an inspection offered to a client — structural through to the
+/// final handover inspection.
+enum InspectionType {
+  STRUCTURAL
+  MEP
+  SNAGGING
+  PRE_HANDOVER
+  FINAL
+}
+
+enum InspectionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  COMPLETED_WITH_SNAGS
+  CANCELLED
+}
+
+/// A step on a client's handover checklist, from the executed agreement to the
+/// keys being issued.
+enum HandoverStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETE
+  NOT_APPLICABLE
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -258,6 +343,8 @@ model Organisation {
   invitations Invitation[]
   projects    Project[]
   auditEvents AuditEvent[]
+  reportTemplates ReportTemplate[]
+  stakeholders Stakeholder[]
 
   @@map("organisations")
 }
@@ -286,6 +373,15 @@ model User {
   recordedPayments    Payment[]           @relation("PaymentRecorder")
   createdVariations   Variation[]         @relation("VariationCreator")
   decidedVariations   Variation[]         @relation("VariationDecider")
+  createdReportTemplates ReportTemplate[] @relation("ReportTemplateCreator")
+  createdReports      Report[]            @relation("ReportCreator")
+  preparedReports     Report[]            @relation("ReportPreparer")
+  approvedReports     Report[]            @relation("ReportApprover")
+  stakeholderLinks    Stakeholder[]       @relation("StakeholderUser")
+  createdStakeholders Stakeholder[]       @relation("StakeholderCreator")
+  raisedClientIssues  ClientIssue[]       @relation("ClientIssueAuthor")
+  answeredClientIssues ClientIssue[]      @relation("ClientIssueResponder")
+  ledInspections      Inspection[]        @relation("InspectionInspector")
 
   @@map("users")
 }
@@ -382,6 +478,11 @@ model Project {
   paymentMilestones PaymentMilestone[]
   payments     Payment[]
   variations   Variation[]
+  reports      Report[]
+  stakeholders Stakeholder[]
+  clientIssues ClientIssue[]
+  inspections  Inspection[]
+  handoverItems HandoverItem[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -462,6 +563,8 @@ model Unit {
 
   building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
   assets   Asset[]
+  stakeholders Stakeholder[]
+  inspections Inspection[]
 
   @@index([buildingId, deletedAt])
   @@map("units")
@@ -782,6 +885,202 @@ model Variation {
   @@index([projectId, deletedAt])
   @@index([projectId, status])
   @@map("variations")
+}
+
+/// A reusable report definition owned by the organisation. It names the kind of
+/// report and the ordered sections the report should cover. Templates carry no
+/// project data themselves: a report is generated from a template against one
+/// project, so the template is a shape rather than a record of anything.
+model ReportTemplate {
+  id              String     @id @default(cuid())
+  organisationId  String
+  name            String
+  kind            ReportKind @default(WEEKLY)
+  description     String?
+  sections        String[]
+  isActive        Boolean    @default(true)
+  createdByUserId String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("ReportTemplateCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  reports      Report[]
+
+  @@index([organisationId, deletedAt])
+  @@index([organisationId, kind])
+  @@map("report_templates")
+}
+
+/// A report generated from a template for one project over a period: the
+/// narrative summary, the highlights, and an overall progress figure — a
+/// snapshot of the project at the moment it was prepared. Like every other
+/// project record it carries no `organisationId` of its own; it is scoped
+/// through its owning project. A report is drafted, approved internally, then
+/// shared with the client; sharing stamps the moment it was issued, and the
+/// record is frozen once shared.
+model Report {
+  id               String       @id @default(cuid())
+  projectId        String
+  templateId       String?
+  title            String
+  kind             ReportKind   @default(WEEKLY)
+  periodLabel      String
+  status           ReportStatus @default(DRAFT)
+  summary          String
+  highlights       String[]
+  progressPercent  Int?
+  preparedByUserId String?
+  approvedByUserId String?
+  approvedAt       DateTime?
+  sharedWithClient Boolean      @default(false)
+  sharedAt         DateTime?
+  createdByUserId  String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  deletedAt        DateTime?
+
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  template   ReportTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  preparedBy User?           @relation("ReportPreparer", fields: [preparedByUserId], references: [id], onDelete: SetNull)
+  approvedBy User?           @relation("ReportApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  createdBy  User?           @relation("ReportCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([projectId, status])
+  @@index([projectId, sharedWithClient])
+  @@map("reports")
+}
+
+/// A stakeholder relationship: the organisation's record that an external
+/// person or organisation is party to one of its developments — a buyer, an
+/// investor, a landowner, a partner, or an engaged professional. The record
+/// carries `organisationId` directly so the organisation's whole client
+/// register can be read in one query, and `projectId` so it is also scoped
+/// through the owning project. Portal access is not the relationship itself: it
+/// is granted explicitly, stamping `accessGrantedAt` and linking the person's
+/// user account (`userId`), so a relationship exists before, and independently
+/// of, access.
+model Stakeholder {
+  id              String                  @id @default(cuid())
+  organisationId  String
+  projectId       String
+  unitId          String?
+  userId          String?
+  name            String
+  email           String
+  phone           String?
+  relationship    StakeholderRelationship @default(HOMEOWNER)
+  notes           String?
+  accessGrantedAt DateTime?
+  createdByUserId String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  deletedAt       DateTime?
+
+  organisation Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit         Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  user         User?         @relation("StakeholderUser", fields: [userId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("StakeholderCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  issues       ClientIssue[]
+  inspections  Inspection[]
+  handoverItems HandoverItem[]
+
+  @@index([organisationId, deletedAt])
+  @@index([projectId, deletedAt])
+  @@index([email])
+  @@index([userId])
+  @@map("stakeholders")
+}
+
+/// A question, request, defect report, or complaint a client raises on one of
+/// their projects, and the organisation's answer to it. Tied to the stakeholder
+/// relationship, so the client who raised it and the project it concerns are
+/// both fixed. Like every other project record it is scoped through its owning
+/// project.
+model ClientIssue {
+  id                String              @id @default(cuid())
+  projectId         String
+  stakeholderId     String
+  authorUserId      String?
+  title             String
+  body              String?
+  category          ClientIssueCategory @default(QUESTION)
+  status            ClientIssueStatus   @default(OPEN)
+  response          String?
+  respondedByUserId String?
+  respondedAt       DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  deletedAt         DateTime?
+
+  project     Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stakeholder Stakeholder @relation(fields: [stakeholderId], references: [id], onDelete: Cascade)
+  author      User?       @relation("ClientIssueAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  respondedBy User?       @relation("ClientIssueResponder", fields: [respondedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([stakeholderId, deletedAt])
+  @@index([projectId, status])
+  @@map("client_issues")
+}
+
+/// An inspection offered to a client — structural, MEP, snagging, pre-handover,
+/// or final. Attached to a project and, when known, a unit and the stakeholder
+/// whose property it covers. Like every other project record it is scoped
+/// through its owning project.
+model Inspection {
+  id              String           @id @default(cuid())
+  projectId       String
+  unitId          String?
+  stakeholderId   String?
+  inspectionType  InspectionType   @default(SNAGGING)
+  status          InspectionStatus @default(SCHEDULED)
+  scheduledFor    DateTime?        @db.Date
+  completedAt     DateTime?
+  inspectorUserId String?
+  inspectorName   String?
+  findings        String?
+  openSnags       Int              @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit        Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  stakeholder Stakeholder? @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  inspector   User?        @relation("InspectionInspector", fields: [inspectorUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([stakeholderId])
+  @@map("inspections")
+}
+
+/// A step on a client's handover checklist. Ordered so the list reads as a
+/// sequence, attributed to the part of the organisation that owns it, and
+/// optionally tied to the stakeholder whose handover it covers. Like every
+/// other project record it is scoped through its owning project.
+model HandoverItem {
+  id            String         @id @default(cuid())
+  projectId     String
+  stakeholderId String?
+  label         String
+  owner         String?
+  status        HandoverStatus @default(PENDING)
+  sequence      Int            @default(1)
+  completedAt   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stakeholder Stakeholder? @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([stakeholderId])
+  @@map("handover_items")
 }
 
 /// Project-level team assignment. A user must already belong to the

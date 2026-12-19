@@ -31,6 +31,14 @@ describe("permission rules", () => {
     expect(can("CLIENT", "portal:read")).toBe(true);
   });
 
+  it("keeps CLIENT off the organisation-wide registers", () => {
+    expect(can("CLIENT", "report:read")).toBe(false);
+    expect(can("CLIENT", "document:read")).toBe(false);
+    expect(can("CLIENT", "project:read")).toBe(false);
+    expect(can("CLIENT", "member:read")).toBe(false);
+    expect(permissionsForRole("CLIENT")).toEqual(["portal:read"]);
+  });
+
   it("prevents CONTRACTOR from managing members or finance", () => {
     expect(can("CONTRACTOR", "site_update:create")).toBe(true);
     expect(can("CONTRACTOR", "member:invite")).toBe(false);

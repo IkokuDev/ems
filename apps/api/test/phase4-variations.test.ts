@@ -280,9 +280,9 @@ describe("moving a variation to a decision", () => {
     expect(response.statusCode).toBe(200);
 
     const { events } = response.json();
-    expect(
-      events.some((event: { entityType: string }) => event.entityType === "variation"),
-    ).toBe(true);
+    expect(events.some((event: { entityType: string }) => event.entityType === "variation")).toBe(
+      true,
+    );
   });
 });
 

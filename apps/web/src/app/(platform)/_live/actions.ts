@@ -5,19 +5,26 @@ import {
   addBudgetLine,
   addTaskDependency,
   approveBudget,
+  approveReport,
   approveVariation,
   archiveProject,
   assignProjectMember,
   createAsset,
   createBudget,
   createBuilding,
+  createClientIssue,
   createCostEntry,
+  createHandoverItem,
+  createInspection,
   createInvitation,
   createMilestone,
   createPaymentMilestone,
   createPhase,
   createProject,
+  createReport,
+  createReportTemplate,
   createSiteUpdate,
+  createStakeholder,
   createTask,
   createUnit,
   createVariation,
@@ -25,29 +32,41 @@ import {
   deleteBudget,
   deleteBudgetLine,
   deleteBuilding,
+  deleteClientIssue,
   deleteCostEntry,
+  deleteHandoverItem,
+  deleteInspection,
   deleteMilestone,
   deletePayment,
   deletePaymentMilestone,
   deletePhase,
+  deleteReport,
+  deleteReportTemplate,
   deleteSiteUpdate,
+  deleteStakeholder,
   deleteTask,
   deleteUnit,
   deleteVariation,
+  grantStakeholderAccess,
   isApiError,
   recordPayment,
   rejectVariation,
   removeMember,
   removeProjectMember,
   removeTaskDependency,
+  respondToClientIssue,
   revokeInvitation,
+  revokeStakeholderAccess,
   setSiteUpdateSharedWithClient,
+  shareReport,
   submitVariation,
   updateAsset,
   updateBudget,
   updateBudgetLine,
   updateBuilding,
   updateCostEntry,
+  updateHandoverItem,
+  updateInspection,
   updateMember,
   updateMilestone,
   updateOrganisation,
@@ -55,7 +74,10 @@ import {
   updatePaymentMilestone,
   updatePhase,
   updateProject,
+  updateReport,
+  updateReportTemplate,
   updateSiteUpdate,
+  updateStakeholder,
   updateTask,
   updateUnit,
   updateVariation,
@@ -68,7 +90,13 @@ import {
   readBudgetInput,
   readBudgetLineInput,
   readBuildingInput,
+  readClientIssueInput,
+  readClientIssueResponseInput,
   readCostEntryInput,
+  readHandoverItemInput,
+  readHandoverItemUpdateInput,
+  readInspectionInput,
+  readInspectionUpdateInput,
   readInvitationInput,
   readMemberInput,
   readMilestoneInput,
@@ -78,7 +106,10 @@ import {
   readPhaseInput,
   readProjectInput,
   readProjectTeamInput,
+  readReportInput,
+  readReportTemplateInput,
   readSiteUpdateInput,
+  readStakeholderInput,
   readTaskInput,
   readUnitInput,
   readVariationInput,
@@ -1536,4 +1567,576 @@ export async function deleteVariationAction(
 
   revalidateVariations(projectId);
   return { error: null, success: "Variation removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Report templates (organisation-wide)                                */
+/* ------------------------------------------------------------------ */
+
+/** Report templates are reusable across the portfolio, so they live on /reports. */
+function revalidateReportTemplates(): void {
+  revalidatePath("/reports");
+}
+
+export async function createReportTemplateAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const input = readReportTemplateInput(formData);
+
+  if (input.name.trim().length < 2) {
+    return { error: "A template name needs at least two characters.", success: null };
+  }
+  if (input.sections.length === 0) {
+    return { error: "Add at least one section, one per line.", success: null };
+  }
+
+  try {
+    await createReportTemplate(session, input);
+  } catch (error) {
+    return { error: messageFor(error, "The template could not be created."), success: null };
+  }
+
+  revalidateReportTemplates();
+  return { error: null, success: `Template “${input.name}” created.` };
+}
+
+export async function updateReportTemplateAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const templateId = requiredText(formData, "templateId");
+  const input = readReportTemplateInput(formData);
+
+  if (!templateId) {
+    return { error: "The template is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A template name needs at least two characters.", success: null };
+  }
+  if (input.sections.length === 0) {
+    return { error: "Add at least one section, one per line.", success: null };
+  }
+
+  try {
+    await updateReportTemplate(session, templateId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The template could not be saved."), success: null };
+  }
+
+  revalidateReportTemplates();
+  return { error: null, success: "Template saved." };
+}
+
+export async function deleteReportTemplateAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const templateId = requiredText(formData, "templateId");
+
+  if (!templateId) {
+    return { error: "The template is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteReportTemplate(session, templateId);
+  } catch (error) {
+    return { error: messageFor(error, "The template could not be removed."), success: null };
+  }
+
+  revalidateReportTemplates();
+  return { error: null, success: "Template removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Generated reports (project-scoped)                                  */
+/* ------------------------------------------------------------------ */
+
+/** A report write touches the project reports screen and the portfolio register. */
+function revalidateProjectReports(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/reports`);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/reports");
+}
+
+export async function createReportAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readReportInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A report needs a title of at least two characters.", success: null };
+  }
+  if (input.summary.trim().length < 1) {
+    return { error: "Write a short summary of the period.", success: null };
+  }
+
+  try {
+    await createReport(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The report could not be prepared."), success: null };
+  }
+
+  revalidateProjectReports(projectId);
+  return { error: null, success: `Report “${input.title}” prepared.` };
+}
+
+export async function updateReportAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const reportId = requiredText(formData, "reportId");
+  const input = readReportInput(formData);
+
+  if (!projectId || !reportId) {
+    return { error: "The report is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A report needs a title of at least two characters.", success: null };
+  }
+  if (input.summary.trim().length < 1) {
+    return { error: "Write a short summary of the period.", success: null };
+  }
+
+  try {
+    await updateReport(session, reportId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The report could not be saved."), success: null };
+  }
+
+  revalidateProjectReports(projectId);
+  return { error: null, success: "Report saved." };
+}
+
+export async function approveReportAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const reportId = requiredText(formData, "reportId");
+
+  if (!projectId || !reportId) {
+    return { error: "The report is missing from the form.", success: null };
+  }
+
+  try {
+    await approveReport(session, reportId);
+  } catch (error) {
+    return { error: messageFor(error, "The report could not be approved."), success: null };
+  }
+
+  revalidateProjectReports(projectId);
+  return { error: null, success: "Report approved and frozen." };
+}
+
+export async function setReportSharedAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const reportId = requiredText(formData, "reportId");
+  const shared = requiredText(formData, "shared") === "true";
+
+  if (!projectId || !reportId) {
+    return { error: "The report is missing from the form.", success: null };
+  }
+
+  try {
+    await shareReport(session, reportId, shared);
+  } catch (error) {
+    return { error: messageFor(error, "The sharing setting could not be changed."), success: null };
+  }
+
+  revalidateProjectReports(projectId);
+  return { error: null, success: shared ? "Shared with the client." : "Hidden from the client." };
+}
+
+export async function deleteReportAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const reportId = requiredText(formData, "reportId");
+
+  if (!projectId || !reportId) {
+    return { error: "The report is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteReport(session, reportId);
+  } catch (error) {
+    return { error: messageFor(error, "The report could not be removed."), success: null };
+  }
+
+  revalidateProjectReports(projectId);
+  return { error: null, success: "Report removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client register (stakeholders)                                      */
+/* ------------------------------------------------------------------ */
+
+/** Every client-register write happens on /clients. */
+function revalidateClients(): void {
+  revalidatePath("/clients");
+}
+
+export async function createStakeholderAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readStakeholderInput(formData);
+
+  if (!projectId) {
+    return { error: "Choose the project this person is connected to.", success: null };
+  }
+  if (input.name.length < 2) {
+    return { error: "A client name needs at least two characters.", success: null };
+  }
+  if (!input.email.includes("@")) {
+    return { error: "Enter a valid email address for this person.", success: null };
+  }
+
+  try {
+    await createStakeholder(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The client could not be added."), success: null };
+  }
+
+  revalidateClients();
+  return { error: null, success: `${input.name} was added to the client register.` };
+}
+
+export async function updateStakeholderAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const stakeholderId = requiredText(formData, "stakeholderId");
+  const input = readStakeholderInput(formData);
+
+  if (!stakeholderId) {
+    return { error: "The client is missing from the form.", success: null };
+  }
+  if (input.name.length < 2) {
+    return { error: "A client name needs at least two characters.", success: null };
+  }
+  if (!input.email.includes("@")) {
+    return { error: "Enter a valid email address for this person.", success: null };
+  }
+
+  try {
+    await updateStakeholder(session, stakeholderId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The client could not be saved."), success: null };
+  }
+
+  revalidateClients();
+  return { error: null, success: "Client saved." };
+}
+
+export async function deleteStakeholderAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const stakeholderId = requiredText(formData, "stakeholderId");
+
+  if (!stakeholderId) {
+    return { error: "The client is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteStakeholder(session, stakeholderId);
+  } catch (error) {
+    return { error: messageFor(error, "The client could not be removed."), success: null };
+  }
+
+  revalidateClients();
+  return { error: null, success: "Client removed from the register." };
+}
+
+export async function grantStakeholderAccessAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const stakeholderId = requiredText(formData, "stakeholderId");
+  const userId = requiredText(formData, "userId");
+
+  if (!stakeholderId) {
+    return { error: "The client is missing from the form.", success: null };
+  }
+  if (!userId) {
+    return { error: "Choose the account to link to this client.", success: null };
+  }
+
+  try {
+    await grantStakeholderAccess(session, stakeholderId, userId);
+  } catch (error) {
+    return { error: messageFor(error, "Portal access could not be granted."), success: null };
+  }
+
+  revalidateClients();
+  return { error: null, success: "Portal access granted." };
+}
+
+export async function revokeStakeholderAccessAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const stakeholderId = requiredText(formData, "stakeholderId");
+
+  if (!stakeholderId) {
+    return { error: "The client is missing from the form.", success: null };
+  }
+
+  try {
+    await revokeStakeholderAccess(session, stakeholderId);
+  } catch (error) {
+    return { error: messageFor(error, "Portal access could not be withdrawn."), success: null };
+  }
+
+  revalidateClients();
+  return { error: null, success: "Portal access withdrawn." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client relations (issues, inspections, handover)                    */
+/* ------------------------------------------------------------------ */
+
+/** Every client-relations write happens on the project's own screen. */
+function revalidateClientRelations(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/client-relations`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createClientIssueAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readClientIssueInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this concerns.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A title needs at least two characters.", success: null };
+  }
+
+  try {
+    await createClientIssue(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The issue could not be logged."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: `Logged against ${input.title}.` };
+}
+
+export async function respondToClientIssueAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const issueId = requiredText(formData, "issueId");
+  const input = readClientIssueResponseInput(formData);
+
+  if (!issueId) {
+    return { error: "The issue is missing from the form.", success: null };
+  }
+  if (input.response.length < 2) {
+    return { error: "Write a response before sending it.", success: null };
+  }
+
+  try {
+    await respondToClientIssue(session, issueId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The response could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "The client's issue was answered." };
+}
+
+export async function deleteClientIssueAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const issueId = requiredText(formData, "issueId");
+
+  if (!issueId) {
+    return { error: "The issue is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteClientIssue(session, issueId);
+  } catch (error) {
+    return { error: messageFor(error, "The issue could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Issue removed." };
+}
+
+export async function createInspectionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readInspectionInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+
+  try {
+    await createInspection(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The inspection could not be scheduled."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Inspection recorded." };
+}
+
+export async function updateInspectionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const inspectionId = requiredText(formData, "inspectionId");
+  const input = readInspectionUpdateInput(formData);
+
+  if (!inspectionId) {
+    return { error: "The inspection is missing from the form.", success: null };
+  }
+
+  try {
+    await updateInspection(session, inspectionId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The inspection could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Inspection updated." };
+}
+
+export async function deleteInspectionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const inspectionId = requiredText(formData, "inspectionId");
+
+  if (!inspectionId) {
+    return { error: "The inspection is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteInspection(session, inspectionId);
+  } catch (error) {
+    return { error: messageFor(error, "The inspection could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Inspection removed." };
+}
+
+export async function createHandoverItemAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readHandoverItemInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.label.length === 0) {
+    return { error: "A handover step needs a label.", success: null };
+  }
+
+  try {
+    await createHandoverItem(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The step could not be added."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: `${input.label} was added to the checklist.` };
+}
+
+export async function updateHandoverItemAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const handoverItemId = requiredText(formData, "handoverItemId");
+  const input = readHandoverItemUpdateInput(formData);
+
+  if (!handoverItemId) {
+    return { error: "The handover step is missing from the form.", success: null };
+  }
+
+  try {
+    await updateHandoverItem(session, handoverItemId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The step could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Handover step updated." };
+}
+
+export async function deleteHandoverItemAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const handoverItemId = requiredText(formData, "handoverItemId");
+
+  if (!handoverItemId) {
+    return { error: "The handover step is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteHandoverItem(session, handoverItemId);
+  } catch (error) {
+    return { error: messageFor(error, "The step could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Handover step removed." };
 }

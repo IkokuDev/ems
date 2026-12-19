@@ -154,5 +154,77 @@ export type {
   VariationSummary,
 } from "./variation";
 
+export {
+  REPORT_KINDS,
+  REPORT_STATUSES,
+  MAX_REPORT_SECTIONS,
+  MAX_REPORT_HIGHLIGHTS,
+  normaliseReportSections,
+  normaliseReportHighlights,
+  assertReportTemplateSections,
+  assertReportHighlights,
+  assertReportEditable,
+  assertReportApprovable,
+  assertReportShareable,
+} from "./report";
+export type { ReportKind, ReportStatus } from "./report";
+
+export { summariseProjectPosition, summarisePortfolioFinancials } from "./portfolio";
+export type {
+  PortfolioProjectInput,
+  PortfolioProjectPosition,
+  PortfolioTotals,
+  PortfolioFinancialSummary,
+} from "./portfolio";
+
+export {
+  STAKEHOLDER_RELATIONSHIPS,
+  MIN_STAKEHOLDER_NAME_LENGTH,
+  isStakeholderRelationship,
+  assertStakeholderDetails,
+  stakeholderHasPortalAccess,
+  normaliseStakeholderName,
+} from "./stakeholder";
+export type { StakeholderRelationship, StakeholderDetails } from "./stakeholder";
+
+export {
+  findPortalProjectLink,
+  hasPortalAccessToProject,
+  clientVisibleSiteUpdates,
+  clientVisibleReports,
+  clientPaymentLedger,
+} from "./portal";
+export type { PortalProjectLink, PortalLedger, PortalLedgerEntry } from "./portal";
+
+export {
+  CLIENT_ISSUE_CATEGORIES,
+  CLIENT_ISSUE_STATUSES,
+  OPEN_CLIENT_ISSUE_STATUSES,
+  isClientIssueCategory,
+  isClientIssueStatus,
+  isClientIssueOpen,
+  assertClientIssueDetails,
+  assertClientIssueRespondable,
+} from "./issue";
+export type { ClientIssueCategory, ClientIssueStatus, ClientIssueDetails } from "./issue";
+
+export {
+  INSPECTION_TYPES,
+  INSPECTION_STATUSES,
+  isInspectionType,
+  isInspectionStatus,
+  isInspectionSettled,
+  assertInspectionDetails,
+} from "./inspection";
+export type { InspectionType, InspectionStatus, InspectionDetails } from "./inspection";
+
+export {
+  HANDOVER_STATUSES,
+  isHandoverStatus,
+  assertHandoverLabel,
+  summariseHandover,
+} from "./handover";
+export type { HandoverStatus, HandoverItemStatus, HandoverSummary } from "./handover";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

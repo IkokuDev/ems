@@ -63,6 +63,20 @@ register that hangs off them; nothing built since needs to be reworked. Phase 4
 financial slices are deliberately database-only and are proceeding in the
 meantime.
 
+**Consequence — Phase 5 "shared documents" stays parked too.** Phase 5 turns the
+platform outward for the client portal. Slices 1–5 (the stakeholder register,
+the portal projection, the client payment ledger, questions and issues, and
+inspections and handover) are all database-only and are complete on both the API
+and web. The one client-facing surface that needs object storage — sharing
+documents into the portal — remains parked behind `isStorageConfigured()` for the
+same reason, and is the outstanding S3-dependent slice to pick up once the bucket
+and region are confirmed.
+
+**Reminder due to the user.** They asked to be reminded to supply the S3 bucket
+and region details at the next checkpoint, at which point the parked
+storage-dependent slices (Phase 3 slice 5 documents/approvals, Phase 5 shared
+documents) can be finished and the app run end to end.
+
 ## Node.js runtime version (resolved at bootstrap)
 
 Local development uses the installed Node version; CI and Render should pin to

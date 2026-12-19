@@ -71,6 +71,8 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
   const canReadMembers = hasPermission(session, "member:read");
   const canReadSiteUpdates = hasPermission(session, "site_update:read");
   const canReadFinance = hasPermission(session, "finance:read");
+  const canReadReports = hasPermission(session, "report:read");
+  const canReadClients = hasPermission(session, "client:read");
 
   const { members: team } = await fetchProjectTeam(session, projectId);
   const organisationMembers: MemberRecord[] = canReadMembers
@@ -128,6 +130,22 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
                 className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
               >
                 Budget and finance
+              </Link>
+            ) : null}
+            {canReadReports ? (
+              <Link
+                href={`/projects/${project.id}/reports`}
+                className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Reports
+              </Link>
+            ) : null}
+            {canReadClients ? (
+              <Link
+                href={`/projects/${project.id}/client-relations`}
+                className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Client relations
               </Link>
             ) : null}
             <ProjectStatusBadge status={project.status} />

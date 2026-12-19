@@ -56,7 +56,10 @@ const variationFields = {
   reason: z.string().trim().max(1000).nullish(),
 };
 
-const createVariationSchema = z.object({ ...variationFields, type: z.enum(VARIATION_TYPES).optional() });
+const createVariationSchema = z.object({
+  ...variationFields,
+  type: z.enum(VARIATION_TYPES).optional(),
+});
 
 const updateVariationSchema = z
   .object({ ...variationFields, type: z.enum(VARIATION_TYPES) })
@@ -206,7 +209,11 @@ export const registerVariationRoutes: FastifyPluginAsync<VariationRoutesOptions>
   });
 
   /** Approve or reject a submitted variation. */
-  async function decide(request: FastifyRequest, reply: FastifyReply, status: "APPROVED" | "REJECTED") {
+  async function decide(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    status: "APPROVED" | "REJECTED",
+  ) {
     const context = await requireOrganisation(request, env.AUTH_SECRET, "finance:manage");
     const { variationId } = variationIdSchema.parse(request.params);
 
@@ -232,9 +239,7 @@ export const registerVariationRoutes: FastifyPluginAsync<VariationRoutesOptions>
       organisationId: context.organisationId,
       actorUserId: context.userId,
       action:
-        status === "APPROVED"
-          ? AUDIT_ACTIONS.variationApproved
-          : AUDIT_ACTIONS.variationRejected,
+        status === "APPROVED" ? AUDIT_ACTIONS.variationApproved : AUDIT_ACTIONS.variationRejected,
       entityType: AUDIT_ENTITY_TYPES.variation,
       entityId: variationId,
       metadata: {
