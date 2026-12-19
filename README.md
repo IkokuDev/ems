@@ -681,10 +681,11 @@ Phase 0 — repository and delivery foundation — Phase 1 — the presentation
 experience — Phase 2 — organisation and project portfolio — Phase 3 slices 1 to
 4 and 6 — delivery structure (phases, buildings, units, and assets), the delivery
 schedule (milestones and tasks), dependencies and deadlines, site updates, and the
-audit trail — and Phase 4 slice 1 — project budgets — are implemented. Phase 3
-slice 5 (documents and approvals) is parked until the S3 decision in
-`docs/adr/0004-deferred-decisions.md` is settled; the remaining Phase 4 slices and
-Phases 5–6 follow the sequence in this document.
+audit trail — Phase 4 slice 1 — project budgets — Phase 4 slice 2 — cost entries
+and the financial summary — and Phase 4 slice 3 — payment milestones and client
+payments — are implemented. Phase 3 slice 5 (documents and approvals) is parked
+until the S3 decision in `docs/adr/0004-deferred-decisions.md` is settled; the
+remaining Phase 4 slices and Phases 5–6 follow the sequence in this document.
 
 ## Implemented repository structure (Phase 0)
 
@@ -772,7 +773,8 @@ render demo data, so the two paths never mix.
 | `/projects/[projectId]/structure` | Delivery structure: phases, buildings, units, and assets |
 | `/projects/[projectId]/schedule` | Delivery schedule: milestones, tasks, dependencies, and deadlines |
 | `/projects/[projectId]/site-updates` | Site updates: progress notes with weather, workforce, and client sharing |
-| `/projects/[projectId]/finance` | Budget: draft and approve a project budget with category lines |
+| `/projects/[projectId]/finance` | Finance: budget with category lines, plus committed and actual cost entries |
+| `/projects/[projectId]/finance/payments` | Payment plan: scheduled instalments and the payments received against them |
 | `/team` | Staff directory, roles, and invitations |
 | `/activity` | Activity log: the organisation's append-only audit trail, filterable |
 | `/settings` | Organisation profile and counts |
@@ -798,6 +800,8 @@ visible organisation scope.
 | Delivery schedule | `GET /projects/:projectId/schedule`, `POST /projects/:projectId/milestones|tasks`, `PATCH|DELETE /milestones|tasks/:id`, `POST /tasks/:taskId/dependencies`, `DELETE /tasks/:taskId/dependencies/:dependsOnTaskId` |
 | Site updates | `GET|POST /projects/:projectId/site-updates`, `PATCH|DELETE /site-updates/:siteUpdateId`, `POST /site-updates/:siteUpdateId/share` |
 | Budgets | `GET|POST /projects/:projectId/budget`, `PATCH|DELETE /budgets/:budgetId`, `POST /budgets/:budgetId/approve`, `POST /budgets/:budgetId/lines`, `PATCH|DELETE /budget-lines/:budgetLineId` |
+| Cost entries | `GET|POST /projects/:projectId/cost-entries`, `PATCH|DELETE /cost-entries/:costEntryId` |
+| Payment plan | `GET /projects/:projectId/payments`, `POST /projects/:projectId/payment-milestones`, `PATCH|DELETE /payment-milestones/:paymentMilestoneId`, `POST /projects/:projectId/payments`, `PATCH|DELETE /payments/:paymentId` |
 | Audit trail | `GET /audit` |
 | Portfolio | `GET /portfolio/summary` |
 | Health | `GET /health`, `GET /health/ready` |
@@ -969,3 +973,75 @@ visibility.
   (`budget.created`, `budget.approved`, `budget_line.added`, …).
 - The screen lives at `/projects/[projectId]/finance`; money columns are
   `Decimal(18, 2)` and arrive over JSON as strings, converted at the point of use.
+
+## Project cost entries (Phase 4, slice 2)
+
+The second Phase 4 slice records what a project has actually **committed** and
+**spent**, and reads the position against the budget. Like the budget, it is
+project-level commercial visibility, not an accounting system.
+
+- A cost entry records a **type** (`COMMITTED` or `ACTUAL`), a cost category, a
+  name, a positive amount, an optional reference (a purchase order or invoice
+  number) and an optional date. Committed and actual costs are separate,
+  **additive** buckets — a commitment is an outstanding obligation, an actual
+  cost is settled spend — so together they are the project's total cost
+  exposure.
+- Entries hang off the project, not the budget, so they describe activity rather
+  than the target and are never frozen by a budget's approval. They are scoped
+  through the owning project's organisation, so an entry in another tenant
+  returns **404** even when its id is known.
+- The read endpoint returns the financial position alongside the entries: the
+  live budget total (or zero when no budget exists), the committed and actual
+  totals, the total cost, and what remains. `remaining` is the budget total less
+  the committed and actual costs, and may go negative — that is exactly the
+  overspend worth surfacing rather than hiding.
+- Amounts must be positive and representable; zero and non-positive amounts are
+  rejected as a domain rule (**422**), and the summary is rounded to the two
+  decimal places money is stored with. These rules live in
+  `packages/domain/src/cost.ts`.
+- Reads need `finance:read`; every write needs `finance:manage`. Every create,
+  change and removal records an audit event (`cost_entry.created`, …).
+- The screen shares `/projects/[projectId]/finance` with the budget: a financial
+  position strip (budget, committed, actual, remaining), the budget and its
+  lines, then the cost-entry register.
+
+## Project payment plan (Phase 4, slice 3)
+
+The third Phase 4 slice records the **receivables** side: the instalments a
+project expects to collect and the payments that have been received against
+them. It is the mirror of the cost-entry slice — money coming in rather than
+money going out — and, like it, project-level commercial visibility rather than
+an accounting system.
+
+- A **payment milestone** is a scheduled instalment: a name, an order in the
+  plan, an optional due date, and a positive amount. A **payment** is money
+  received: a positive amount, the date it was received (required, defaulting to
+  today), a method (bank transfer, card, cash, cheque, or other), an optional
+  reference and notes, who recorded it, and an optional link to the instalment it
+  settles.
+- Both hang off the project, which carries `organisationId`, so a plan item or
+  receipt in another tenant returns **404** even when its id is known. The
+  tenancy boundary is proven by tests.
+- Whether an instalment is settled is **derived, never stored**. The read
+  endpoint returns the plan, the receipts, and the position computed in one place
+  (`summarisePaymentPlan` in `packages/domain/src/payment.ts`), so the schedule
+  and the money can never disagree. An instalment is **Paid** once the receipts
+  attributed to it cover its amount, **Part paid** when only some has arrived,
+  and **Outstanding** otherwise.
+- `received` counts every payment recorded against the project, including a lump
+  sum not tied to an instalment, so an unattributed receipt still reduces what is
+  outstanding; each instalment's own position counts only the payments attributed
+  to it. `outstanding` is scheduled less received and may go negative.
+- A payment may only be attributed to an instalment in the **same project**;
+  naming one from another project is rejected as a bad cross-reference (**422**).
+  Amounts must be positive and representable; zero is rejected as a domain rule
+  (**422**). Every figure is rounded to the two decimal places money is stored
+  with.
+- Removing a milestone does not remove the money received against it — the
+  receipts are left in place and simply become unattributed (`onDelete: SetNull`).
+- Reads need `finance:read`; every write needs `finance:manage`. Every create,
+  change and removal records an audit event (`payment_milestone.created`,
+  `payment.recorded`, …).
+- The screen lives at `/projects/[projectId]/finance/payments`, linked from the
+  finance position screen: a position strip (scheduled, received, outstanding),
+  the plan with each instalment's derived state, and the receipts register.

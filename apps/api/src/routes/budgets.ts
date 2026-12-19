@@ -79,7 +79,10 @@ function summarise(budget: BudgetRecord) {
   return summariseBudgetLines(budget.lines.map((line) => ({ amount: Number(line.amount) })));
 }
 
-export const registerBudgetRoutes: FastifyPluginAsync<BudgetRoutesOptions> = async (app, options) => {
+export const registerBudgetRoutes: FastifyPluginAsync<BudgetRoutesOptions> = async (
+  app,
+  options,
+) => {
   const { env } = options;
 
   /** Confirm the project belongs to the caller's organisation before any write. */

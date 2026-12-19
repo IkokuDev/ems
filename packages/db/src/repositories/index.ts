@@ -8,4 +8,6 @@ export * from "./structure";
 export * from "./schedule";
 export * from "./site-updates";
 export * from "./budgets";
+export * from "./cost-entries";
+export * from "./payment-plan";
 export * from "./audit";

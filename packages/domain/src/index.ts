@@ -117,12 +117,25 @@ export {
   summariseBudgetLines,
   roundMoney,
 } from "./budget";
+export type { BudgetStatus, CostCategory, BudgetLineAmount, BudgetLineSummary } from "./budget";
+
+export { COST_ENTRY_TYPES, assertCostEntryAmount, summariseFinancials } from "./cost";
+export type { CostEntryType, CostEntryAmount, FinancialSummary } from "./cost";
+
+export {
+  PAYMENT_METHODS,
+  PAYMENT_STATES,
+  assertPaymentAmount,
+  summarisePaymentPlan,
+} from "./payment";
 export type {
-  BudgetStatus,
-  CostCategory,
-  BudgetLineAmount,
-  BudgetLineSummary,
-} from "./budget";
+  PaymentMethod,
+  PaymentState,
+  PaymentMilestoneAmount,
+  PaymentAmount,
+  PaymentMilestonePosition,
+  PaymentPlanSummary,
+} from "./payment";
 
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

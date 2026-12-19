@@ -50,6 +50,15 @@ export const AUDIT_ACTIONS = {
   budgetLineAdded: "budget_line.added",
   budgetLineUpdated: "budget_line.updated",
   budgetLineRemoved: "budget_line.removed",
+  costEntryCreated: "cost_entry.created",
+  costEntryUpdated: "cost_entry.updated",
+  costEntryDeleted: "cost_entry.deleted",
+  paymentMilestoneCreated: "payment_milestone.created",
+  paymentMilestoneUpdated: "payment_milestone.updated",
+  paymentMilestoneDeleted: "payment_milestone.deleted",
+  paymentRecorded: "payment.recorded",
+  paymentUpdated: "payment.updated",
+  paymentDeleted: "payment.deleted",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -69,6 +78,9 @@ export const AUDIT_ENTITY_TYPES = {
   siteUpdate: "site_update",
   budget: "budget",
   budgetLine: "budget_line",
+  costEntry: "cost_entry",
+  paymentMilestone: "payment_milestone",
+  payment: "payment",
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[keyof typeof AUDIT_ENTITY_TYPES];

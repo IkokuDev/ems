@@ -10,8 +10,10 @@ import {
   createAsset,
   createBudget,
   createBuilding,
+  createCostEntry,
   createInvitation,
   createMilestone,
+  createPaymentMilestone,
   createPhase,
   createProject,
   createSiteUpdate,
@@ -21,7 +23,10 @@ import {
   deleteBudget,
   deleteBudgetLine,
   deleteBuilding,
+  deleteCostEntry,
   deleteMilestone,
+  deletePayment,
+  deletePaymentMilestone,
   deletePhase,
   deleteSiteUpdate,
   deleteTask,
@@ -31,14 +36,18 @@ import {
   removeProjectMember,
   removeTaskDependency,
   revokeInvitation,
+  recordPayment,
   setSiteUpdateSharedWithClient,
   updateAsset,
   updateBudget,
   updateBudgetLine,
   updateBuilding,
+  updateCostEntry,
   updateMember,
   updateMilestone,
   updateOrganisation,
+  updatePayment,
+  updatePaymentMilestone,
   updatePhase,
   updateProject,
   updateSiteUpdate,
@@ -53,10 +62,13 @@ import {
   readBudgetInput,
   readBudgetLineInput,
   readBuildingInput,
+  readCostEntryInput,
   readInvitationInput,
   readMemberInput,
   readMilestoneInput,
   readOrganisationInput,
+  readPaymentInput,
+  readPaymentMilestoneInput,
   readPhaseInput,
   readProjectInput,
   readProjectTeamInput,
@@ -1112,4 +1124,253 @@ export async function deleteBudgetLineAction(
 
   revalidateFinance(projectId);
   return { error: null, success: "Budget line removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Cost entries                                                        */
+/* ------------------------------------------------------------------ */
+
+export async function createCostEntryAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readCostEntryInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A cost entry needs a name of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much this cost is.", success: null };
+  }
+
+  try {
+    await createCostEntry(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The cost entry could not be recorded."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: `Cost entry “${input.name}” recorded.` };
+}
+
+export async function updateCostEntryAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const costEntryId = requiredText(formData, "costEntryId");
+  const input = readCostEntryInput(formData);
+
+  if (!projectId || !costEntryId) {
+    return { error: "The cost entry is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A cost entry needs a name of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much this cost is.", success: null };
+  }
+
+  try {
+    await updateCostEntry(session, costEntryId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The cost entry could not be saved."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Cost entry saved." };
+}
+
+export async function deleteCostEntryAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const costEntryId = requiredText(formData, "costEntryId");
+
+  if (!projectId || !costEntryId) {
+    return { error: "The cost entry is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteCostEntry(session, costEntryId);
+  } catch (error) {
+    return { error: messageFor(error, "The cost entry could not be removed."), success: null };
+  }
+
+  revalidateFinance(projectId);
+  return { error: null, success: "Cost entry removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Payment plan and receipts                                           */
+/* ------------------------------------------------------------------ */
+
+/** Every payment-plan write happens between the finance and payments screens. */
+function revalidatePayments(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/finance/payments`);
+  revalidatePath(`/projects/${projectId}/finance`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createPaymentMilestoneAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readPaymentMilestoneInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A milestone needs a name of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much this milestone is due to receive.", success: null };
+  }
+
+  try {
+    await createPaymentMilestone(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The payment milestone could not be added."), success: null };
+  }
+
+  revalidatePayments(projectId);
+  return { error: null, success: `Payment milestone “${input.name}” added.` };
+}
+
+export async function updatePaymentMilestoneAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const paymentMilestoneId = requiredText(formData, "paymentMilestoneId");
+  const input = readPaymentMilestoneInput(formData);
+
+  if (!projectId || !paymentMilestoneId) {
+    return { error: "The payment milestone is missing from the form.", success: null };
+  }
+  if (input.name.trim().length < 2) {
+    return { error: "A milestone needs a name of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much this milestone is due to receive.", success: null };
+  }
+
+  try {
+    await updatePaymentMilestone(session, paymentMilestoneId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The payment milestone could not be saved."), success: null };
+  }
+
+  revalidatePayments(projectId);
+  return { error: null, success: "Payment milestone saved." };
+}
+
+export async function deletePaymentMilestoneAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const paymentMilestoneId = requiredText(formData, "paymentMilestoneId");
+
+  if (!projectId || !paymentMilestoneId) {
+    return { error: "The payment milestone is missing from the form.", success: null };
+  }
+
+  try {
+    await deletePaymentMilestone(session, paymentMilestoneId);
+  } catch (error) {
+    return {
+      error: messageFor(error, "The payment milestone could not be removed."),
+      success: null,
+    };
+  }
+
+  revalidatePayments(projectId);
+  return { error: null, success: "Payment milestone removed." };
+}
+
+export async function recordPaymentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readPaymentInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much was received.", success: null };
+  }
+
+  try {
+    await recordPayment(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The payment could not be recorded."), success: null };
+  }
+
+  revalidatePayments(projectId);
+  return { error: null, success: "Payment recorded." };
+}
+
+export async function updatePaymentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const paymentId = requiredText(formData, "paymentId");
+  const input = readPaymentInput(formData);
+
+  if (!projectId || !paymentId) {
+    return { error: "The payment is missing from the form.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter how much was received.", success: null };
+  }
+
+  try {
+    await updatePayment(session, paymentId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The payment could not be saved."), success: null };
+  }
+
+  revalidatePayments(projectId);
+  return { error: null, success: "Payment saved." };
+}
+
+export async function deletePaymentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const paymentId = requiredText(formData, "paymentId");
+
+  if (!projectId || !paymentId) {
+    return { error: "The payment is missing from the form.", success: null };
+  }
+
+  try {
+    await deletePayment(session, paymentId);
+  } catch (error) {
+    return { error: messageFor(error, "The payment could not be removed."), success: null };
+  }
+
+  revalidatePayments(projectId);
+  return { error: null, success: "Payment removed." };
 }

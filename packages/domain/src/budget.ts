@@ -30,9 +30,10 @@ export type CostCategory = (typeof COST_CATEGORIES)[number];
 
 /**
  * The largest amount the platform stores. Money columns are `Decimal(18, 2)`,
- * which allows sixteen digits before the decimal point.
+ * which allows sixteen digits before the decimal point; this cap sits well
+ * inside that and stays exactly representable as a JavaScript number.
  */
-export const MAX_BUDGET_AMOUNT = 999_999_999_999_999.99;
+export const MAX_BUDGET_AMOUNT = 999_999_999_999_999;
 
 /**
  * A budget line's amount must be a positive, representable sum of money. Zero is

@@ -6,10 +6,13 @@ import type {
   BudgetStatus,
   BuildingStatus,
   CostCategory,
+  CostEntryType,
   DeadlineState,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
+  PaymentMethod,
+  PaymentState,
   PhaseStatus,
   ProjectHealth,
   ProjectRole,
@@ -187,6 +190,11 @@ export const BUDGET_STATUS_LABELS: Record<BudgetStatus, string> = {
   APPROVED: "Approved",
 };
 
+export const COST_ENTRY_TYPE_LABELS: Record<CostEntryType, string> = {
+  COMMITTED: "Committed",
+  ACTUAL: "Actual",
+};
+
 export const COST_CATEGORY_LABELS: Record<CostCategory, string> = {
   LAND: "Land",
   DESIGN: "Design",
@@ -200,6 +208,20 @@ export const COST_CATEGORY_LABELS: Record<CostCategory, string> = {
   FINANCE: "Finance",
   CONTINGENCY: "Contingency",
   OTHER: "Other",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  BANK_TRANSFER: "Bank transfer",
+  CARD: "Card",
+  CASH: "Cash",
+  CHEQUE: "Cheque",
+  OTHER: "Other",
+};
+
+export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
+  PAID: "Paid",
+  PART_PAID: "Part paid",
+  OUTSTANDING: "Outstanding",
 };
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -246,6 +268,15 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "budget_line.added": "Budget line added",
   "budget_line.updated": "Budget line updated",
   "budget_line.removed": "Budget line removed",
+  "cost_entry.created": "Cost entry recorded",
+  "cost_entry.updated": "Cost entry updated",
+  "cost_entry.deleted": "Cost entry removed",
+  "payment_milestone.created": "Payment milestone added",
+  "payment_milestone.updated": "Payment milestone updated",
+  "payment_milestone.deleted": "Payment milestone removed",
+  "payment.recorded": "Payment recorded",
+  "payment.updated": "Payment updated",
+  "payment.deleted": "Payment removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -263,4 +294,7 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   site_update: "Site update",
   budget: "Budget",
   budget_line: "Budget line",
+  cost_entry: "Cost entry",
+  payment_milestone: "Payment milestone",
+  payment: "Payment",
 };

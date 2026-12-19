@@ -4,10 +4,14 @@ import type {
   BudgetStatus,
   BuildingStatus,
   CostCategory,
+  CostEntryType,
   DeadlineSummary,
+  FinancialSummary,
   InvitationStatus,
   MembershipRole,
   MilestoneStatus,
+  PaymentMethod,
+  PaymentPlanSummary,
   Permission,
   PhaseStatus,
   ProjectHealth,
@@ -1049,6 +1053,175 @@ export function updateBudgetLine(
 
 export function deleteBudgetLine(session: ApiSession, budgetLineId: string): Promise<void> {
   return request<void>(session, "DELETE", `/budget-lines/${budgetLineId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Cost entries and the financial position                             */
+/* ------------------------------------------------------------------ */
+
+export interface CostEntryRecord {
+  id: string;
+  projectId: string;
+  type: CostEntryType;
+  category: CostCategory;
+  name: string;
+  description: string | null;
+  reference: string | null;
+  amount: string;
+  incurredOn: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface CostEntryInput {
+  type: CostEntryType;
+  category: CostCategory;
+  name: string;
+  description?: string | null;
+  reference?: string | null;
+  amount: number;
+  incurredOn?: string | null;
+}
+
+/** The live entries plus the project's financial position, summed server-side. */
+export interface CostEntryResponse {
+  costEntries: CostEntryRecord[];
+  summary: FinancialSummary;
+}
+
+export function fetchProjectCostEntries(
+  session: ApiSession,
+  projectId: string,
+): Promise<CostEntryResponse> {
+  return request<CostEntryResponse>(session, "GET", `/projects/${projectId}/cost-entries`);
+}
+
+export function createCostEntry(
+  session: ApiSession,
+  projectId: string,
+  input: CostEntryInput,
+): Promise<{ costEntry: CostEntryRecord }> {
+  return request(session, "POST", `/projects/${projectId}/cost-entries`, input);
+}
+
+export function updateCostEntry(
+  session: ApiSession,
+  costEntryId: string,
+  input: Partial<CostEntryInput>,
+): Promise<{ costEntry: CostEntryRecord }> {
+  return request(session, "PATCH", `/cost-entries/${costEntryId}`, input);
+}
+
+export function deleteCostEntry(session: ApiSession, costEntryId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/cost-entries/${costEntryId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Payment plan and receipts                                           */
+/* ------------------------------------------------------------------ */
+
+export interface PaymentMilestoneRecord {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string | null;
+  sequence: number;
+  dueDate: string | null;
+  amount: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  projectId: string;
+  paymentMilestoneId: string | null;
+  amount: string;
+  receivedOn: string;
+  method: PaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  recordedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  paymentMilestone: { id: string; name: string } | null;
+  recordedBy: { id: string; name: string | null; email: string } | null;
+}
+
+/** The plan, the receipts, and the position — summed server-side. */
+export interface PaymentPlanResponse {
+  paymentMilestones: PaymentMilestoneRecord[];
+  payments: PaymentRecord[];
+  summary: PaymentPlanSummary;
+}
+
+export interface PaymentMilestoneInput {
+  name: string;
+  description?: string | null;
+  sequence?: number;
+  dueDate?: string | null;
+  amount: number;
+}
+
+export interface PaymentInput {
+  paymentMilestoneId?: string | null;
+  amount: number;
+  receivedOn?: string | null;
+  method: PaymentMethod;
+  reference?: string | null;
+  notes?: string | null;
+}
+
+export function fetchProjectPaymentPlan(
+  session: ApiSession,
+  projectId: string,
+): Promise<PaymentPlanResponse> {
+  return request<PaymentPlanResponse>(session, "GET", `/projects/${projectId}/payments`);
+}
+
+export function createPaymentMilestone(
+  session: ApiSession,
+  projectId: string,
+  input: PaymentMilestoneInput,
+): Promise<{ paymentMilestone: PaymentMilestoneRecord }> {
+  return request(session, "POST", `/projects/${projectId}/payment-milestones`, input);
+}
+
+export function updatePaymentMilestone(
+  session: ApiSession,
+  paymentMilestoneId: string,
+  input: Partial<PaymentMilestoneInput>,
+): Promise<{ paymentMilestone: PaymentMilestoneRecord }> {
+  return request(session, "PATCH", `/payment-milestones/${paymentMilestoneId}`, input);
+}
+
+export function deletePaymentMilestone(
+  session: ApiSession,
+  paymentMilestoneId: string,
+): Promise<void> {
+  return request<void>(session, "DELETE", `/payment-milestones/${paymentMilestoneId}`);
+}
+
+export function recordPayment(
+  session: ApiSession,
+  projectId: string,
+  input: PaymentInput,
+): Promise<{ payment: PaymentRecord }> {
+  return request(session, "POST", `/projects/${projectId}/payments`, input);
+}
+
+export function updatePayment(
+  session: ApiSession,
+  paymentId: string,
+  input: Partial<PaymentInput>,
+): Promise<{ payment: PaymentRecord }> {
+  return request(session, "PATCH", `/payments/${paymentId}`, input);
+}
+
+export function deletePayment(session: ApiSession, paymentId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/payments/${paymentId}`);
 }
 
 /* ------------------------------------------------------------------ */

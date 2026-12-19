@@ -3,8 +3,10 @@ import {
   ASSET_STATUSES,
   BUILDING_STATUSES,
   COST_CATEGORIES,
+  COST_ENTRY_TYPES,
   MEMBERSHIP_ROLES,
   MILESTONE_STATUSES,
+  PAYMENT_METHODS,
   PHASE_STATUSES,
   PROJECT_HEALTHS,
   PROJECT_ROLES,
@@ -21,7 +23,10 @@ import type {
   BudgetInput,
   BudgetLineInput,
   BuildingInput,
+  CostEntryInput,
   MilestoneInput,
+  PaymentInput,
+  PaymentMilestoneInput,
   PhaseInput,
   ProjectInput,
   SiteUpdateInput,
@@ -275,5 +280,47 @@ export function readBudgetLineInput(formData: FormData): BudgetLineInput {
     name: requiredText(formData, "name"),
     description: optionalText(formData, "description"),
     amount: optionalNumber(formData, "amount") ?? 0,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Cost entries                                                        */
+/* ------------------------------------------------------------------ */
+
+export function readCostEntryInput(formData: FormData): CostEntryInput {
+  return {
+    type: enumValue(formData, "type", COST_ENTRY_TYPES, "ACTUAL"),
+    category: enumValue(formData, "category", COST_CATEGORIES, "OTHER"),
+    name: requiredText(formData, "name"),
+    description: optionalText(formData, "description"),
+    reference: optionalText(formData, "reference"),
+    amount: optionalNumber(formData, "amount") ?? 0,
+    incurredOn: optionalDate(formData, "incurredOn"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Payment plan and receipts                                           */
+/* ------------------------------------------------------------------ */
+
+export function readPaymentMilestoneInput(formData: FormData): PaymentMilestoneInput {
+  return {
+    name: requiredText(formData, "name"),
+    description: optionalText(formData, "description"),
+    sequence: optionalNumber(formData, "sequence") ?? undefined,
+    dueDate: optionalDate(formData, "dueDate"),
+    amount: optionalNumber(formData, "amount") ?? 0,
+  };
+}
+
+export function readPaymentInput(formData: FormData): PaymentInput {
+  return {
+    paymentMilestoneId: optionalText(formData, "paymentMilestoneId"),
+    amount: optionalNumber(formData, "amount") ?? 0,
+    // A blank date falls back to today; the field is otherwise required.
+    receivedOn: optionalDate(formData, "receivedOn") ?? new Date().toISOString(),
+    method: enumValue(formData, "method", PAYMENT_METHODS, "BANK_TRANSFER"),
+    reference: optionalText(formData, "reference"),
+    notes: optionalText(formData, "notes"),
   };
 }

@@ -62,13 +62,7 @@ function BudgetFields({ budget }: { budget?: BudgetRecord }) {
   );
 }
 
-export function CreateBudgetForm({
-  projectId,
-  currency,
-}: {
-  projectId: string;
-  currency: string;
-}) {
+export function CreateBudgetForm({ projectId, currency }: { projectId: string; currency: string }) {
   const [state, formAction, pending] = useActionState(createBudgetAction, EMPTY_ACTION_STATE);
 
   return (
@@ -86,13 +80,7 @@ export function CreateBudgetForm({
   );
 }
 
-export function EditBudgetForm({
-  projectId,
-  budget,
-}: {
-  projectId: string;
-  budget: BudgetRecord;
-}) {
+export function EditBudgetForm({ projectId, budget }: { projectId: string; budget: BudgetRecord }) {
   const [state, formAction, pending] = useActionState(updateBudgetAction, EMPTY_ACTION_STATE);
 
   return (

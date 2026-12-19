@@ -211,6 +211,16 @@ enum CostEntryType {
   ACTUAL
 }
 
+/// How a client payment reached the organisation. Recorded for the receipt the
+/// client sees; the platform never stores card or bank credentials.
+enum PaymentMethod {
+  BANK_TRANSFER
+  CARD
+  CASH
+  CHEQUE
+  OTHER
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -254,6 +264,8 @@ model User {
   assignedTasks      Task[]               @relation("TaskAssignee")
   authoredSiteUpdates SiteUpdate[]        @relation("SiteUpdateAuthor")
   approvedBudgets     Budget[]            @relation("BudgetApprover")
+  createdCostEntries  CostEntry[]         @relation("CostEntryCreator")
+  recordedPayments    Payment[]           @relation("PaymentRecorder")
 
   @@map("users")
 }
@@ -346,6 +358,9 @@ model Project {
   taskDependencies TaskDependency[]
   siteUpdates  SiteUpdate[]
   budgets      Budget[]
+  costEntries  CostEntry[]
+  paymentMilestones PaymentMilestone[]
+  payments     Payment[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -624,6 +639,92 @@ model BudgetLine {
 
   @@index([budgetId, deletedAt])
   @@map("budget_lines")
+}
+
+/// A cost recorded against a project: what the project has committed to spend
+/// (a contract or purchase order) or what it has actually spent. Entries record
+/// activity, not the target, so they are independent of the budget and survive
+/// a budget revision. Like every other project record they carry no
+/// `organisationId` of their own: they are scoped through their owning project.
+/// A committed entry is an outstanding obligation and an actual entry is settled
+/// spend; the two are additive and together form the project's cost exposure.
+model CostEntry {
+  id              String        @id @default(cuid())
+  projectId       String
+  type            CostEntryType @default(ACTUAL)
+  category        CostCategory  @default(OTHER)
+  name            String
+  description     String?
+  reference       String?
+  amount          Decimal       @db.Decimal(18, 2)
+  incurredOn      DateTime?     @db.Date
+  createdByUserId String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User?   @relation("CostEntryCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([projectId, type])
+  @@map("cost_entries")
+}
+
+/// A scheduled instalment in a project's payment plan: an amount the
+/// organisation expects to receive at a named checkpoint (for example
+/// "Reservation deposit" or "Structure complete"), optionally dated and ordered
+/// so the plan reads in sequence. It carries no `organisationId` of its own —
+/// like every other project record it is scoped through its owning project.
+/// Whether an instalment is settled is derived from the payments recorded
+/// against it, never stored, so the two can never disagree.
+model PaymentMilestone {
+  id          String    @id @default(cuid())
+  projectId   String
+  name        String
+  description String?
+  sequence    Int       @default(1)
+  dueDate     DateTime? @db.Date
+  amount      Decimal   @db.Decimal(18, 2)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([projectId, deletedAt])
+  @@map("payment_milestones")
+}
+
+/// Money received against a project — a client payment and its receipt. A
+/// payment may be attributed to a payment milestone so the plan shows which
+/// instalments are settled, or left unattached when it is not tied to one. Like
+/// every other project record it is scoped through its owning project. The
+/// recorder is recorded but never required, so the receipt survives their
+/// leaving the organisation.
+model Payment {
+  id                 String        @id @default(cuid())
+  projectId          String
+  paymentMilestoneId String?
+  amount             Decimal       @db.Decimal(18, 2)
+  receivedOn         DateTime      @db.Date
+  method             PaymentMethod @default(BANK_TRANSFER)
+  reference          String?
+  notes              String?
+  recordedByUserId   String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  deletedAt          DateTime?
+
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  paymentMilestone PaymentMilestone? @relation(fields: [paymentMilestoneId], references: [id], onDelete: SetNull)
+  recordedBy       User?             @relation("PaymentRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([projectId, receivedOn])
+  @@index([paymentMilestoneId])
+  @@map("payments")
 }
 
 /// Project-level team assignment. A user must already belong to the

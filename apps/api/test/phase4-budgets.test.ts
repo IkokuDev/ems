@@ -91,8 +91,12 @@ async function registerOrganisation(label: string, organisationName: string): Pr
   };
 }
 
-function asAlpha(method: HTTPMethods, url: string, payload?: object) {
-  return call(method, url, { token: alpha.token, organisationId: alpha.organisationId, payload });
+function asAlpha(method: HTTPMethods, url: string, options: { payload?: object } = {}) {
+  return call(method, url, {
+    token: alpha.token,
+    organisationId: alpha.organisationId,
+    payload: options.payload,
+  });
 }
 
 async function readBudget(owner: Registered, forProject: string): Promise<BudgetResponse> {
