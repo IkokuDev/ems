@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card } from "@ems/ui";
 import { webEnv } from "@/lib/env";
+import { webServerEnv } from "@/lib/server-env";
+import { DemoSignIn } from "./demo-sign-in";
 import { SignInForm } from "./sign-in-form";
 
 export const metadata = {
@@ -38,6 +40,12 @@ export default function SignInPage() {
           </div>
 
           <SignInForm />
+
+          {webServerEnv.DEMO_LOGIN ? (
+            <div className="border-t border-slate-200 pt-6">
+              <DemoSignIn />
+            </div>
+          ) : null}
         </Card>
 
         <p className="mt-4 text-center text-xs text-slate-500">

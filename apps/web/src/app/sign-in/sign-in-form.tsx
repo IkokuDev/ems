@@ -3,7 +3,8 @@
 import { useActionState } from "react";
 import { Button } from "@ems/ui";
 import { Field, FormMessage, inputClass } from "@/components/form";
-import { EMPTY_SIGN_IN_STATE, signInAction } from "./actions";
+import { EMPTY_SIGN_IN_STATE } from "./sign-in-state";
+import { signInAction } from "./actions";
 
 export function SignInForm() {
   const [state, formAction, pending] = useActionState(signInAction, EMPTY_SIGN_IN_STATE);

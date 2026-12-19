@@ -856,6 +856,12 @@ these accounts, all sharing the password `DemoPassw0rd!`:
 | `contractor@example.com` | Contractor |
 | `client@example.com` | Client |
 
+With `DEMO_LOGIN=1` set in `apps/web/.env.local`, `/sign-in` also shows a
+one-click button for each account above, so the whole application can be
+explored without typing credentials. The flag is off unless it is explicitly set,
+and the buttons only appear in live mode, so no deployed environment exposes a
+password-free entry point.
+
 The seed is idempotent and is fictional demo data, not customer data. It covers
 the full surface implemented so far — delivery structure and schedule, site
 updates, budgets, cost entries, the payment plan and receipts, variations,

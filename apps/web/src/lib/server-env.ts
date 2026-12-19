@@ -9,4 +9,5 @@ import { parseWebServerEnv } from "@ems/config";
 export const webServerEnv = parseWebServerEnv({
   NODE_ENV: process.env.NODE_ENV,
   AUTH_SECRET: process.env.AUTH_SECRET,
+  DEMO_LOGIN: process.env.DEMO_LOGIN,
 });

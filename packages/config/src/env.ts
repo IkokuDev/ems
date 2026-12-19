@@ -53,6 +53,13 @@ export const webServerEnvSchema = z.object({
     .string()
     .min(16, "AUTH_SECRET must be at least 16 characters long")
     .default("development-only-insecure-secret"),
+  // Enables the one-click demo sign-in buttons on /sign-in. It is off unless
+  // explicitly switched on, so a deployed environment never exposes a
+  // password-free way into the application.
+  DEMO_LOGIN: z
+    .enum(["0", "1", "true", "false"])
+    .default("0")
+    .transform((value) => value === "1" || value === "true"),
 });
 
 export type WebServerEnv = z.infer<typeof webServerEnvSchema>;

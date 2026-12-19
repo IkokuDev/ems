@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { AppShell, LIVE_NAV, PRESENTATION_NAV } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
+import { LIVE_NAV, PRESENTATION_NAV } from "@/components/nav";
 import { demoOrganisation, demoTeam } from "@/demo";
 import { webEnv } from "@/lib/env";
 import { MEMBERSHIP_ROLE_LABELS } from "@/lib/labels";
