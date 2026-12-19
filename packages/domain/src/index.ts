@@ -137,5 +137,22 @@ export type {
   PaymentPlanSummary,
 } from "./payment";
 
+export {
+  VARIATION_TYPES,
+  VARIATION_STATUSES,
+  assertVariationAmount,
+  assertVariationEditable,
+  assertVariationSubmittable,
+  assertVariationDecidable,
+  summariseVariations,
+  revisedBudget,
+} from "./variation";
+export type {
+  VariationType,
+  VariationStatus,
+  VariationAmount,
+  VariationSummary,
+} from "./variation";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

@@ -221,6 +221,24 @@ enum PaymentMethod {
   OTHER
 }
 
+/// A variation (change order) adjusts a project's commercial target. An
+/// addition increases the contract value and an omission reduces it; the amount
+/// is always a positive magnitude and the type gives it its direction.
+enum VariationType {
+  ADDITION
+  OMISSION
+}
+
+/// A variation moves from draft, to submitted, to a decision. Only an approved
+/// variation changes the revised contract figure; a rejected one is kept for the
+/// record.
+enum VariationStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -266,6 +284,8 @@ model User {
   approvedBudgets     Budget[]            @relation("BudgetApprover")
   createdCostEntries  CostEntry[]         @relation("CostEntryCreator")
   recordedPayments    Payment[]           @relation("PaymentRecorder")
+  createdVariations   Variation[]         @relation("VariationCreator")
+  decidedVariations   Variation[]         @relation("VariationDecider")
 
   @@map("users")
 }
@@ -361,6 +381,7 @@ model Project {
   costEntries  CostEntry[]
   paymentMilestones PaymentMilestone[]
   payments     Payment[]
+  variations   Variation[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -725,6 +746,42 @@ model Payment {
   @@index([projectId, receivedOn])
   @@index([paymentMilestoneId])
   @@map("payments")
+}
+
+/// A variation (change order) against a project: a change to scope that carries
+/// a commercial impact. An addition raises the contract value and an omission
+/// lowers it — the amount is the positive magnitude and the type gives it its
+/// direction, so the arithmetic never depends on a signed column. A variation
+/// is drafted, submitted for a decision, then approved or rejected; only an
+/// approved variation moves the revised contract figure. Like every other
+/// project record it carries no `organisationId` of its own — it is scoped
+/// through its owning project. The people who raised and decided it are
+/// recorded but never required, so the record survives them leaving.
+model Variation {
+  id              String          @id @default(cuid())
+  projectId       String
+  reference       String?
+  title           String
+  description     String?
+  type            VariationType   @default(ADDITION)
+  amount          Decimal         @db.Decimal(18, 2)
+  status          VariationStatus @default(DRAFT)
+  reason          String?
+  submittedAt     DateTime?
+  decidedAt       DateTime?
+  decidedByUserId String?
+  createdByUserId String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  decidedBy User?   @relation("VariationDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  createdBy User?   @relation("VariationCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([projectId, status])
+  @@map("variations")
 }
 
 /// Project-level team assignment. A user must already belong to the

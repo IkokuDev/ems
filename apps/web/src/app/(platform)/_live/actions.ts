@@ -5,6 +5,7 @@ import {
   addBudgetLine,
   addTaskDependency,
   approveBudget,
+  approveVariation,
   archiveProject,
   assignProjectMember,
   createAsset,
@@ -19,6 +20,7 @@ import {
   createSiteUpdate,
   createTask,
   createUnit,
+  createVariation,
   deleteAsset,
   deleteBudget,
   deleteBudgetLine,
@@ -31,13 +33,16 @@ import {
   deleteSiteUpdate,
   deleteTask,
   deleteUnit,
+  deleteVariation,
   isApiError,
+  recordPayment,
+  rejectVariation,
   removeMember,
   removeProjectMember,
   removeTaskDependency,
   revokeInvitation,
-  recordPayment,
   setSiteUpdateSharedWithClient,
+  submitVariation,
   updateAsset,
   updateBudget,
   updateBudgetLine,
@@ -53,6 +58,7 @@ import {
   updateSiteUpdate,
   updateTask,
   updateUnit,
+  updateVariation,
 } from "@/lib/api";
 import { requireLiveSession } from "@/lib/session";
 import type { ActionState } from "./action-state";
@@ -75,6 +81,7 @@ import {
   readSiteUpdateInput,
   readTaskInput,
   readUnitInput,
+  readVariationInput,
   requiredText,
 } from "./parse";
 
@@ -1373,4 +1380,160 @@ export async function deletePaymentAction(
 
   revalidatePayments(projectId);
   return { error: null, success: "Payment removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Variations (change orders)                                          */
+/* ------------------------------------------------------------------ */
+
+/** Every variation write happens between the finance and variations screens. */
+function revalidateVariations(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/finance/variations`);
+  revalidatePath(`/projects/${projectId}/finance`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createVariationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readVariationInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A variation needs a title of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter the value the variation changes the contract by.", success: null };
+  }
+
+  try {
+    await createVariation(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The variation could not be raised."), success: null };
+  }
+
+  revalidateVariations(projectId);
+  return { error: null, success: `Variation “${input.title}” raised.` };
+}
+
+export async function updateVariationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const variationId = requiredText(formData, "variationId");
+  const input = readVariationInput(formData);
+
+  if (!projectId || !variationId) {
+    return { error: "The variation is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A variation needs a title of at least two characters.", success: null };
+  }
+  if (!(input.amount > 0)) {
+    return { error: "Enter the value the variation changes the contract by.", success: null };
+  }
+
+  try {
+    await updateVariation(session, variationId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The variation could not be saved."), success: null };
+  }
+
+  revalidateVariations(projectId);
+  return { error: null, success: "Variation saved." };
+}
+
+export async function submitVariationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const variationId = requiredText(formData, "variationId");
+
+  if (!projectId || !variationId) {
+    return { error: "The variation is missing from the form.", success: null };
+  }
+
+  try {
+    await submitVariation(session, variationId);
+  } catch (error) {
+    return { error: messageFor(error, "The variation could not be submitted."), success: null };
+  }
+
+  revalidateVariations(projectId);
+  return { error: null, success: "Variation submitted for a decision." };
+}
+
+export async function approveVariationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const variationId = requiredText(formData, "variationId");
+
+  if (!projectId || !variationId) {
+    return { error: "The variation is missing from the form.", success: null };
+  }
+
+  try {
+    await approveVariation(session, variationId);
+  } catch (error) {
+    return { error: messageFor(error, "The variation could not be approved."), success: null };
+  }
+
+  revalidateVariations(projectId);
+  return { error: null, success: "Variation approved." };
+}
+
+export async function rejectVariationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const variationId = requiredText(formData, "variationId");
+
+  if (!projectId || !variationId) {
+    return { error: "The variation is missing from the form.", success: null };
+  }
+
+  try {
+    await rejectVariation(session, variationId);
+  } catch (error) {
+    return { error: messageFor(error, "The variation could not be rejected."), success: null };
+  }
+
+  revalidateVariations(projectId);
+  return { error: null, success: "Variation rejected." };
+}
+
+export async function deleteVariationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const variationId = requiredText(formData, "variationId");
+
+  if (!projectId || !variationId) {
+    return { error: "The variation is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteVariation(session, variationId);
+  } catch (error) {
+    return { error: messageFor(error, "The variation could not be removed."), success: null };
+  }
+
+  revalidateVariations(projectId);
+  return { error: null, success: "Variation removed." };
 }

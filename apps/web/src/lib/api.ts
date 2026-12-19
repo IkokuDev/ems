@@ -22,6 +22,9 @@ import type {
   TaskStatus,
   UnitStatus,
   UnitType,
+  VariationStatus,
+  VariationType,
+  VariationSummary,
   WeatherCondition,
 } from "@ems/domain";
 import { webEnv } from "@/lib/env";
@@ -1222,6 +1225,93 @@ export function updatePayment(
 
 export function deletePayment(session: ApiSession, paymentId: string): Promise<void> {
   return request<void>(session, "DELETE", `/payments/${paymentId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Variations (change orders)                                          */
+/* ------------------------------------------------------------------ */
+
+export interface VariationRecord {
+  id: string;
+  projectId: string;
+  reference: string | null;
+  title: string;
+  description: string | null;
+  type: VariationType;
+  amount: string;
+  status: VariationStatus;
+  reason: string | null;
+  submittedAt: string | null;
+  decidedAt: string | null;
+  decidedByUserId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: { id: string; name: string | null; email: string } | null;
+  decidedBy: { id: string; name: string | null; email: string } | null;
+}
+
+/** The variations and their commercial effect — summed server-side. */
+export interface VariationResponse {
+  variations: VariationRecord[];
+  summary: VariationSummary;
+}
+
+export interface VariationInput {
+  reference?: string | null;
+  title: string;
+  description?: string | null;
+  type?: VariationType;
+  amount: number;
+  reason?: string | null;
+}
+
+export function fetchProjectVariations(
+  session: ApiSession,
+  projectId: string,
+): Promise<VariationResponse> {
+  return request<VariationResponse>(session, "GET", `/projects/${projectId}/variations`);
+}
+
+export function createVariation(
+  session: ApiSession,
+  projectId: string,
+  input: VariationInput,
+): Promise<{ variation: VariationRecord }> {
+  return request(session, "POST", `/projects/${projectId}/variations`, input);
+}
+
+export function updateVariation(
+  session: ApiSession,
+  variationId: string,
+  input: Partial<VariationInput>,
+): Promise<{ variation: VariationRecord }> {
+  return request(session, "PATCH", `/variations/${variationId}`, input);
+}
+
+export function submitVariation(
+  session: ApiSession,
+  variationId: string,
+): Promise<{ variation: VariationRecord }> {
+  return request(session, "POST", `/variations/${variationId}/submit`);
+}
+
+export function approveVariation(
+  session: ApiSession,
+  variationId: string,
+): Promise<{ variation: VariationRecord }> {
+  return request(session, "POST", `/variations/${variationId}/approve`);
+}
+
+export function rejectVariation(
+  session: ApiSession,
+  variationId: string,
+): Promise<{ variation: VariationRecord }> {
+  return request(session, "POST", `/variations/${variationId}/reject`);
+}
+
+export function deleteVariation(session: ApiSession, variationId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/variations/${variationId}`);
 }
 
 /* ------------------------------------------------------------------ */

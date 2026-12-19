@@ -22,6 +22,8 @@ import type {
   TaskStatus,
   UnitStatus,
   UnitType,
+  VariationStatus,
+  VariationType,
   WeatherCondition,
 } from "@ems/domain";
 
@@ -224,6 +226,18 @@ export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
   OUTSTANDING: "Outstanding",
 };
 
+export const VARIATION_TYPE_LABELS: Record<VariationType, string> = {
+  ADDITION: "Addition",
+  OMISSION: "Omission",
+};
+
+export const VARIATION_STATUS_LABELS: Record<VariationStatus, string> = {
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "organisation.registered": "Organisation registered",
   "organisation.updated": "Organisation updated",
@@ -277,6 +291,12 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "payment.recorded": "Payment recorded",
   "payment.updated": "Payment updated",
   "payment.deleted": "Payment removed",
+  "variation.created": "Variation raised",
+  "variation.updated": "Variation updated",
+  "variation.submitted": "Variation submitted",
+  "variation.approved": "Variation approved",
+  "variation.rejected": "Variation rejected",
+  "variation.deleted": "Variation removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -297,4 +317,5 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   cost_entry: "Cost entry",
   payment_milestone: "Payment milestone",
   payment: "Payment",
+  variation: "Variation",
 };

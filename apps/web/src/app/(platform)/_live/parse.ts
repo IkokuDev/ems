@@ -16,6 +16,7 @@ import {
   TASK_STATUSES,
   UNIT_STATUSES,
   UNIT_TYPES,
+  VARIATION_TYPES,
   WEATHER_CONDITIONS,
 } from "@ems/domain";
 import type {
@@ -32,6 +33,7 @@ import type {
   SiteUpdateInput,
   TaskInput,
   UnitInput,
+  VariationInput,
 } from "@/lib/api";
 
 /**
@@ -322,5 +324,20 @@ export function readPaymentInput(formData: FormData): PaymentInput {
     method: enumValue(formData, "method", PAYMENT_METHODS, "BANK_TRANSFER"),
     reference: optionalText(formData, "reference"),
     notes: optionalText(formData, "notes"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Variations (change orders)                                          */
+/* ------------------------------------------------------------------ */
+
+export function readVariationInput(formData: FormData): VariationInput {
+  return {
+    reference: optionalText(formData, "reference"),
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    type: enumValue(formData, "type", VARIATION_TYPES, "ADDITION"),
+    amount: optionalNumber(formData, "amount") ?? 0,
+    reason: optionalText(formData, "reason"),
   };
 }

@@ -59,6 +59,12 @@ export const AUDIT_ACTIONS = {
   paymentRecorded: "payment.recorded",
   paymentUpdated: "payment.updated",
   paymentDeleted: "payment.deleted",
+  variationCreated: "variation.created",
+  variationUpdated: "variation.updated",
+  variationSubmitted: "variation.submitted",
+  variationApproved: "variation.approved",
+  variationRejected: "variation.rejected",
+  variationDeleted: "variation.deleted",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -81,6 +87,7 @@ export const AUDIT_ENTITY_TYPES = {
   costEntry: "cost_entry",
   paymentMilestone: "payment_milestone",
   payment: "payment",
+  variation: "variation",
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[keyof typeof AUDIT_ENTITY_TYPES];

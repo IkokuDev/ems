@@ -95,12 +95,20 @@ async function LiveFinance({ params }: { params: Promise<{ projectId: string }> 
         >
           ← Back to project
         </Link>
-        <Link
-          href={`/projects/${projectId}/finance/payments`}
-          className="text-sm font-medium text-brand-700 hover:underline"
-        >
-          Payment plan →
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href={`/projects/${projectId}/finance/payments`}
+            className="text-sm font-medium text-brand-700 hover:underline"
+          >
+            Payment plan →
+          </Link>
+          <Link
+            href={`/projects/${projectId}/finance/variations`}
+            className="text-sm font-medium text-brand-700 hover:underline"
+          >
+            Variations →
+          </Link>
+        </div>
       </div>
 
       <PageHeader
