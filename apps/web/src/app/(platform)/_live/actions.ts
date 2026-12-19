@@ -14,6 +14,7 @@ import {
   createBuilding,
   createClientIssue,
   createCostEntry,
+  createDocument,
   createHandoverItem,
   createInspection,
   createInvitation,
@@ -28,12 +29,14 @@ import {
   createTask,
   createUnit,
   createVariation,
+  decideDocument,
   deleteAsset,
   deleteBudget,
   deleteBudgetLine,
   deleteBuilding,
   deleteClientIssue,
   deleteCostEntry,
+  deleteDocument,
   deleteHandoverItem,
   deleteInspection,
   deleteMilestone,
@@ -47,6 +50,8 @@ import {
   deleteTask,
   deleteUnit,
   deleteVariation,
+  fetchDocumentDownloadUrl,
+  fetchPortalDocumentDownloadUrl,
   grantStakeholderAccess,
   isApiError,
   recordPayment,
@@ -54,10 +59,12 @@ import {
   removeMember,
   removeProjectMember,
   removeTaskDependency,
+  requestDocumentVersionUpload,
   respondToClientIssue,
   revokeInvitation,
   revokeStakeholderAccess,
   setSiteUpdateSharedWithClient,
+  shareDocument,
   shareReport,
   submitVariation,
   updateAsset,
@@ -65,6 +72,7 @@ import {
   updateBudgetLine,
   updateBuilding,
   updateCostEntry,
+  updateDocument,
   updateHandoverItem,
   updateInspection,
   updateMember,
@@ -82,8 +90,9 @@ import {
   updateUnit,
   updateVariation,
 } from "@/lib/api";
+import type { DocumentVersionInput } from "@/lib/api";
 import { requireLiveSession } from "@/lib/session";
-import type { ActionState } from "./action-state";
+import type { ActionState, DocumentDownloadTicket, DocumentUploadTicket } from "./action-state";
 import {
   checkboxValue,
   readAssetInput,
@@ -93,6 +102,9 @@ import {
   readClientIssueInput,
   readClientIssueResponseInput,
   readCostEntryInput,
+  readDocumentDecisionInput,
+  readDocumentInput,
+  readDocumentUpdateInput,
   readHandoverItemInput,
   readHandoverItemUpdateInput,
   readInspectionInput,
@@ -2139,4 +2151,208 @@ export async function deleteHandoverItemAction(
 
   revalidateClientRelations(projectId);
   return { error: null, success: "Handover step removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Documents (project register, versions, approvals)                   */
+/* ------------------------------------------------------------------ */
+
+/** A document write touches the project register, the portfolio register, and the portal. */
+function revalidateProjectDocuments(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/documents`);
+  revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/documents");
+  revalidatePath("/portal");
+}
+
+export async function createDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readDocumentInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A document needs a title of at least two characters.", success: null };
+  }
+
+  try {
+    await createDocument(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The document could not be registered."), success: null };
+  }
+
+  revalidateProjectDocuments(projectId);
+  return { error: null, success: `“${input.title}” registered. Upload a file to activate it.` };
+}
+
+export async function updateDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const documentId = requiredText(formData, "documentId");
+  const input = readDocumentUpdateInput(formData);
+
+  if (!projectId || !documentId) {
+    return { error: "The document is missing from the form.", success: null };
+  }
+  if (input.title !== undefined && input.title.trim().length < 2) {
+    return { error: "A document needs a title of at least two characters.", success: null };
+  }
+
+  try {
+    await updateDocument(session, documentId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The document could not be saved."), success: null };
+  }
+
+  revalidateProjectDocuments(projectId);
+  return { error: null, success: "Document saved." };
+}
+
+/**
+ * Reserve a version and return the bounded PUT the browser uploads to. The file
+ * bytes never pass through the application server; only the metadata does. The
+ * version is recorded server-side, so an upload that fails in the browser still
+ * leaves a traceable version row.
+ */
+export async function beginDocumentVersionUploadAction(
+  documentId: string,
+  projectId: string,
+  input: DocumentVersionInput,
+): Promise<DocumentUploadTicket> {
+  const session = await requireLiveSession();
+
+  if (!documentId) {
+    return { error: "The document is missing.", url: null, method: null, contentType: null };
+  }
+  if (input.sizeBytes <= 0) {
+    return { error: "Choose a file to upload.", url: null, method: null, contentType: null };
+  }
+
+  try {
+    const ticket = await requestDocumentVersionUpload(session, documentId, input);
+    revalidateProjectDocuments(projectId);
+    return {
+      error: null,
+      url: ticket.upload.url,
+      method: ticket.upload.method,
+      contentType: ticket.upload.contentType,
+    };
+  } catch (error) {
+    return {
+      error: messageFor(error, "The upload could not be started."),
+      url: null,
+      method: null,
+      contentType: null,
+    };
+  }
+}
+
+/** Issue a short-lived signed link for one version of a staff-visible document. */
+export async function documentDownloadUrlAction(
+  documentId: string,
+  versionId: string,
+): Promise<DocumentDownloadTicket> {
+  const session = await requireLiveSession();
+
+  try {
+    const ticket = await fetchDocumentDownloadUrl(session, documentId, versionId);
+    return { error: null, url: ticket.url };
+  } catch (error) {
+    return { error: messageFor(error, "A download link could not be issued."), url: null };
+  }
+}
+
+/** Issue a short-lived signed link through the client's own portal relationship. */
+export async function portalDocumentDownloadUrlAction(
+  projectId: string,
+  documentId: string,
+  versionId: string,
+): Promise<DocumentDownloadTicket> {
+  const session = await requireLiveSession();
+
+  try {
+    const ticket = await fetchPortalDocumentDownloadUrl(session, projectId, documentId, versionId);
+    return { error: null, url: ticket.url };
+  } catch (error) {
+    return { error: messageFor(error, "A download link could not be issued."), url: null };
+  }
+}
+
+export async function decideDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const documentId = requiredText(formData, "documentId");
+  const input = readDocumentDecisionInput(formData);
+
+  if (!projectId || !documentId) {
+    return { error: "The document is missing from the form.", success: null };
+  }
+
+  try {
+    await decideDocument(session, documentId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The decision could not be recorded."), success: null };
+  }
+
+  revalidateProjectDocuments(projectId);
+  return {
+    error: null,
+    success: input.decision === "APPROVED" ? "Document approved." : "Document rejected.",
+  };
+}
+
+export async function setDocumentSharedAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const documentId = requiredText(formData, "documentId");
+  const shared = requiredText(formData, "shared") === "true";
+
+  if (!projectId || !documentId) {
+    return { error: "The document is missing from the form.", success: null };
+  }
+
+  try {
+    await shareDocument(session, documentId, shared);
+  } catch (error) {
+    return { error: messageFor(error, "The sharing setting could not be changed."), success: null };
+  }
+
+  revalidateProjectDocuments(projectId);
+  return { error: null, success: shared ? "Shared with the client." : "Hidden from the client." };
+}
+
+export async function deleteDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const documentId = requiredText(formData, "documentId");
+
+  if (!projectId || !documentId) {
+    return { error: "The document is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteDocument(session, documentId);
+  } catch (error) {
+    return { error: messageFor(error, "The document could not be removed."), success: null };
+  }
+
+  revalidateProjectDocuments(projectId);
+  return { error: null, success: "Document removed." };
 }

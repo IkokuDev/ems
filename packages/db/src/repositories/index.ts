@@ -18,4 +18,5 @@ export * from "./stakeholders";
 export * from "./client-issues";
 export * from "./inspections";
 export * from "./handover";
+export * from "./documents";
 export * from "./audit";

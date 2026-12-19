@@ -680,21 +680,25 @@ Add the project license before the first public release.
 Phases 0 to 5 are implemented, and Phase 6 — hardening and release readiness —
 is complete. Phase 0 — repository and delivery foundation — Phase 1 — the
 presentation experience — Phase 2 — organisation and project portfolio —
-Phase 3 slices 1 to 4 and 6 — delivery structure (phases, buildings, units, and
-assets), the delivery schedule (milestones and tasks), dependencies and
-deadlines, site updates, and the audit trail — Phase 4 — project budgets, cost
-entries and the financial summary, payment milestones and client payments,
-variations and change orders, report templates and generated reports, and
-portfolio financial summaries — Phase 5 slices 1 to 5 — the stakeholder register
-and client access, the client portal, the client payment ledger, questions and
-issues, and inspections and handover.
+Phase 3 — delivery structure (phases, buildings, units, and assets), the
+delivery schedule (milestones and tasks), dependencies and deadlines, site
+updates, the document register (documents, versions, and approvals), and the
+audit trail — Phase 4 — project budgets, cost entries and the financial summary,
+payment milestones and client payments, variations and change orders, report
+templates and generated reports, and portfolio financial summaries — Phase 5 —
+the stakeholder register and client access, the client portal, the client payment
+ledger, questions and issues, inspections and handover, and shared documents.
 
 Phase 6 added no product surface. It delivered the seed and demo dataset, an
 authorization review, CI hardening, request-correlated error responses, and the
 deployment runbooks under `docs/deployment/`.
 
-Phase 3 slice 5 (documents and approvals) remains parked until the S3 decision
-in `docs/adr/0004-deferred-decisions.md` is settled.
+The private object store that the document register depends on is now
+provisioned and configured through the API's environment (see
+`docs/deployment/s3.md`); the S3 decision in
+`docs/adr/0004-deferred-decisions.md` is resolved. Until a bucket is configured
+for an environment, the register still works and only the routes that sign an
+upload or download URL report storage as unavailable.
 
 ## Implemented repository structure (Phase 0)
 
@@ -786,8 +790,10 @@ render demo data, so the two paths never mix.
 | `/projects/[projectId]/finance/payments` | Payment plan: scheduled instalments and the payments received against them |
 | `/projects/[projectId]/finance/variations` | Variations: change orders and the revised contract value |
 | `/projects/[projectId]/reports` | Reports: periodic reports and their approval and sharing |
+| `/projects/[projectId]/documents` | Documents: the project document register, versions, approvals, and client sharing |
 | `/projects/[projectId]/client-relations` | Client relations: a project's client issues, inspections, and handover checklist |
 | `/reports` | Reporting: the portfolio report register and reusable templates |
+| `/documents` | Documents: the portfolio document register |
 | `/clients` | Client register: stakeholders, their project, and portal access |
 | `/portal` | Client portal: the client's own projects and the records shared with them |
 | `/team` | Staff directory, roles, and invitations |
@@ -820,11 +826,12 @@ visible organisation scope.
 | Variations | `GET|POST /projects/:projectId/variations`, `PATCH|DELETE /variations/:variationId`, `POST /variations/:variationId/submit`, `POST /variations/:variationId/approve`, `POST /variations/:variationId/reject` |
 | Report templates | `GET|POST /report-templates`, `PATCH|DELETE /report-templates/:templateId` |
 | Reports | `GET /reports`, `GET|POST /projects/:projectId/reports`, `PATCH|DELETE /reports/:reportId`, `POST /reports/:reportId/approve`, `POST /reports/:reportId/share` |
+| Documents | `GET /documents`, `GET|POST /projects/:projectId/documents`, `PATCH|DELETE /documents/:documentId`, `POST /documents/:documentId/versions`, `GET /documents/:documentId/versions/:versionId/download`, `POST /documents/:documentId/decision`, `POST /documents/:documentId/share` |
 | Client register | `GET /stakeholders`, `GET|POST /projects/:projectId/stakeholders`, `PATCH|DELETE /stakeholders/:stakeholderId`, `POST|DELETE /stakeholders/:stakeholderId/access` |
 | Client issues | `GET|POST /projects/:projectId/issues`, `PATCH|DELETE /issues/:issueId`, `POST /issues/:issueId/respond` |
 | Inspections | `GET|POST /projects/:projectId/inspections`, `PATCH|DELETE /inspections/:inspectionId` |
 | Handover | `GET|POST /projects/:projectId/handover`, `PATCH|DELETE /handover-items/:handoverItemId` |
-| Client portal | `GET /portal/projects`, `GET /portal/projects/:projectId` |
+| Client portal | `GET /portal/projects`, `GET /portal/projects/:projectId`, `GET /portal/projects/:projectId/documents/:documentId/versions/:versionId/download` |
 | Audit trail | `GET /audit` |
 | Portfolio | `GET /portfolio/summary`, `GET /portfolio/financials` |
 | Health | `GET /health`, `GET /health/ready` |
@@ -852,10 +859,11 @@ these accounts, all sharing the password `DemoPassw0rd!`:
 The seed is idempotent and is fictional demo data, not customer data. It covers
 the full surface implemented so far — delivery structure and schedule, site
 updates, budgets, cost entries, the payment plan and receipts, variations,
-report templates and reports, and the Phase 5 client records (stakeholders,
-issues, inspections, and handover). The `client@example.com` account is a
-stakeholder on "Marine Drive Estate" with portal access granted, so the client
-portal can be explored end to end.
+report templates and reports, the Phase 3 document register (documents with
+their versions and recorded approvals), and the Phase 5 client records
+(stakeholders, issues, inspections, and handover). The `client@example.com`
+account is a stakeholder on "Marine Drive Estate" with portal access granted, so
+the client portal — including its shared documents — can be explored end to end.
 
 ## Delivery structure (Phase 3, slice 1)
 

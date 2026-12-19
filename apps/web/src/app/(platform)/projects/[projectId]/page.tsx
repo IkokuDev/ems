@@ -72,6 +72,7 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
   const canReadSiteUpdates = hasPermission(session, "site_update:read");
   const canReadFinance = hasPermission(session, "finance:read");
   const canReadReports = hasPermission(session, "report:read");
+  const canReadDocuments = hasPermission(session, "document:read");
   const canReadClients = hasPermission(session, "client:read");
 
   const { members: team } = await fetchProjectTeam(session, projectId);
@@ -138,6 +139,14 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
                 className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
               >
                 Reports
+              </Link>
+            ) : null}
+            {canReadDocuments ? (
+              <Link
+                href={`/projects/${project.id}/documents`}
+                className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Documents
               </Link>
             ) : null}
             {canReadClients ? (

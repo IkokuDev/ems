@@ -5,6 +5,8 @@ import type {
   BuildingStatus,
   ClientIssueStatus,
   DeadlineState,
+  DocumentApprovalStatus,
+  DocumentStatus,
   HandoverStatus,
   InspectionStatus,
   InvitationStatus,
@@ -25,6 +27,8 @@ import {
   BUILDING_STATUS_LABELS,
   CLIENT_ISSUE_STATUS_LABELS,
   DEADLINE_STATE_LABELS,
+  DOCUMENT_APPROVAL_STATUS_LABELS,
+  DOCUMENT_STATUS_LABELS,
   HANDOVER_STATUS_LABELS,
   INSPECTION_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
@@ -194,6 +198,20 @@ const PAYMENT_STATE_TONES: Record<PaymentState, Tone> = {
   OUTSTANDING: "warning",
 };
 
+const DOCUMENT_STATUS_TONES: Record<DocumentStatus, Tone> = {
+  DRAFT: "neutral",
+  ACTIVE: "info",
+  SUPERSEDED: "warning",
+  ARCHIVED: "neutral",
+};
+
+const DOCUMENT_APPROVAL_STATUS_TONES: Record<DocumentApprovalStatus, Tone> = {
+  NOT_REQUIRED: "neutral",
+  PENDING: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -278,4 +296,16 @@ export function HandoverStatusBadge({ status }: { status: HandoverStatus }) {
 
 export function PaymentStateBadge({ state }: { state: PaymentState }) {
   return <Badge tone={PAYMENT_STATE_TONES[state]}>{PAYMENT_STATE_LABELS[state]}</Badge>;
+}
+
+export function DocumentStatusBadge({ status }: { status: DocumentStatus }) {
+  return <Badge tone={DOCUMENT_STATUS_TONES[status]}>{DOCUMENT_STATUS_LABELS[status]}</Badge>;
+}
+
+export function DocumentApprovalStatusBadge({ status }: { status: DocumentApprovalStatus }) {
+  return (
+    <Badge tone={DOCUMENT_APPROVAL_STATUS_TONES[status]}>
+      {DOCUMENT_APPROVAL_STATUS_LABELS[status]}
+    </Badge>
+  );
 }

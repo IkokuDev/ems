@@ -324,6 +324,49 @@ enum HandoverStatus {
   NOT_APPLICABLE
 }
 
+/// Documents and approvals. A document is held against a project with its bytes
+/// in private object storage; the database keeps the register — ownership,
+/// links, version history, and approval decisions — while the file itself never
+/// leaves the bucket except through a short-lived presigned URL.
+enum DocumentCategory {
+  CONTRACT
+  DRAWING
+  PERMIT
+  CERTIFICATE
+  APPROVAL
+  REPORT
+  PHOTO
+  FINANCIAL
+  LEGAL
+  CORRESPONDENCE
+  OTHER
+}
+
+/// The lifecycle of a document as a whole, independent of any approval: a draft
+/// is being prepared, an active document is current, a superseded document has
+/// been replaced by a newer one, and an archived document is retained but no
+/// longer in use.
+enum DocumentStatus {
+  DRAFT
+  ACTIVE
+  SUPERSEDED
+  ARCHIVED
+}
+
+/// Whether a document needs a decision and where that decision stands.
+enum DocumentApprovalStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A recorded decision on a document version.
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -345,6 +388,7 @@ model Organisation {
   auditEvents AuditEvent[]
   reportTemplates ReportTemplate[]
   stakeholders Stakeholder[]
+  documents   Document[]
 
   @@map("organisations")
 }
@@ -382,6 +426,10 @@ model User {
   raisedClientIssues  ClientIssue[]       @relation("ClientIssueAuthor")
   answeredClientIssues ClientIssue[]      @relation("ClientIssueResponder")
   ledInspections      Inspection[]        @relation("InspectionInspector")
+  uploadedDocuments   Document[]          @relation("DocumentUploader")
+  createdDocuments    Document[]          @relation("DocumentCreator")
+  documentVersions    DocumentVersion[]   @relation("DocumentVersionUploader")
+  documentApprovals   Approval[]          @relation("ApprovalDecider")
 
   @@map("users")
 }
@@ -483,6 +531,7 @@ model Project {
   clientIssues ClientIssue[]
   inspections  Inspection[]
   handoverItems HandoverItem[]
+  documents    Document[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -512,6 +561,7 @@ model ProjectPhase {
   buildings Building[]
   milestones Milestone[]
   tasks     Task[]
+  documents Document[]
 
   @@index([projectId, deletedAt])
   @@map("project_phases")
@@ -565,6 +615,7 @@ model Unit {
   assets   Asset[]
   stakeholders Stakeholder[]
   inspections Inspection[]
+  documents Document[]
 
   @@index([buildingId, deletedAt])
   @@map("units")
@@ -657,6 +708,7 @@ model Task {
 
   dependencies TaskDependency[] @relation("TaskDependencySuccessor")
   dependents   TaskDependency[] @relation("TaskDependencyPredecessor")
+  documents    Document[]
 
   @@index([projectId, deletedAt])
   @@index([projectPhaseId])
@@ -987,6 +1039,7 @@ model Stakeholder {
   issues       ClientIssue[]
   inspections  Inspection[]
   handoverItems HandoverItem[]
+  documents    Document[]
 
   @@index([organisationId, deletedAt])
   @@index([projectId, deletedAt])
@@ -1121,4 +1174,102 @@ model AuditEvent {
   @@index([organisationId, createdAt])
   @@index([entityType, entityId])
   @@map("audit_events")
+}
+
+/// A document held against a project, with its bytes in private object storage.
+/// The database keeps the register — the metadata, ownership, links, and version
+/// history — while the file lives in the bucket under a tenant-prefixed key. A
+/// document always belongs to a project and may be narrowed to a phase, unit,
+/// task, or stakeholder. It carries `organisationId` directly so an
+/// organisation's whole register can be read in one query, and `projectId` so it
+/// is also scoped through the owning project. Sharing with the client is explicit
+/// and stamps the moment it was shared.
+model Document {
+  id               String                 @id @default(cuid())
+  organisationId   String
+  projectId        String
+  projectPhaseId   String?
+  unitId           String?
+  taskId           String?
+  stakeholderId    String?
+  title            String
+  category         DocumentCategory       @default(OTHER)
+  description      String?
+  status           DocumentStatus         @default(DRAFT)
+  approvalStatus   DocumentApprovalStatus @default(NOT_REQUIRED)
+  expiresOn        DateTime?              @db.Date
+  sharedWithClient Boolean                @default(false)
+  sharedAt         DateTime?
+  uploadedByUserId String?
+  createdByUserId  String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  deletedAt        DateTime?
+
+  organisation Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectPhase ProjectPhase? @relation(fields: [projectPhaseId], references: [id], onDelete: SetNull)
+  unit         Unit?         @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  task         Task?         @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  stakeholder  Stakeholder?  @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  uploadedBy   User?         @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  createdBy    User?         @relation("DocumentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  versions     DocumentVersion[]
+  approvals    Approval[]
+
+  @@index([organisationId, deletedAt])
+  @@index([projectId, deletedAt])
+  @@index([projectId, status])
+  @@index([projectId, sharedWithClient])
+  @@index([stakeholderId])
+  @@index([expiresOn])
+  @@map("documents")
+}
+
+/// One revision of a document. The bytes live in object storage under
+/// `objectKey`; the database records the key, the original filename, the content
+/// type, and the size, so the register is complete without the file. Versions
+/// are numbered from 1 and are never rewritten — a correction is a new version.
+model DocumentVersion {
+  id               String   @id @default(cuid())
+  documentId       String
+  version          Int
+  objectKey        String
+  filename         String
+  contentType      String
+  sizeBytes        Int
+  notes            String?
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+  deletedAt        DateTime?
+
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy User?     @relation("DocumentVersionUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  approvals  Approval[]
+
+  @@unique([documentId, version])
+  @@index([documentId, deletedAt])
+  @@map("document_versions")
+}
+
+/// A recorded decision on a document, made against the exact version it decided,
+/// so the revision that was approved is fixed. Decisions are append-only: a later
+/// decision is a new row, and the document's current approval status reflects the
+/// most recent one.
+model Approval {
+  id                String           @id @default(cuid())
+  documentId        String
+  documentVersionId String?
+  decision          ApprovalDecision @default(APPROVED)
+  note              String?
+  decidedByUserId   String?
+  decidedAt         DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+
+  document        Document         @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion? @relation(fields: [documentVersionId], references: [id], onDelete: SetNull)
+  decidedBy       User?            @relation("ApprovalDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([documentId, decidedAt])
+  @@map("approvals")
 }

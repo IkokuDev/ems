@@ -1,4 +1,5 @@
 import {
+  APPROVAL_DECISIONS,
   ASSET_CATEGORIES,
   ASSET_STATUSES,
   BUILDING_STATUSES,
@@ -6,6 +7,8 @@ import {
   CLIENT_ISSUE_STATUSES,
   COST_CATEGORIES,
   COST_ENTRY_TYPES,
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_STATUSES,
   HANDOVER_STATUSES,
   INSPECTION_STATUSES,
   INSPECTION_TYPES,
@@ -35,6 +38,9 @@ import type {
   CreateClientIssueInput,
   CreateHandoverItemInput,
   CreateInspectionInput,
+  DocumentDecisionInput,
+  DocumentInput,
+  DocumentUpdateInput,
   MilestoneInput,
   PaymentInput,
   PaymentMilestoneInput,
@@ -465,5 +471,41 @@ export function readHandoverItemUpdateInput(formData: FormData) {
   return {
     status: enumValue(formData, "status", HANDOVER_STATUSES, "PENDING"),
     completedAt: optionalDate(formData, "completedAt"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Documents                                                           */
+/* ------------------------------------------------------------------ */
+
+/** The metadata that identifies a document and the records it is filed against. */
+export function readDocumentInput(formData: FormData): DocumentInput {
+  return {
+    projectPhaseId: optionalText(formData, "projectPhaseId"),
+    unitId: optionalText(formData, "unitId"),
+    taskId: optionalText(formData, "taskId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    title: requiredText(formData, "title"),
+    category: enumValue(formData, "category", DOCUMENT_CATEGORIES, "OTHER"),
+    description: optionalText(formData, "description"),
+    expiresOn: optionalDate(formData, "expiresOn"),
+  };
+}
+
+/** The same fields, plus a status change when the form offers one. */
+export function readDocumentUpdateInput(formData: FormData): DocumentUpdateInput {
+  const input: DocumentUpdateInput = readDocumentInput(formData);
+  if (requiredText(formData, "status") !== "") {
+    input.status = enumValue(formData, "status", DOCUMENT_STATUSES, "ACTIVE");
+  }
+  return input;
+}
+
+/** An approval decision on a document, optionally tied to one version. */
+export function readDocumentDecisionInput(formData: FormData): DocumentDecisionInput {
+  return {
+    decision: enumValue(formData, "decision", APPROVAL_DECISIONS, "APPROVED"),
+    note: optionalText(formData, "note"),
+    documentVersionId: optionalText(formData, "documentVersionId"),
   };
 }

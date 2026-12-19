@@ -226,5 +226,29 @@ export {
 } from "./handover";
 export type { HandoverStatus, HandoverItemStatus, HandoverSummary } from "./handover";
 
+export {
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_STATUSES,
+  DOCUMENT_APPROVAL_STATUSES,
+  APPROVAL_DECISIONS,
+  isDocumentCategory,
+  isDocumentStatus,
+  isDocumentApprovalStatus,
+  nextVersionNumber,
+  assertDocumentEditable,
+  assertDocumentApprovable,
+  assertDocumentShareable,
+  isDocumentExpired,
+  clientVisibleDocuments,
+  summariseDocumentRegister,
+} from "./document";
+export type {
+  DocumentCategory,
+  DocumentStatus,
+  DocumentApprovalStatus,
+  ApprovalDecision,
+  DocumentRegisterSummary,
+} from "./document";
+
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";

@@ -1,4 +1,5 @@
 import type {
+  ApprovalDecision,
   AssetCategory,
   AssetStatus,
   BudgetStatus,
@@ -8,6 +9,10 @@ import type {
   CostCategory,
   CostEntryType,
   DeadlineSummary,
+  DocumentApprovalStatus,
+  DocumentCategory,
+  DocumentRegisterSummary,
+  DocumentStatus,
   FinancialSummary,
   HandoverStatus,
   HandoverSummary,
@@ -1500,6 +1505,188 @@ export function deleteReport(session: ApiSession, reportId: string): Promise<voi
 }
 
 /* ------------------------------------------------------------------ */
+/* Documents, versions, and approvals                                  */
+/* ------------------------------------------------------------------ */
+
+export interface DocumentVersionRecord {
+  id: string;
+  documentId: string;
+  version: number;
+  /** The stored bucket key. Internal: never rendered, only signed into a URL. */
+  objectKey: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  notes: string | null;
+  uploadedByUserId: string | null;
+  createdAt: string;
+  uploadedBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface DocumentApprovalRecord {
+  id: string;
+  documentId: string;
+  documentVersionId: string | null;
+  decision: ApprovalDecision;
+  note: string | null;
+  decidedByUserId: string | null;
+  decidedAt: string;
+  createdAt: string;
+  decidedBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface DocumentRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  projectPhaseId: string | null;
+  unitId: string | null;
+  taskId: string | null;
+  stakeholderId: string | null;
+  title: string;
+  category: DocumentCategory;
+  description: string | null;
+  status: DocumentStatus;
+  approvalStatus: DocumentApprovalStatus;
+  expiresOn: string | null;
+  sharedWithClient: boolean;
+  sharedAt: string | null;
+  uploadedByUserId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null; currency: string };
+  projectPhase: { id: string; name: string } | null;
+  unit: { id: string; name: string } | null;
+  task: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string; email: string } | null;
+  createdBy: { id: string; name: string | null; email: string } | null;
+  versions: DocumentVersionRecord[];
+  approvals: DocumentApprovalRecord[];
+}
+
+export interface DocumentInput {
+  projectPhaseId?: string | null;
+  unitId?: string | null;
+  taskId?: string | null;
+  stakeholderId?: string | null;
+  title: string;
+  category: DocumentCategory;
+  description?: string | null;
+  expiresOn?: string | null;
+}
+
+export interface DocumentUpdateInput extends Partial<DocumentInput> {
+  status?: DocumentStatus;
+}
+
+export interface DocumentVersionInput {
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  notes?: string | null;
+}
+
+export interface DocumentDecisionInput {
+  decision: ApprovalDecision;
+  note?: string | null;
+  documentVersionId?: string | null;
+}
+
+/** The bounded PUT target the browser uploads a new version to. */
+export interface DocumentUploadTicket {
+  version: DocumentVersionRecord;
+  upload: { url: string; expiresIn: number; method: string; contentType: string };
+}
+
+/** A short-lived signed GET target for one version's file. */
+export interface DocumentDownloadTicket {
+  url: string;
+  expiresIn: number;
+  filename: string;
+  contentType: string;
+}
+
+export interface DocumentRegisterResponse {
+  documents: DocumentRecord[];
+  summary: DocumentRegisterSummary;
+}
+
+export function fetchDocuments(
+  session: ApiSession,
+  filter: { projectId?: string; category?: DocumentCategory } = {},
+): Promise<DocumentRegisterResponse> {
+  const params = new URLSearchParams();
+  if (filter.projectId) params.set("projectId", filter.projectId);
+  if (filter.category) params.set("category", filter.category);
+  const query = params.toString();
+  return request<DocumentRegisterResponse>(
+    session,
+    "GET",
+    query ? `/documents?${query}` : "/documents",
+  );
+}
+
+export function fetchProjectDocuments(
+  session: ApiSession,
+  projectId: string,
+): Promise<DocumentRegisterResponse> {
+  return request<DocumentRegisterResponse>(session, "GET", `/projects/${projectId}/documents`);
+}
+
+export function createDocument(
+  session: ApiSession,
+  projectId: string,
+  input: DocumentInput,
+): Promise<{ document: DocumentRecord }> {
+  return request(session, "POST", `/projects/${projectId}/documents`, input);
+}
+
+export function updateDocument(
+  session: ApiSession,
+  documentId: string,
+  input: DocumentUpdateInput,
+): Promise<{ document: DocumentRecord }> {
+  return request(session, "PATCH", `/documents/${documentId}`, input);
+}
+
+export function requestDocumentVersionUpload(
+  session: ApiSession,
+  documentId: string,
+  input: DocumentVersionInput,
+): Promise<DocumentUploadTicket> {
+  return request(session, "POST", `/documents/${documentId}/versions`, input);
+}
+
+export function fetchDocumentDownloadUrl(
+  session: ApiSession,
+  documentId: string,
+  versionId: string,
+): Promise<DocumentDownloadTicket> {
+  return request(session, "GET", `/documents/${documentId}/versions/${versionId}/download`);
+}
+
+export function decideDocument(
+  session: ApiSession,
+  documentId: string,
+  input: DocumentDecisionInput,
+): Promise<{ document: DocumentRecord }> {
+  return request(session, "POST", `/documents/${documentId}/decision`, input);
+}
+
+export function shareDocument(
+  session: ApiSession,
+  documentId: string,
+  shared: boolean,
+): Promise<{ document: DocumentRecord }> {
+  return request(session, "POST", `/documents/${documentId}/share`, { shared });
+}
+
+export function deleteDocument(session: ApiSession, documentId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/documents/${documentId}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Client register (stakeholders)                                      */
 /* ------------------------------------------------------------------ */
 
@@ -1804,6 +1991,34 @@ export interface PortalProjectRecord {
   unit: { id: string; name: string; unitType: UnitType; status: UnitStatus } | null;
 }
 
+/** A document version as the client sees it: metadata only, never the stored key. */
+export interface PortalDocumentVersionRecord {
+  id: string;
+  version: number;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+/** A document as the client sees it: shared, unarchived, and keyless. */
+export interface PortalDocumentRecord {
+  id: string;
+  projectId: string;
+  title: string;
+  category: DocumentCategory;
+  description: string | null;
+  status: DocumentStatus;
+  approvalStatus: DocumentApprovalStatus;
+  expiresOn: string | null;
+  sharedWithClient: boolean;
+  sharedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  versions: PortalDocumentVersionRecord[];
+}
+
 /** A project as the client sees it: their relationship plus the shared records. */
 export interface PortalProjectView {
   portal: PortalProjectRecord;
@@ -1813,6 +2028,7 @@ export interface PortalProjectView {
   issues: ClientIssueRecord[];
   inspections: InspectionRecord[];
   handover: HandoverResponse;
+  documents: PortalDocumentRecord[];
 }
 
 export function fetchPortalProjects(
@@ -1826,6 +2042,19 @@ export function fetchPortalProject(
   projectId: string,
 ): Promise<PortalProjectView> {
   return request<PortalProjectView>(session, "GET", `/portal/projects/${projectId}`);
+}
+
+export function fetchPortalDocumentDownloadUrl(
+  session: ApiSession,
+  projectId: string,
+  documentId: string,
+  versionId: string,
+): Promise<DocumentDownloadTicket> {
+  return request<DocumentDownloadTicket>(
+    session,
+    "GET",
+    `/portal/projects/${projectId}/documents/${documentId}/versions/${versionId}/download`,
+  );
 }
 
 /* ------------------------------------------------------------------ */

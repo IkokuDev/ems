@@ -33,6 +33,7 @@ export const LIVE_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", permission: "organisation:read" },
   { href: "/projects", label: "Projects", permission: "project:read" },
   { href: "/reports", label: "Reports", permission: "report:read" },
+  { href: "/documents", label: "Documents", permission: "document:read" },
   { href: "/clients", label: "Clients", permission: "client:read" },
   { href: "/activity", label: "Activity", permission: "audit:read" },
   { href: "/team", label: "Team", permission: "member:read" },

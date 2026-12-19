@@ -29,11 +29,13 @@ import { fetchPortalProject, fetchPortalProjects } from "@/lib/api";
 import { formatCurrency, formatCurrencyFull, formatDate, formatNumber } from "@/lib/format";
 import {
   CLIENT_ISSUE_CATEGORY_LABELS,
+  DOCUMENT_CATEGORY_LABELS,
   INSPECTION_TYPE_LABELS,
   REPORT_KIND_LABELS,
   UNIT_TYPE_LABELS,
 } from "@/lib/labels";
 import { hasPermission, requireLiveSession } from "@/lib/session";
+import { PortalDocumentDownloadButton } from "../_live/document-forms";
 
 /**
  * The live client portal.
@@ -70,7 +72,7 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
 
   const selected = projects.find((candidate) => candidate.projectId === projectId) ?? first;
   const view = await fetchPortalProject(session, selected.projectId);
-  const { portal, siteUpdates, reports, ledger, issues, inspections, handover } = view;
+  const { portal, siteUpdates, reports, ledger, issues, inspections, handover, documents } = view;
 
   return (
     <div className="flex flex-col gap-8">
@@ -255,6 +257,68 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
             </Table>
           )}
         </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Documents"
+          title="Documents shared with you"
+          description="Only documents the organisation has approved and issued to you appear here. Each version can be downloaded through a private, temporary link."
+        />
+
+        {documents.length === 0 ? (
+          <Card className="text-sm text-slate-600">
+            No documents have been shared with you yet.
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {documents.map((document) => (
+              <Card key={document.id} className="flex flex-col gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">{document.title}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {DOCUMENT_CATEGORY_LABELS[document.category]}
+                    {document.sharedAt
+                      ? ` · shared ${formatDate(document.sharedAt.slice(0, 10))}`
+                      : ""}
+                  </p>
+                </div>
+                {document.description ? (
+                  <p className="text-sm text-slate-600">{document.description}</p>
+                ) : null}
+                {document.expiresOn ? (
+                  <p className="text-xs text-slate-500">
+                    Expires {formatDate(document.expiresOn.slice(0, 10))}
+                  </p>
+                ) : null}
+                {document.versions.length === 0 ? (
+                  <p className="text-xs text-slate-500">No file is attached yet.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {document.versions.map((version) => (
+                      <li
+                        key={version.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2"
+                      >
+                        <span className="text-sm text-slate-700">
+                          <span className="font-medium">v{version.version}</span> ·{" "}
+                          {version.filename}
+                        </span>
+                        <PortalDocumentDownloadButton
+                          projectId={document.projectId}
+                          documentId={document.id}
+                          versionId={version.id}
+                          version={version.version}
+                          filename={version.filename}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">

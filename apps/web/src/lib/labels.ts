@@ -10,6 +10,9 @@ import type {
   CostCategory,
   CostEntryType,
   DeadlineState,
+  DocumentApprovalStatus,
+  DocumentCategory,
+  DocumentStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
@@ -308,6 +311,34 @@ export const HANDOVER_STATUS_LABELS: Record<HandoverStatus, string> = {
   NOT_APPLICABLE: "Not applicable",
 };
 
+export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
+  CONTRACT: "Contract",
+  DRAWING: "Drawing",
+  PERMIT: "Permit",
+  CERTIFICATE: "Certificate",
+  APPROVAL: "Approval",
+  REPORT: "Report",
+  PHOTO: "Photograph",
+  FINANCIAL: "Financial",
+  LEGAL: "Legal",
+  CORRESPONDENCE: "Correspondence",
+  OTHER: "Other",
+};
+
+export const DOCUMENT_STATUS_LABELS: Record<DocumentStatus, string> = {
+  DRAFT: "Draft",
+  ACTIVE: "Active",
+  SUPERSEDED: "Superseded",
+  ARCHIVED: "Archived",
+};
+
+export const DOCUMENT_APPROVAL_STATUS_LABELS: Record<DocumentApprovalStatus, string> = {
+  NOT_REQUIRED: "Not required",
+  PENDING: "Pending",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "organisation.registered": "Organisation registered",
   "organisation.updated": "Organisation updated",
@@ -391,6 +422,14 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "handover_item.created": "Handover step added",
   "handover_item.updated": "Handover step updated",
   "handover_item.deleted": "Handover step removed",
+  "document.created": "Document registered",
+  "document.updated": "Document updated",
+  "document.version_added": "Document version uploaded",
+  "document.approved": "Document approved",
+  "document.rejected": "Document rejected",
+  "document.shared": "Document shared with client",
+  "document.unshared": "Document sharing withdrawn",
+  "document.deleted": "Document removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -418,4 +457,7 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   client_issue: "Client issue",
   inspection: "Inspection",
   handover_item: "Handover step",
+  document: "Document",
+  document_version: "Document version",
+  approval: "Approval",
 };

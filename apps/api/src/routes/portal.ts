@@ -2,8 +2,10 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma } from "@ems/db";
 import {
+  findPortalDocumentVersionForDownload,
   findPortalStakeholderForUser,
   listClientIssuesForPortal,
+  listDocumentsForPortal,
   listHandoverItemsForPortal,
   listInspectionsForPortal,
   listPaymentMilestonesForProject,
@@ -14,13 +16,16 @@ import {
 } from "@ems/db";
 import {
   clientPaymentLedger,
+  clientVisibleDocuments,
   clientVisibleReports,
   clientVisibleSiteUpdates,
   summariseHandover,
 } from "@ems/domain";
+import { createPresignedDownload } from "@ems/storage";
 import type { ServerEnv } from "@ems/config";
 import { notFound } from "../errors";
 import { requireOrganisation } from "../auth/guards";
+import { createStorageHandle, requireStorage } from "../storage";
 
 export interface PortalRoutesOptions {
   env: ServerEnv;
@@ -40,12 +45,18 @@ export interface PortalRoutesOptions {
  * about them — never another client's.
  */
 const projectIdSchema = z.object({ projectId: z.string().min(1) });
+const portalDownloadSchema = z.object({
+  projectId: z.string().min(1),
+  documentId: z.string().min(1),
+  versionId: z.string().min(1),
+});
 
 export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = async (
   app,
   options,
 ) => {
   const { env } = options;
+  const storage = createStorageHandle(env);
 
   /** The projects this signed-in user is a granted client of. */
   app.get("/portal/projects", async (request, reply) => {
@@ -72,16 +83,25 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       throw notFound("Project");
     }
 
-    const [siteUpdates, reports, paymentMilestones, payments, issues, inspections, handoverItems] =
-      await Promise.all([
-        listSiteUpdates(prisma, context.organisationId, projectId),
-        listReportsForProject(prisma, context.organisationId, projectId),
-        listPaymentMilestonesForProject(prisma, context.organisationId, projectId),
-        listPaymentsForProject(prisma, context.organisationId, projectId),
-        listClientIssuesForPortal(prisma, portal.id, projectId),
-        listInspectionsForPortal(prisma, portal.id, projectId),
-        listHandoverItemsForPortal(prisma, portal.id, projectId),
-      ]);
+    const [
+      siteUpdates,
+      reports,
+      paymentMilestones,
+      payments,
+      issues,
+      inspections,
+      handoverItems,
+      documents,
+    ] = await Promise.all([
+      listSiteUpdates(prisma, context.organisationId, projectId),
+      listReportsForProject(prisma, context.organisationId, projectId),
+      listPaymentMilestonesForProject(prisma, context.organisationId, projectId),
+      listPaymentsForProject(prisma, context.organisationId, projectId),
+      listClientIssuesForPortal(prisma, portal.id, projectId),
+      listInspectionsForPortal(prisma, portal.id, projectId),
+      listHandoverItemsForPortal(prisma, portal.id, projectId),
+      listDocumentsForPortal(prisma, context.organisationId, projectId),
+    ]);
 
     const ledger = clientPaymentLedger(
       paymentMilestones.map((milestone) => ({
@@ -107,6 +127,47 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
         items: handoverItems,
         summary: summariseHandover(handoverItems.map((item) => ({ status: item.status }))),
       },
+      documents: clientVisibleDocuments(documents),
     });
   });
+
+  /**
+   * A short-lived download link for one version of a document shared with the
+   * client. Access is resolved through the caller's own stakeholder
+   * relationship, and the stored key is only ever used to sign a URL — it never
+   * reaches the browser.
+   */
+  app.get(
+    "/portal/projects/:projectId/documents/:documentId/versions/:versionId/download",
+    async (request, reply) => {
+      const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+      const { projectId, documentId, versionId } = portalDownloadSchema.parse(request.params);
+
+      const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+      if (!portal) {
+        throw notFound("Project");
+      }
+
+      const handle = requireStorage(storage);
+      const version = await findPortalDocumentVersionForDownload(
+        prisma,
+        context.organisationId,
+        projectId,
+        documentId,
+        versionId,
+      );
+      if (!version) {
+        throw notFound("Document version");
+      }
+
+      const url = await createPresignedDownload(handle.client, handle.bucket, version.objectKey);
+
+      return reply.send({
+        url,
+        expiresIn: 300,
+        filename: version.filename,
+        contentType: version.contentType,
+      });
+    },
+  );
 };

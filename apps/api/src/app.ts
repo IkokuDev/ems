@@ -25,6 +25,7 @@ import { registerStakeholderRoutes } from "./routes/stakeholders";
 import { registerClientIssueRoutes } from "./routes/client-issues";
 import { registerInspectionRoutes } from "./routes/inspections";
 import { registerHandoverRoutes } from "./routes/handover";
+import { registerDocumentRoutes } from "./routes/documents";
 import { registerPortalRoutes } from "./routes/portal";
 import { registerAuditRoutes } from "./routes/audit";
 
@@ -102,6 +103,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(registerClientIssueRoutes, { env });
   await app.register(registerInspectionRoutes, { env });
   await app.register(registerHandoverRoutes, { env });
+  await app.register(registerDocumentRoutes, { env });
   await app.register(registerPortalRoutes, { env });
   await app.register(registerAuditRoutes, { env });
 

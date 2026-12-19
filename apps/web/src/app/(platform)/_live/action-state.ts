@@ -16,3 +16,24 @@ export interface ActionState {
 }
 
 export const EMPTY_ACTION_STATE: ActionState = { error: null, success: null };
+
+/**
+ * A presigned upload target returned to a document-version form.
+ *
+ * The file itself never passes through the application server: the form asks
+ * the API to reserve a version, then sends the bytes straight to storage with
+ * this bounded PUT. Documented here rather than in the `"use server"` module,
+ * which may only export async functions.
+ */
+export interface DocumentUploadTicket {
+  error: string | null;
+  url: string | null;
+  method: string | null;
+  contentType: string | null;
+}
+
+/** A short-lived signed GET target for one version's file. */
+export interface DocumentDownloadTicket {
+  error: string | null;
+  url: string | null;
+}

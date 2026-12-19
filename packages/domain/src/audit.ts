@@ -89,6 +89,14 @@ export const AUDIT_ACTIONS = {
   handoverItemCreated: "handover_item.created",
   handoverItemUpdated: "handover_item.updated",
   handoverItemDeleted: "handover_item.deleted",
+  documentCreated: "document.created",
+  documentUpdated: "document.updated",
+  documentVersionAdded: "document.version_added",
+  documentApproved: "document.approved",
+  documentRejected: "document.rejected",
+  documentShared: "document.shared",
+  documentUnshared: "document.unshared",
+  documentDeleted: "document.deleted",
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
@@ -118,6 +126,9 @@ export const AUDIT_ENTITY_TYPES = {
   clientIssue: "client_issue",
   inspection: "inspection",
   handoverItem: "handover_item",
+  document: "document",
+  documentVersion: "document_version",
+  approval: "approval",
 } as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[keyof typeof AUDIT_ENTITY_TYPES];

@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import { MembershipRole, PrismaClient, ProjectRole } from "@prisma/client";
 import type {
+  ApprovalDecision,
   AssetCategory,
   AssetStatus,
   BuildingStatus,
@@ -19,6 +20,9 @@ import type {
   ClientIssueStatus,
   CostCategory,
   CostEntryType,
+  DocumentApprovalStatus,
+  DocumentCategory,
+  DocumentStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
@@ -1189,6 +1193,126 @@ const REPORTS: DemoReportSet[] = [
   },
 ];
 
+interface DemoDocumentVersion {
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  notes?: string;
+}
+
+interface DemoDocument {
+  title: string;
+  category: DocumentCategory;
+  description: string;
+  status: DocumentStatus;
+  approvalStatus: DocumentApprovalStatus;
+  /** A unit in the same project, by name, that the document is filed against. */
+  unitName?: string;
+  expiresOn?: string;
+  sharedWithClient?: boolean;
+  versions: DemoDocumentVersion[];
+  /** When set, a decision row is recorded against the newest version. */
+  decision?: ApprovalDecision;
+}
+
+interface DemoDocumentSet {
+  slug: string;
+  documents: DemoDocument[];
+}
+
+const DOCUMENTS: DemoDocumentSet[] = [
+  {
+    slug: "marine-drive-estate",
+    documents: [
+      {
+        title: "Building permit — Lagos State",
+        category: "PERMIT",
+        description: "Planning consent and building permit for the whole estate.",
+        status: "ACTIVE",
+        approvalStatus: "APPROVED",
+        expiresOn: "2027-06-30",
+        sharedWithClient: true,
+        versions: [
+          {
+            filename: "building-permit-lagos.pdf",
+            contentType: "application/pdf",
+            sizeBytes: 486_912,
+            notes: "Granted permit as issued.",
+          },
+        ],
+        decision: "APPROVED",
+      },
+      {
+        title: "Block A structural drawings — rev C",
+        category: "DRAWING",
+        description: "Reinforced-concrete framing drawings for Block A, revision C.",
+        status: "ACTIVE",
+        approvalStatus: "PENDING",
+        versions: [
+          {
+            filename: "block-a-structural-rev-b.pdf",
+            contentType: "application/pdf",
+            sizeBytes: 1_248_576,
+            notes: "First issue for review.",
+          },
+          {
+            filename: "block-a-structural-rev-c.pdf",
+            contentType: "application/pdf",
+            sizeBytes: 1_310_720,
+            notes: "Revised zone-2 reinforcement.",
+          },
+        ],
+      },
+      {
+        title: "Sales and purchase agreement — A-01",
+        category: "CONTRACT",
+        description: "The executed sale agreement for unit A-01.",
+        status: "ACTIVE",
+        approvalStatus: "APPROVED",
+        unitName: "A-01",
+        sharedWithClient: true,
+        versions: [
+          {
+            filename: "spa-a-01.docx",
+            contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            sizeBytes: 92_160,
+            notes: "Countersigned copy.",
+          },
+        ],
+        decision: "APPROVED",
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    documents: [
+      {
+        title: "Contractor insurance certificate",
+        category: "CERTIFICATE",
+        description: "Contractor's all-risks insurance for the podium works.",
+        status: "ACTIVE",
+        approvalStatus: "PENDING",
+        expiresOn: "2026-03-31",
+        versions: [
+          {
+            filename: "contractor-insurance.pdf",
+            contentType: "application/pdf",
+            sizeBytes: 204_800,
+          },
+        ],
+      },
+      {
+        title: "Podium curtain wall specification",
+        category: "DRAWING",
+        description: "Performance specification for the podium curtain wall package.",
+        status: "DRAFT",
+        approvalStatus: "NOT_REQUIRED",
+        versions: [],
+      },
+    ],
+  },
+];
+
 interface DemoStakeholder {
   name: string;
   email: string;
@@ -1569,6 +1693,99 @@ async function seedReports(
   }
 
   return demo.reports.length;
+}
+
+/** A plausible private bucket key, mirroring the API's own key layout. */
+function demoObjectKey(
+  organisationId: string,
+  documentId: string,
+  version: number,
+  filename: string,
+): string {
+  const safeName = filename
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+  return `org/${organisationId}/documents/${documentId}-v${version}-${safeName || "file"}`;
+}
+
+/**
+ * Replace a project's document register. Each document is created with its
+ * versions, and, where the demonstration records an approval, a decision is
+ * written against the newest version. The rows describe files; the seed does not
+ * upload bytes, so a seeded download issues a signed link to an object that does
+ * not exist until one is uploaded for real.
+ */
+async function seedDocuments(
+  organisationId: string,
+  projectId: string,
+  demo: DemoDocumentSet,
+  unitIdByName: Map<string, string>,
+  uploadedByUserId: string | null,
+  decidedByUserId: string | null,
+): Promise<{ documents: number; versions: number; approvals: number }> {
+  await prisma.document.deleteMany({ where: { projectId } });
+
+  let versionCount = 0;
+  let approvalCount = 0;
+
+  for (const document of demo.documents) {
+    const shared = document.sharedWithClient ?? false;
+
+    const record = await prisma.document.create({
+      data: {
+        organisationId,
+        projectId,
+        unitId: document.unitName ? (unitIdByName.get(document.unitName) ?? null) : null,
+        title: document.title,
+        category: document.category,
+        description: document.description,
+        status: document.status,
+        approvalStatus: document.approvalStatus,
+        expiresOn: document.expiresOn ? new Date(document.expiresOn) : null,
+        sharedWithClient: shared,
+        sharedAt: shared ? new Date() : null,
+        uploadedByUserId,
+        createdByUserId: uploadedByUserId,
+      },
+    });
+
+    let latestVersionId: string | null = null;
+    let versionNumber = 0;
+    for (const version of document.versions) {
+      versionNumber += 1;
+      const versionRecord = await prisma.documentVersion.create({
+        data: {
+          documentId: record.id,
+          version: versionNumber,
+          objectKey: demoObjectKey(organisationId, record.id, versionNumber, version.filename),
+          filename: version.filename,
+          contentType: version.contentType,
+          sizeBytes: version.sizeBytes,
+          notes: version.notes ?? null,
+          uploadedByUserId,
+        },
+      });
+      latestVersionId = versionRecord.id;
+      versionCount += 1;
+    }
+
+    if (document.decision && latestVersionId) {
+      await prisma.approval.create({
+        data: {
+          documentId: record.id,
+          documentVersionId: latestVersionId,
+          decision: document.decision,
+          note: document.decision === "APPROVED" ? "Approved for issue." : "Returned for revision.",
+          decidedByUserId,
+        },
+      });
+      approvalCount += 1;
+    }
+  }
+
+  return { documents: demo.documents.length, versions: versionCount, approvals: approvalCount };
 }
 
 /** Replace a project's stakeholders, returning their ids keyed by email. */
@@ -2089,6 +2306,31 @@ async function main(): Promise<void> {
     }
   }
 
+  /* ---- Phase 3: the project document register ---- */
+  let documentCount = 0;
+  let documentVersionCount = 0;
+  let approvalCount = 0;
+
+  for (const demo of DOCUMENTS) {
+    const projectId = projectIdBySlug.get(demo.slug);
+    if (!projectId) {
+      continue;
+    }
+
+    const unitIdByName = unitIdBySlug.get(demo.slug) ?? new Map<string, string>();
+    const result = await seedDocuments(
+      organisation.id,
+      projectId,
+      demo,
+      unitIdByName,
+      managerId,
+      ownerId ?? null,
+    );
+    documentCount += result.documents;
+    documentVersionCount += result.versions;
+    approvalCount += result.approvals;
+  }
+
   /* ---- Phase 5: stakeholders, issues, inspections, handover ---- */
   let stakeholderCount = 0;
   let clientIssueCount = 0;
@@ -2160,6 +2402,10 @@ async function main(): Promise<void> {
   console.log(
     `Client relations: ${stakeholderCount} stakeholders, ${clientIssueCount} issues, ` +
       `${inspectionCount} inspections, and ${handoverCount} handover steps.`,
+  );
+  console.log(
+    `Documents: ${documentCount} documents with ${documentVersionCount} versions ` +
+      `and ${approvalCount} recorded approvals.`,
   );
   console.log(`Demo sign-in: owner@example.com / ${DEMO_PASSWORD}`);
   console.log(`Client portal demo: client@example.com / ${DEMO_PASSWORD} (Marine Drive Estate)`);

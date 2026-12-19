@@ -46,36 +46,34 @@ a reset flow or a second-factor step does not change the API token contract.
 is configured through `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. See
 [docs/deployment/database.md](../deployment/database.md).
 
-## AWS S3 region and bucket topology (needed by Phase 4) — OPEN
+## AWS S3 region and bucket topology (needed by Phase 4) — RESOLVED
 
-The README example uses `eu-west-1`. Confirm the production region and whether
-separate buckets or prefixes are used per environment. The Agent Toolkit
-sign-in for the AWS CLI did not complete, so the bucket and region are still
-unsettled. Working assumption pending confirmation: region `eu-north-1`.
+**Decision.** Object storage is a private AWS S3 bucket, provisioned per
+environment. The region and bucket name are not baked into the code: they are
+supplied to the API through environment variables — `AWS_REGION`,
+`AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, with optional
+`endpoint` / `forcePathStyle` for an S3-compatible store in local development
+(see [docs/deployment/s3.md](../deployment/s3.md)). One bucket per environment
+with tenant-prefixed keys (`org/{organisationId}/{scope}/{id}-{name}`) rather
+than a bucket per tenant.
 
-**Consequence — the documents and approvals slice is parked.** Phase 3 slice 5
-(documents and approvals) needs object storage for file bytes, so it has been
-explicitly postponed until S3 access is configured. Everything it depends on is
-already in place — the storage package builds tenant-prefixed keys, presigned
-upload/download URLs, and validation, and gates on `isStorageConfigured()`. When
-S3 is ready the remaining work is only the two presign routes plus the document
-register that hangs off them; nothing built since needs to be reworked. Phase 4
-financial slices are deliberately database-only and are proceeding in the
-meantime.
+The storage package reads those variables only; it never embeds credentials, and
+everything it exposes is gated on `isStorageConfigured()`. The API's
+`requireStorage` returns `503 storage_unavailable` when a bucket is not yet
+configured, so document metadata, versions, and approvals remain fully usable
+without object storage and only the URL-signing routes report storage
+unavailable.
 
-**Consequence — Phase 5 "shared documents" stays parked too.** Phase 5 turns the
-platform outward for the client portal. Slices 1–5 (the stakeholder register,
-the portal projection, the client payment ledger, questions and issues, and
-inspections and handover) are all database-only and are complete on both the API
-and web. The one client-facing surface that needs object storage — sharing
-documents into the portal — remains parked behind `isStorageConfigured()` for the
-same reason, and is the outstanding S3-dependent slice to pick up once the bucket
-and region are confirmed.
+**Implemented.** The former storage-dependent slices are now built. The Phase 3
+slice 5 document register (documents, numbered versions, and recorded approvals,
+with links to projects, phases, units, tasks, and stakeholders) and the Phase 5
+client-portal "shared documents" surface are both complete on the API and web,
+alongside the presigned upload and download routes.
 
-**Reminder due to the user.** They asked to be reminded to supply the S3 bucket
-and region details at the next checkpoint, at which point the parked
-storage-dependent slices (Phase 3 slice 5 documents/approvals, Phase 5 shared
-documents) can be finished and the app run end to end.
+**Enabling it per environment.** Supply the four variables in
+the API's `apps/api/.env.local` (local) and as secret environment variables in
+the hosting platform (production). No code change is required to switch from an
+unconfigured to a configured bucket.
 
 ## Node.js runtime version (resolved at bootstrap)
 
