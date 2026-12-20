@@ -693,6 +693,16 @@ Phase 6 added no product surface. It delivered the seed and demo dataset, an
 authorization review, CI hardening, request-correlated error responses, and the
 deployment runbooks under `docs/deployment/`.
 
+Separately, the **client-interaction expansion** (a distinct track, Phases 0–7)
+is complete. It extends the internal operating system with a client lifecycle
+and portal around it; each phase is documented in `docs/phase-1-client-interaction-report.md`
+through `docs/phase-7-client-interaction-report.md`. **Phase 7 — presentation
+completion and release verification — is the final phase:** the presentation
+build now demonstrates the complete twelve-step fictional client journey from
+both the developer's side and the client portal, and the release was verified
+with the full quality gate, a security review, and a mobile/desktop visual
+review.
+
 The private object store that the document register depends on is now
 provisioned and configured through the API's environment (see
 `docs/deployment/s3.md`); the S3 decision in
@@ -764,11 +774,28 @@ Presentation views (all server-rendered, no client-side data fetching):
 | `/team` | Team and responsibility view |
 | `/progress` | Site progress update view (filterable by project) |
 | `/reports` | Reports view (filterable by weekly/monthly) |
+| `/projects/[projectId]/client-relations` | Internal client-relations view of the 12-step client journey |
 | `/portal` | Client portal preview (switchable demo client) |
 
 Demo data lives in `apps/web/src/demo/` and is never mixed with repository
 queries. Financial figures are illustrative and are not a replacement for
 accounting software.
+
+### The fictional client journey
+
+Presentation mode demonstrates the complete twelve-step client journey from the
+specification: a prospect is qualified, a site visit is booked, a unit is
+reserved, a document is requested, a deposit is recorded, a construction
+milestone is shared, a delay notice is issued with a revised date, a variation is
+presented for the client's decision, an inspection is scheduled, snags are
+recorded and resolved, handover is completed, and a post-handover defect is
+reported and resolved. Each step is shown twice — the **internal developer
+view** on `/projects/[projectId]/client-relations` and the **client portal view**
+on `/portal` — so the separation between the two is visible. The internal view
+includes an internal note (`sharedWithClient: false`) and the "what the client
+can never see" summary to make the boundary explicit; the client view never
+lists internal notes, organisation-wide financials, unrelated projects, or other
+clients.
 
 ## Organisation and project portfolio (Phase 2)
 
