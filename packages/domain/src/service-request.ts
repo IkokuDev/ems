@@ -51,7 +51,10 @@ export function isServiceRequestStatus(value: string): value is ServiceRequestSt
 }
 
 /** The permitted moves for a service request. */
-export const SERVICE_REQUEST_TRANSITIONS: Record<ServiceRequestStatus, readonly ServiceRequestStatus[]> = {
+export const SERVICE_REQUEST_TRANSITIONS: Record<
+  ServiceRequestStatus,
+  readonly ServiceRequestStatus[]
+> = {
   SUBMITTED: ["ACKNOWLEDGED", "IN_PROGRESS", "CANCELLED"],
   ACKNOWLEDGED: ["IN_PROGRESS", "RESOLVED", "CANCELLED"],
   IN_PROGRESS: ["RESOLVED", "CANCELLED"],
@@ -96,10 +99,14 @@ export function assertServiceRequestTarget(target: ServiceRequestTarget): void {
   const hasAsset = target.estateAssetId !== null && target.estateAssetId !== undefined;
 
   if (hasUnit && hasAsset) {
-    throw new DomainRuleError("A service request targets a private unit or a shared asset, not both.");
+    throw new DomainRuleError(
+      "A service request targets a private unit or a shared asset, not both.",
+    );
   }
   if (!hasUnit && !hasAsset) {
-    throw new DomainRuleError("A service request needs a private unit or a shared asset to target.");
+    throw new DomainRuleError(
+      "A service request needs a private unit or a shared asset to target.",
+    );
   }
 }
 

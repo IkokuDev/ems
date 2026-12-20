@@ -193,7 +193,12 @@ export function CreateEstateAssetForm({
         </Field>
 
         <Field label="Status" htmlFor="estate-asset-status">
-          <select id="estate-asset-status" name="status" defaultValue="PLANNED" className={selectClass}>
+          <select
+            id="estate-asset-status"
+            name="status"
+            defaultValue="PLANNED"
+            className={selectClass}
+          >
             {ESTATE_ASSET_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {ESTATE_ASSET_STATUS_LABELS[status]}
@@ -229,7 +234,12 @@ export function CreateEstateAssetForm({
           />
         </Field>
 
-        <Field label="Notes" htmlFor="estate-asset-notes" hint="Optional" className="sm:col-span-2 lg:col-span-3">
+        <Field
+          label="Notes"
+          htmlFor="estate-asset-notes"
+          hint="Optional"
+          className="sm:col-span-2 lg:col-span-3"
+        >
           <textarea
             id="estate-asset-notes"
             name="notes"
@@ -342,7 +352,12 @@ export function EditEstateAssetForm({
           />
         </Field>
 
-        <Field label="Notes" htmlFor={`estate-asset-notes-${asset.id}`} hint="Optional" className="sm:col-span-2">
+        <Field
+          label="Notes"
+          htmlFor={`estate-asset-notes-${asset.id}`}
+          hint="Optional"
+          className="sm:col-span-2"
+        >
           <textarea
             id={`estate-asset-notes-${asset.id}`}
             name="notes"
@@ -401,7 +416,10 @@ export function RaiseServiceRequestForm({
   estateAssets: EstateOption[];
   stakeholders: EstateOption[];
 }) {
-  const [state, formAction, pending] = useActionState(createServiceRequestAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    createServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -430,7 +448,12 @@ export function RaiseServiceRequestForm({
         </Field>
 
         <Field label="Category" htmlFor="service-request-category">
-          <select id="service-request-category" name="category" defaultValue="OTHER" className={selectClass}>
+          <select
+            id="service-request-category"
+            name="category"
+            defaultValue="OTHER"
+            className={selectClass}
+          >
             {SERVICE_REQUEST_CATEGORIES.map((category) => (
               <option key={category} value={category}>
                 {SERVICE_REQUEST_CATEGORY_LABELS[category]}
@@ -440,7 +463,12 @@ export function RaiseServiceRequestForm({
         </Field>
 
         <Field label="Priority" htmlFor="service-request-priority">
-          <select id="service-request-priority" name="priority" defaultValue="MEDIUM" className={selectClass}>
+          <select
+            id="service-request-priority"
+            name="priority"
+            defaultValue="MEDIUM"
+            className={selectClass}
+          >
             {SERVICE_REQUEST_PRIORITIES.map((priority) => (
               <option key={priority} value={priority}>
                 {SERVICE_REQUEST_PRIORITY_LABELS[priority]}
@@ -460,7 +488,12 @@ export function RaiseServiceRequestForm({
           />
         </Field>
 
-        <Field label="Details" htmlFor="service-request-description" hint="Optional" className="sm:col-span-2 lg:col-span-3">
+        <Field
+          label="Details"
+          htmlFor="service-request-description"
+          hint="Optional"
+          className="sm:col-span-2 lg:col-span-3"
+        >
           <textarea
             id="service-request-description"
             name="description"
@@ -489,7 +522,10 @@ export function EditServiceRequestForm({
   projectId: string;
   request: ServiceRequestRecord;
 }) {
-  const [state, formAction, pending] = useActionState(updateServiceRequestAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    updateServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
@@ -497,7 +533,11 @@ export function EditServiceRequestForm({
       <input type="hidden" name="serviceRequestId" value={request.id} />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Title" htmlFor={`service-request-title-${request.id}`} className="sm:col-span-3">
+        <Field
+          label="Title"
+          htmlFor={`service-request-title-${request.id}`}
+          className="sm:col-span-3"
+        >
           <input
             id={`service-request-title-${request.id}`}
             name="title"
@@ -538,7 +578,12 @@ export function EditServiceRequestForm({
           </select>
         </Field>
 
-        <Field label="Details" htmlFor={`service-request-description-${request.id}`} hint="Optional" className="sm:col-span-3">
+        <Field
+          label="Details"
+          htmlFor={`service-request-description-${request.id}`}
+          hint="Optional"
+          className="sm:col-span-3"
+        >
           <textarea
             id={`service-request-description-${request.id}`}
             name="description"
@@ -570,7 +615,10 @@ export function AssignServiceRequestForm({
   request: ServiceRequestRecord;
   assignees: EstateOption[];
 }) {
-  const [state, formAction, pending] = useActionState(assignServiceRequestAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    assignServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-3">
@@ -607,14 +655,21 @@ export function ResolveServiceRequestForm({
   projectId: string;
   request: ServiceRequestRecord;
 }) {
-  const [state, formAction, pending] = useActionState(resolveServiceRequestAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    resolveServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="serviceRequestId" value={request.id} />
 
-      <Field label="Resolution" htmlFor={`service-request-resolution-${request.id}`} className="grow">
+      <Field
+        label="Resolution"
+        htmlFor={`service-request-resolution-${request.id}`}
+        className="grow"
+      >
         <textarea
           id={`service-request-resolution-${request.id}`}
           name="resolutionNote"
@@ -645,7 +700,10 @@ export function CancelServiceRequestForm({
   projectId: string;
   requestId: string;
 }) {
-  const [state, formAction, pending] = useActionState(cancelServiceRequestAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    cancelServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-wrap items-end gap-3">
@@ -755,7 +813,12 @@ export function DraftAnnouncementForm({ projectId }: { projectId: string }) {
         </Field>
 
         <Field label="Category" htmlFor="announcement-category">
-          <select id="announcement-category" name="category" defaultValue="GENERAL" className={selectClass}>
+          <select
+            id="announcement-category"
+            name="category"
+            defaultValue="GENERAL"
+            className={selectClass}
+          >
             {ESTATE_ANNOUNCEMENT_CATEGORIES.map((category) => (
               <option key={category} value={category}>
                 {ESTATE_ANNOUNCEMENT_CATEGORY_LABELS[category]}
@@ -805,7 +868,11 @@ export function EditAnnouncementForm({
       <input type="hidden" name="announcementId" value={announcement.id} />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Title" htmlFor={`announcement-title-${announcement.id}`} className="sm:col-span-2">
+        <Field
+          label="Title"
+          htmlFor={`announcement-title-${announcement.id}`}
+          className="sm:col-span-2"
+        >
           <input
             id={`announcement-title-${announcement.id}`}
             name="title"
@@ -831,7 +898,11 @@ export function EditAnnouncementForm({
           </select>
         </Field>
 
-        <Field label="Notice" htmlFor={`announcement-body-${announcement.id}`} className="sm:col-span-3">
+        <Field
+          label="Notice"
+          htmlFor={`announcement-body-${announcement.id}`}
+          className="sm:col-span-3"
+        >
           <textarea
             id={`announcement-body-${announcement.id}`}
             name="body"
@@ -923,7 +994,10 @@ export function CreateServiceChargeForm({
   units: EstateOption[];
   stakeholders: EstateOption[];
 }) {
-  const [state, formAction, pending] = useActionState(createServiceChargeAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    createServiceChargeAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -980,7 +1054,12 @@ export function CreateServiceChargeForm({
           <input id="service-charge-due" name="dueDate" type="date" className={inputClass} />
         </Field>
 
-        <Field label="Notes" htmlFor="service-charge-notes" hint="Optional" className="sm:col-span-2 lg:col-span-3">
+        <Field
+          label="Notes"
+          htmlFor="service-charge-notes"
+          hint="Optional"
+          className="sm:col-span-2 lg:col-span-3"
+        >
           <textarea
             id="service-charge-notes"
             name="notes"
@@ -1013,7 +1092,10 @@ export function EditServiceChargeForm({
   units: EstateOption[];
   stakeholders: EstateOption[];
 }) {
-  const [state, formAction, pending] = useActionState(updateServiceChargeAction, EMPTY_ACTION_STATE);
+  const [state, formAction, pending] = useActionState(
+    updateServiceChargeAction,
+    EMPTY_ACTION_STATE,
+  );
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
@@ -1088,7 +1170,12 @@ export function EditServiceChargeForm({
           />
         </Field>
 
-        <Field label="Notes" htmlFor={`service-charge-notes-${charge.id}`} hint="Optional" className="sm:col-span-2 lg:col-span-3">
+        <Field
+          label="Notes"
+          htmlFor={`service-charge-notes-${charge.id}`}
+          hint="Optional"
+          className="sm:col-span-2 lg:col-span-3"
+        >
           <textarea
             id={`service-charge-notes-${charge.id}`}
             name="notes"
@@ -1260,7 +1347,9 @@ export function CreateManagementTransferForm({ projectId }: { projectId: string 
             name="items"
             rows={4}
             className={inputClass}
-            placeholder={"Hand over as-built drawings\nTransfer plant and equipment\nIntroduce the maintenance contractor"}
+            placeholder={
+              "Hand over as-built drawings\nTransfer plant and equipment\nIntroduce the maintenance contractor"
+            }
           />
         </Field>
       </div>
@@ -1341,7 +1430,12 @@ export function EditManagementTransferForm({
           />
         </Field>
 
-        <Field label="Notes" htmlFor={`transfer-notes-${transfer.id}`} hint="Optional" className="sm:col-span-2">
+        <Field
+          label="Notes"
+          htmlFor={`transfer-notes-${transfer.id}`}
+          hint="Optional"
+          className="sm:col-span-2"
+        >
           <textarea
             id={`transfer-notes-${transfer.id}`}
             name="notes"
@@ -1449,7 +1543,12 @@ export function UpdateTransferItemForm({
         </select>
       </Field>
 
-      <Field label="Notes" htmlFor={`transfer-item-notes-${item.id}`} hint="Optional" className="grow">
+      <Field
+        label="Notes"
+        htmlFor={`transfer-item-notes-${item.id}`}
+        hint="Optional"
+        className="grow"
+      >
         <input
           id={`transfer-item-notes-${item.id}`}
           name="notes"

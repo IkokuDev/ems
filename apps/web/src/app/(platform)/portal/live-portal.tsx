@@ -1894,8 +1894,8 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Your service-charge statements</h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Statements issued to you for estate services. This is a record of what has been issued;
-              payment is arranged with the organisation.
+              Statements issued to you for estate services. This is a record of what has been
+              issued; payment is arranged with the organisation.
             </p>
           </div>
           {serviceCharges.items.length === 0 ? (

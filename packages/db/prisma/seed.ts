@@ -45,10 +45,17 @@ import type {
   EnquiryProfile,
   EnquirySource,
   EnquiryStatus,
+  EstateAnnouncementCategory,
+  EstateAnnouncementStatus,
+  EstateAssetCategory,
+  EstateAssetStatus,
   HandoverAppointmentStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
+  ManagementTransferItemStatus,
+  ManagementTransferStatus,
+  ManagementTransferType,
   MilestoneStatus,
   NotificationDeliveryState,
   PaymentMethod,
@@ -60,6 +67,10 @@ import type {
   ReportKind,
   ReportStatus,
   ReservationStatus,
+  ServiceChargeStatus,
+  ServiceRequestCategory,
+  ServiceRequestPriority,
+  ServiceRequestStatus,
   SiteVisitStatus,
   SiteVisitType,
   SnagStatus,
@@ -1525,6 +1536,302 @@ interface DemoClientRelations {
   warranties: DemoWarranty[];
   defects: DemoDefect[];
 }
+
+/* ---- Phase 6: shared estate assets and estate operations ---- */
+
+interface DemoEstateAsset {
+  /** Matches a demo service request by this key so it can target this asset. */
+  key: string;
+  name: string;
+  category: EstateAssetCategory;
+  status: EstateAssetStatus;
+  location?: string;
+  quantity?: number;
+  /** A unit is only set for a private, household asset — never a shared one. */
+  unitName?: string;
+  notes?: string;
+}
+
+interface DemoServiceRequest {
+  estateAssetKey?: string;
+  /** A request targets a unit or a shared asset — never both, never neither. */
+  unitName?: string;
+  stakeholderEmail?: string;
+  title: string;
+  description?: string;
+  category: ServiceRequestCategory;
+  priority: ServiceRequestPriority;
+  status: ServiceRequestStatus;
+  raisedByClient?: boolean;
+  assignedToEmail?: string;
+  acknowledgedAt?: string;
+  resolvedAt?: string;
+  resolutionNote?: string;
+  closedAt?: string;
+  cancelledAt?: string;
+  cancellationReason?: string;
+}
+
+interface DemoEstateAnnouncement {
+  title: string;
+  body: string;
+  category: EstateAnnouncementCategory;
+  status: EstateAnnouncementStatus;
+  publishedByEmail?: string;
+  publishedAt?: string;
+  archivedAt?: string;
+}
+
+interface DemoServiceCharge {
+  unitName?: string;
+  stakeholderEmail?: string;
+  periodLabel: string;
+  amount?: number;
+  currency: string;
+  dueDate?: string;
+  status: ServiceChargeStatus;
+  issuedAt?: string;
+  paidAt?: string;
+  notes?: string;
+}
+
+interface DemoManagementTransferItem {
+  label: string;
+  status: ManagementTransferItemStatus;
+  notes?: string;
+  completedAt?: string;
+}
+
+interface DemoManagementTransfer {
+  type: ManagementTransferType;
+  status: ManagementTransferStatus;
+  fromPartyName: string;
+  toPartyName: string;
+  effectiveDate?: string;
+  notes?: string;
+  completedAt?: string;
+  cancelledAt?: string;
+  cancellationReason?: string;
+  items: DemoManagementTransferItem[];
+}
+
+interface DemoEstateOperations {
+  slug: string;
+  assets: DemoEstateAsset[];
+  serviceRequests: DemoServiceRequest[];
+  announcements: DemoEstateAnnouncement[];
+  serviceCharges: DemoServiceCharge[];
+  managementTransfers: DemoManagementTransfer[];
+}
+
+const ESTATE_OPERATIONS: DemoEstateOperations[] = [
+  {
+    slug: "marine-drive-estate",
+    assets: [
+      {
+        key: "inner-road",
+        name: "Estate inner road",
+        category: "ROAD",
+        status: "ACTIVE",
+        location: "Phase 1, across Blocks A and B",
+        notes: "Includes the shared drainage channel along the northern kerb.",
+      },
+      {
+        key: "gatehouse",
+        name: "Security gatehouse",
+        category: "SECURITY",
+        status: "ACTIVE",
+        location: "Main entrance, Marine Drive",
+        notes: "Manned around the clock by the estate security contractor.",
+      },
+      {
+        key: "borehole",
+        name: "Communal borehole and pump",
+        category: "UTILITY",
+        status: "MAINTENANCE",
+        location: "Services compound behind Block B",
+        notes: "Pump serviced quarterly; last service is being carried out this week.",
+      },
+      {
+        key: "communal-generator",
+        name: "Standby generator",
+        category: "UTILITY",
+        status: "ACTIVE",
+        location: "Services compound behind Block B",
+        quantity: 1,
+      },
+      {
+        key: "private-wall",
+        name: "A-01 garden boundary wall",
+        category: "OTHER",
+        status: "ACTIVE",
+        unitName: "A-01",
+        notes: "Private to the household, not part of the shared register.",
+      },
+    ],
+    serviceRequests: [
+      {
+        estateAssetKey: "inner-road",
+        title: "Pothole beside the Block A junction",
+        description: "A pothole has opened up where the inner road meets Block A.",
+        category: "COMMON_AREA_REPAIR",
+        priority: "HIGH",
+        status: "IN_PROGRESS",
+        assignedToEmail: "manager@example.com",
+        acknowledgedAt: "2026-02-06T09:15:00.000Z",
+      },
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        title: "Front door lock stiff",
+        description: "The main door lock is stiff and takes several attempts to turn.",
+        category: "OTHER",
+        priority: "LOW",
+        status: "SUBMITTED",
+        raisedByClient: true,
+      },
+      {
+        estateAssetKey: "communal-generator",
+        title: "Generator not starting on the weekly test",
+        category: "UTILITIES",
+        priority: "URGENT",
+        status: "CLOSED",
+        assignedToEmail: "member@example.com",
+        acknowledgedAt: "2026-01-28T08:00:00.000Z",
+        resolvedAt: "2026-01-28T15:30:00.000Z",
+        resolutionNote: "Battery replaced and the changeover panel re-tested; now starts cleanly.",
+        closedAt: "2026-01-29T10:00:00.000Z",
+      },
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        title: "Request for a second bin store key",
+        category: "WASTE",
+        priority: "MEDIUM",
+        status: "CANCELLED",
+        cancelledAt: "2026-02-01T12:00:00.000Z",
+        cancellationReason: "Resolved directly with the household.",
+      },
+    ],
+    announcements: [
+      {
+        title: "Borehole maintenance this Saturday",
+        body: "The communal borehole will be serviced on Saturday between 08:00 and 12:00. Water will be available from the reserve tank during this window.",
+        category: "MAINTENANCE",
+        status: "PUBLISHED",
+        publishedByEmail: "manager@example.com",
+        publishedAt: "2026-02-04T17:00:00.000Z",
+      },
+      {
+        title: "Service charge statements for Q1 2026",
+        body: "First-quarter service charge statements have been issued. Please settle them by 31 March 2026; speak to the estate office if you have any questions.",
+        category: "FEE",
+        status: "PUBLISHED",
+        publishedByEmail: "owner@example.com",
+        publishedAt: "2026-02-01T09:00:00.000Z",
+      },
+      {
+        title: "Residents' association meeting",
+        body: "The next residents' association meeting will be held in the gatehouse on the last Friday of the month at 18:00.",
+        category: "EVENT",
+        status: "DRAFT",
+      },
+      {
+        title: "Road resurfacing completed",
+        body: "The inner road resurfacing is complete. Thank you for your patience during the works.",
+        category: "GENERAL",
+        status: "ARCHIVED",
+        publishedByEmail: "manager@example.com",
+        publishedAt: "2025-12-10T16:00:00.000Z",
+        archivedAt: "2026-01-05T09:00:00.000Z",
+      },
+    ],
+    serviceCharges: [
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        periodLabel: "2026 Q1",
+        amount: 12000,
+        currency: "NGN",
+        dueDate: "2026-03-31",
+        status: "ISSUED",
+        issuedAt: "2026-02-01T09:00:00.000Z",
+        notes: "Covers estate security, common-area cleaning, and grounds maintenance.",
+      },
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        periodLabel: "2025 Q4",
+        amount: 11500,
+        currency: "NGN",
+        dueDate: "2025-12-31",
+        status: "PAID",
+        issuedAt: "2025-11-05T09:00:00.000Z",
+        paidAt: "2025-12-18T14:20:00.000Z",
+      },
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        periodLabel: "2026 Q1",
+        amount: 12000,
+        currency: "NGN",
+        dueDate: "2026-03-31",
+        status: "DRAFT",
+        notes: "Hold until the ownership transfer on B-02 is confirmed.",
+      },
+    ],
+    managementTransfers: [
+      {
+        type: "DEVELOPER_TO_ASSOCIATION",
+        status: "IN_PROGRESS",
+        fromPartyName: "Demo Development Co.",
+        toPartyName: "Marine Drive Residents Association",
+        effectiveDate: "2026-06-30",
+        notes: "Responsibility for the shared assets moves once every step is settled.",
+        items: [
+          {
+            label: "Handover pack delivered to the association",
+            status: "COMPLETE",
+            completedAt: "2026-02-10T10:00:00.000Z",
+          },
+          {
+            label: "Shared asset register signed over",
+            status: "PENDING",
+          },
+          {
+            label: "Service-charge records reconciled",
+            status: "IN_PROGRESS",
+          },
+          {
+            label: "Security contract novated",
+            status: "NOT_APPLICABLE",
+          },
+        ],
+      },
+      {
+        type: "DEVELOPER_TO_MANAGER",
+        status: "COMPLETED",
+        fromPartyName: "Demo Development Co.",
+        toPartyName: "Coastline Facilities Management",
+        effectiveDate: "2025-09-30",
+        completedAt: "2025-09-30T16:00:00.000Z",
+        notes: "Retained so the chain of responsibility for the shared assets is preserved.",
+        items: [
+          {
+            label: "Facilities management agreement executed",
+            status: "COMPLETE",
+            completedAt: "2025-09-20T11:00:00.000Z",
+          },
+          {
+            label: "Asset condition survey completed",
+            status: "COMPLETE",
+            completedAt: "2025-09-25T14:30:00.000Z",
+          },
+        ],
+      },
+    ],
+  },
+];
 
 const CLIENT_RELATIONS: DemoClientRelations[] = [
   {
@@ -3117,6 +3424,170 @@ async function seedClientRelations(
 }
 
 /**
+ * Replace a project's estate-operations foundation: the shared estate assets,
+ * the service requests raised against a unit or a shared asset, the estate
+ * announcements, the service-charge statements, and the management transfers
+ * with their checklists. A private asset (one that points at a unit) is seeded
+ * alongside the shared ones, and a completed transfer is retained, so the demo
+ * shows the shared-versus-private distinction and the retained responsibility
+ * history rather than merely asserting them.
+ */
+async function seedEstateOperations(
+  organisationId: string,
+  projectId: string,
+  demo: DemoEstateOperations,
+  stakeholderIdByEmail: Map<string, string>,
+  unitIdByName: Map<string, string>,
+  userIdByEmail: Map<string, string>,
+  actorUserId: string | null,
+): Promise<{
+  assets: number;
+  serviceRequests: number;
+  announcements: number;
+  serviceCharges: number;
+  managementTransfers: number;
+}> {
+  await prisma.managementTransferItem.deleteMany({ where: { transfer: { projectId } } });
+  await prisma.managementTransfer.deleteMany({ where: { projectId } });
+  await prisma.serviceChargeStatement.deleteMany({ where: { projectId } });
+  await prisma.estateAnnouncement.deleteMany({ where: { projectId } });
+  await prisma.serviceRequest.deleteMany({ where: { projectId } });
+  await prisma.estateAsset.deleteMany({ where: { projectId } });
+
+  // A service request can target an asset, so remember which asset was created
+  // for each demo key.
+  const assetIdByKey = new Map<string, string>();
+
+  for (const asset of demo.assets) {
+    const record = await prisma.estateAsset.create({
+      data: {
+        projectId,
+        unitId: asset.unitName ? (unitIdByName.get(asset.unitName) ?? null) : null,
+        name: asset.name,
+        category: asset.category,
+        status: asset.status,
+        location: asset.location ?? null,
+        quantity: asset.quantity ?? 1,
+        notes: asset.notes ?? null,
+        createdByUserId: actorUserId,
+      },
+    });
+
+    assetIdByKey.set(asset.key, record.id);
+  }
+
+  for (const request of demo.serviceRequests) {
+    await prisma.serviceRequest.create({
+      data: {
+        projectId,
+        unitId: request.unitName ? (unitIdByName.get(request.unitName) ?? null) : null,
+        estateAssetId: request.estateAssetKey
+          ? (assetIdByKey.get(request.estateAssetKey) ?? null)
+          : null,
+        stakeholderId: request.stakeholderEmail
+          ? (stakeholderIdByEmail.get(request.stakeholderEmail) ?? null)
+          : null,
+        title: request.title,
+        description: request.description ?? null,
+        category: request.category,
+        priority: request.priority,
+        status: request.status,
+        raisedByUserId: request.raisedByClient ? null : actorUserId,
+        assignedToUserId: request.assignedToEmail
+          ? (userIdByEmail.get(request.assignedToEmail) ?? null)
+          : null,
+        acknowledgedAt: request.acknowledgedAt ? new Date(request.acknowledgedAt) : null,
+        acknowledgedByUserId: request.acknowledgedAt ? actorUserId : null,
+        resolvedAt: request.resolvedAt ? new Date(request.resolvedAt) : null,
+        resolvedByUserId: request.resolvedAt ? actorUserId : null,
+        resolutionNote: request.resolutionNote ?? null,
+        closedAt: request.closedAt ? new Date(request.closedAt) : null,
+        cancelledAt: request.cancelledAt ? new Date(request.cancelledAt) : null,
+        cancellationReason: request.cancellationReason ?? null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  for (const announcement of demo.announcements) {
+    await prisma.estateAnnouncement.create({
+      data: {
+        organisationId,
+        projectId,
+        title: announcement.title,
+        body: announcement.body,
+        category: announcement.category,
+        status: announcement.status,
+        publishedAt: announcement.publishedAt ? new Date(announcement.publishedAt) : null,
+        publishedByUserId: announcement.publishedByEmail
+          ? (userIdByEmail.get(announcement.publishedByEmail) ?? null)
+          : null,
+        archivedAt: announcement.archivedAt ? new Date(announcement.archivedAt) : null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  for (const charge of demo.serviceCharges) {
+    await prisma.serviceChargeStatement.create({
+      data: {
+        organisationId,
+        projectId,
+        unitId: charge.unitName ? (unitIdByName.get(charge.unitName) ?? null) : null,
+        stakeholderId: charge.stakeholderEmail
+          ? (stakeholderIdByEmail.get(charge.stakeholderEmail) ?? null)
+          : null,
+        periodLabel: charge.periodLabel,
+        amount: charge.amount ?? null,
+        currency: charge.currency,
+        dueDate: charge.dueDate ? new Date(charge.dueDate) : null,
+        status: charge.status,
+        issuedAt: charge.issuedAt ? new Date(charge.issuedAt) : null,
+        paidAt: charge.paidAt ? new Date(charge.paidAt) : null,
+        notes: charge.notes ?? null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  for (const transfer of demo.managementTransfers) {
+    await prisma.managementTransfer.create({
+      data: {
+        organisationId,
+        projectId,
+        type: transfer.type,
+        status: transfer.status,
+        fromPartyName: transfer.fromPartyName,
+        toPartyName: transfer.toPartyName,
+        effectiveDate: transfer.effectiveDate ? new Date(transfer.effectiveDate) : null,
+        notes: transfer.notes ?? null,
+        completedAt: transfer.completedAt ? new Date(transfer.completedAt) : null,
+        cancelledAt: transfer.cancelledAt ? new Date(transfer.cancelledAt) : null,
+        cancellationReason: transfer.cancellationReason ?? null,
+        createdByUserId: actorUserId,
+        items: {
+          create: transfer.items.map((item, index) => ({
+            label: item.label,
+            status: item.status,
+            notes: item.notes ?? null,
+            sequence: index + 1,
+            completedAt: item.completedAt ? new Date(item.completedAt) : null,
+          })),
+        },
+      },
+    });
+  }
+
+  return {
+    assets: demo.assets.length,
+    serviceRequests: demo.serviceRequests.length,
+    announcements: demo.announcements.length,
+    serviceCharges: demo.serviceCharges.length,
+    managementTransfers: demo.managementTransfers.length,
+  };
+}
+
+/**
  * Replace a project's client-engagement journey: the lifecycle with its stage
  * history, the client's actions, the messages drafted and shared, the document
  * requests, and the decisions put to the client. Staff-facing rows (a draft, an
@@ -4047,6 +4518,13 @@ async function main(): Promise<void> {
   let allocationCount = 0;
   let transactionDocumentCount = 0;
 
+  /* ---- Phase 6: shared estate assets and estate operations ---- */
+  let estateAssetCount = 0;
+  let serviceRequestCount = 0;
+  let estateAnnouncementCount = 0;
+  let serviceChargeCount = 0;
+  let managementTransferCount = 0;
+
   for (const demo of STAKEHOLDERS) {
     const projectId = projectIdBySlug.get(demo.slug);
     if (!projectId) {
@@ -4120,6 +4598,24 @@ async function main(): Promise<void> {
       allocationCount += result.allocations;
       transactionDocumentCount += result.transactionDocuments;
     }
+
+    const estate = ESTATE_OPERATIONS.find((entry) => entry.slug === demo.slug);
+    if (estate) {
+      const result = await seedEstateOperations(
+        organisation.id,
+        projectId,
+        estate,
+        stakeholderIdByEmail,
+        unitIdByName,
+        userIdByEmail,
+        managerId,
+      );
+      estateAssetCount += result.assets;
+      serviceRequestCount += result.serviceRequests;
+      estateAnnouncementCount += result.announcements;
+      serviceChargeCount += result.serviceCharges;
+      managementTransferCount += result.managementTransfers;
+    }
   }
 
   await prisma.invitation.upsert({
@@ -4167,6 +4663,11 @@ async function main(): Promise<void> {
     `Transactions: ${enquiryCount} enquiries, ${siteVisitCount} site visits, ` +
       `${reservationCount} reservations, ${allocationCount} allocations, and ` +
       `${transactionDocumentCount} transaction documents.`,
+  );
+  console.log(
+    `Estate operations: ${estateAssetCount} estate assets, ${serviceRequestCount} service requests, ` +
+      `${estateAnnouncementCount} announcements, ${serviceChargeCount} service charges, and ` +
+      `${managementTransferCount} management transfers.`,
   );
   console.log(
     `Documents: ${documentCount} documents with ${documentVersionCount} versions ` +

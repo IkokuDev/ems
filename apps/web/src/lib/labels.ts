@@ -789,12 +789,13 @@ export const MANAGEMENT_TRANSFER_STATUS_LABELS: Record<ManagementTransferStatus,
   CANCELLED: "Cancelled",
 };
 
-export const MANAGEMENT_TRANSFER_ITEM_STATUS_LABELS: Record<ManagementTransferItemStatus, string> = {
-  PENDING: "Pending",
-  IN_PROGRESS: "In progress",
-  COMPLETE: "Complete",
-  NOT_APPLICABLE: "Not applicable",
-};
+export const MANAGEMENT_TRANSFER_ITEM_STATUS_LABELS: Record<ManagementTransferItemStatus, string> =
+  {
+    PENDING: "Pending",
+    IN_PROGRESS: "In progress",
+    COMPLETE: "Complete",
+    NOT_APPLICABLE: "Not applicable",
+  };
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "organisation.registered": "Organisation registered",

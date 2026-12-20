@@ -122,9 +122,14 @@ export const registerEstateAssetRoutes: FastifyPluginAsync<EstateAssetRoutesOpti
 
     await assertProject(context.organisationId, projectId);
 
-    const estateAssets = await listEstateAssetsForProject(prisma, context.organisationId, projectId, {
-      ...(status ? { status } : {}),
-    });
+    const estateAssets = await listEstateAssetsForProject(
+      prisma,
+      context.organisationId,
+      projectId,
+      {
+        ...(status ? { status } : {}),
+      },
+    );
 
     return reply.send({ estateAssets });
   });

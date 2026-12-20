@@ -1,4 +1,9 @@
-import type { OccupancyStatus, Prisma, PrismaClient, StakeholderRelationship } from "@prisma/client";
+import type {
+  OccupancyStatus,
+  Prisma,
+  PrismaClient,
+  StakeholderRelationship,
+} from "@prisma/client";
 
 /**
  * Stakeholder repository: the organisation's client register.

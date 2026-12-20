@@ -344,7 +344,9 @@ async function LiveEstateOperations({ params }: { params: Promise<{ projectId: s
 
         <Card className="p-0">
           {serviceRequests.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-slate-500">No service requests have been raised.</p>
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No service requests have been raised.
+            </p>
           ) : (
             <Table>
               <TableHead>
@@ -741,7 +743,9 @@ async function LiveEstateOperations({ params }: { params: Promise<{ projectId: s
                           </p>
                         ) : null}
                         {transfer.notes ? (
-                          <p className="mt-1 max-w-prose text-sm text-slate-500">{transfer.notes}</p>
+                          <p className="mt-1 max-w-prose text-sm text-slate-500">
+                            {transfer.notes}
+                          </p>
                         ) : null}
                         {transfer.cancellationReason ? (
                           <p className="mt-1 max-w-prose text-sm text-slate-500">

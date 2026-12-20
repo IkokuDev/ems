@@ -126,7 +126,9 @@ export const registerManagementTransferRoutes: FastifyPluginAsync<
 
     const managementTransfers = transfers.map((transfer) => ({
       ...transfer,
-      checklist: summariseManagementTransfer(transfer.items.map((item) => ({ status: item.status }))),
+      checklist: summariseManagementTransfer(
+        transfer.items.map((item) => ({ status: item.status })),
+      ),
     }));
 
     return reply.send({ managementTransfers });

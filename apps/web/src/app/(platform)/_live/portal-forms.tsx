@@ -669,11 +669,7 @@ export function SubmitPortalServiceRequestForm({
           htmlFor="portal-service-request-target"
           hint="Your own unit, or a shared part of the estate"
         >
-          <select
-            id="portal-service-request-target"
-            name="estateAssetId"
-            className={selectClass}
-          >
+          <select id="portal-service-request-target" name="estateAssetId" className={selectClass}>
             <option value="">My unit</option>
             {estateAssets.map((asset) => (
               <option key={asset.id} value={asset.id}>

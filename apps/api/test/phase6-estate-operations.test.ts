@@ -49,7 +49,6 @@ let projectTwoId: string;
 let unitId: string;
 let unitTwoId: string;
 let stakeholderA: string;
-let stakeholderB: string;
 let sharedAssetId: string;
 let privateAssetId: string;
 let requestSharedId: string;
@@ -186,7 +185,9 @@ beforeAll(async () => {
   };
 
   stakeholderA = await createStakeholder("Ada Client", "clientap6", clientA.userId);
-  stakeholderB = await createStakeholder("Ben Client", "clientbp6", clientB.userId);
+  // Ben gets his own stakeholder and portal access so the cross-client checks
+  // have a second client identity to compare against.
+  await createStakeholder("Ben Client", "clientbp6", clientB.userId);
 
   // Ada owns a unit, so a request she raises without naming an asset lands on it.
   const linked = await asAlpha("PATCH", `/stakeholders/${stakeholderA}`, { payload: { unitId } });
@@ -494,7 +495,9 @@ describe("client service requests", () => {
     const response = await asClientB(`/portal/projects/${projectId}`);
     expect(response.statusCode).toBe(200);
 
-    const ids = (response.json().serviceRequests.items as { id: string }[]).map((entry) => entry.id);
+    const ids = (response.json().serviceRequests.items as { id: string }[]).map(
+      (entry) => entry.id,
+    );
     expect(ids).not.toContain(portalRequestId);
   });
 
@@ -625,10 +628,7 @@ describe("service charges", () => {
     });
     expect(draft.statusCode).toBe(201);
 
-    const response = await asAlpha(
-      "POST",
-      `/service-charges/${draft.json().serviceCharge.id}/pay`,
-    );
+    const response = await asAlpha("POST", `/service-charges/${draft.json().serviceCharge.id}/pay`);
     expect(response.statusCode).toBe(422);
     expect(response.json().error.code).toBe("domain_rule_violation");
   });
@@ -714,11 +714,9 @@ describe("management transfers", () => {
   });
 
   it("settles the checklist steps", async () => {
-    const first = await asAlpha(
-      "PATCH",
-      `/management-transfers/${transferId}/items/${itemOneId}`,
-      { payload: { status: "COMPLETE" } },
-    );
+    const first = await asAlpha("PATCH", `/management-transfers/${transferId}/items/${itemOneId}`, {
+      payload: { status: "COMPLETE" },
+    });
     expect(first.statusCode).toBe(200);
     expect(first.json().item.status).toBe("COMPLETE");
 

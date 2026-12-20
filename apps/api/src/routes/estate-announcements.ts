@@ -57,198 +57,199 @@ const updateEstateAnnouncementSchema = z.object(announcementFields).partial();
 
 const listQuerySchema = z.object({ status: z.enum(ESTATE_ANNOUNCEMENT_STATUSES).optional() });
 
-export const registerEstateAnnouncementRoutes: FastifyPluginAsync<EstateAnnouncementRoutesOptions> =
-  async (app, options) => {
-    const { env } = options;
+export const registerEstateAnnouncementRoutes: FastifyPluginAsync<
+  EstateAnnouncementRoutesOptions
+> = async (app, options) => {
+  const { env } = options;
 
-    async function assertProject(organisationId: string, projectId: string): Promise<void> {
-      if (!(await findOwnedProjectId(prisma, organisationId, projectId))) {
-        throw notFound("Project");
-      }
+  async function assertProject(organisationId: string, projectId: string): Promise<void> {
+    if (!(await findOwnedProjectId(prisma, organisationId, projectId))) {
+      throw notFound("Project");
+    }
+  }
+
+  async function requireAnnouncement(organisationId: string, announcementId: string) {
+    const announcement = await findOwnedEstateAnnouncement(prisma, organisationId, announcementId);
+    if (!announcement) {
+      throw notFound("Estate announcement");
+    }
+    return announcement;
+  }
+
+  app.get("/projects/:projectId/estate-announcements", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:read");
+    const { projectId } = projectIdSchema.parse(request.params);
+    const { status } = listQuerySchema.parse(request.query ?? {});
+
+    await assertProject(context.organisationId, projectId);
+
+    const estateAnnouncements = await listEstateAnnouncementsForProject(
+      prisma,
+      context.organisationId,
+      projectId,
+      { ...(status ? { status } : {}) },
+    );
+
+    return reply.send({ estateAnnouncements });
+  });
+
+  app.post("/projects/:projectId/estate-announcements", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
+    const { projectId } = projectIdSchema.parse(request.params);
+    const input = createEstateAnnouncementSchema.parse(request.body);
+
+    await assertProject(context.organisationId, projectId);
+    assertEstateAnnouncementDetails({ title: input.title, body: input.body });
+
+    const estateAnnouncement = await createEstateAnnouncement(prisma, {
+      organisationId: context.organisationId,
+      projectId,
+      title: input.title,
+      body: input.body,
+      category: input.category,
+      ...(input.status ? { status: input.status } : {}),
+      createdByUserId: context.userId,
+    });
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.estateAnnouncementCreated,
+      entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
+      entityId: estateAnnouncement.id,
+      metadata: {
+        projectId,
+        title: estateAnnouncement.title,
+        category: estateAnnouncement.category,
+      },
+    });
+
+    return reply.status(201).send({ estateAnnouncement });
+  });
+
+  app.patch("/estate-announcements/:announcementId", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
+    const { announcementId } = announcementIdSchema.parse(request.params);
+    const input = updateEstateAnnouncementSchema.parse(request.body);
+
+    const existing = await requireAnnouncement(context.organisationId, announcementId);
+
+    if (input.title !== undefined || input.body !== undefined) {
+      assertEstateAnnouncementDetails({
+        title: input.title ?? existing.title,
+        body: input.body ?? existing.body,
+      });
     }
 
-    async function requireAnnouncement(organisationId: string, announcementId: string) {
-      const announcement = await findOwnedEstateAnnouncement(
-        prisma,
-        organisationId,
-        announcementId,
-      );
-      if (!announcement) {
-        throw notFound("Estate announcement");
-      }
-      return announcement;
+    const estateAnnouncement = await updateEstateAnnouncement(
+      prisma,
+      context.organisationId,
+      announcementId,
+      {
+        ...(input.title === undefined ? {} : { title: input.title }),
+        ...(input.body === undefined ? {} : { body: input.body }),
+        ...(input.category === undefined ? {} : { category: input.category }),
+      },
+    );
+    if (!estateAnnouncement) {
+      throw notFound("Estate announcement");
     }
 
-    app.get("/projects/:projectId/estate-announcements", async (request, reply) => {
-      const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:read");
-      const { projectId } = projectIdSchema.parse(request.params);
-      const { status } = listQuerySchema.parse(request.query ?? {});
-
-      await assertProject(context.organisationId, projectId);
-
-      const estateAnnouncements = await listEstateAnnouncementsForProject(
-        prisma,
-        context.organisationId,
-        projectId,
-        { ...(status ? { status } : {}) },
-      );
-
-      return reply.send({ estateAnnouncements });
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.estateAnnouncementUpdated,
+      entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
+      entityId: estateAnnouncement.id,
+      metadata: { projectId: estateAnnouncement.projectId, changed: Object.keys(input) },
     });
 
-    app.post("/projects/:projectId/estate-announcements", async (request, reply) => {
-      const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
-      const { projectId } = projectIdSchema.parse(request.params);
-      const input = createEstateAnnouncementSchema.parse(request.body);
+    return reply.send({ estateAnnouncement });
+  });
 
-      await assertProject(context.organisationId, projectId);
-      assertEstateAnnouncementDetails({ title: input.title, body: input.body });
+  app.post("/estate-announcements/:announcementId/publish", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
+    const { announcementId } = announcementIdSchema.parse(request.params);
 
-      const estateAnnouncement = await createEstateAnnouncement(prisma, {
-        organisationId: context.organisationId,
-        projectId,
-        title: input.title,
-        body: input.body,
-        category: input.category,
-        ...(input.status ? { status: input.status } : {}),
-        createdByUserId: context.userId,
-      });
+    const existing = await requireAnnouncement(context.organisationId, announcementId);
+    assertEstateAnnouncementPublishable(existing.status);
 
-      await recordAuditEvent(prisma, {
-        organisationId: context.organisationId,
-        actorUserId: context.userId,
-        action: AUDIT_ACTIONS.estateAnnouncementCreated,
-        entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
-        entityId: estateAnnouncement.id,
-        metadata: { projectId, title: estateAnnouncement.title, category: estateAnnouncement.category },
-      });
+    const estateAnnouncement = await publishEstateAnnouncement(
+      prisma,
+      context.organisationId,
+      announcementId,
+      { publishedByUserId: context.userId, at: new Date() },
+    );
+    if (!estateAnnouncement) {
+      throw notFound("Estate announcement");
+    }
 
-      return reply.status(201).send({ estateAnnouncement });
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.estateAnnouncementPublished,
+      entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
+      entityId: estateAnnouncement.id,
+      metadata: { projectId: estateAnnouncement.projectId, title: estateAnnouncement.title },
     });
 
-    app.patch("/estate-announcements/:announcementId", async (request, reply) => {
-      const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
-      const { announcementId } = announcementIdSchema.parse(request.params);
-      const input = updateEstateAnnouncementSchema.parse(request.body);
+    return reply.send({ estateAnnouncement });
+  });
 
-      const existing = await requireAnnouncement(context.organisationId, announcementId);
+  app.post("/estate-announcements/:announcementId/archive", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
+    const { announcementId } = announcementIdSchema.parse(request.params);
 
-      if (input.title !== undefined || input.body !== undefined) {
-        assertEstateAnnouncementDetails({
-          title: input.title ?? existing.title,
-          body: input.body ?? existing.body,
-        });
-      }
+    const existing = await requireAnnouncement(context.organisationId, announcementId);
+    assertEstateAnnouncementArchivable(existing.status);
 
-      const estateAnnouncement = await updateEstateAnnouncement(
-        prisma,
-        context.organisationId,
-        announcementId,
-        {
-          ...(input.title === undefined ? {} : { title: input.title }),
-          ...(input.body === undefined ? {} : { body: input.body }),
-          ...(input.category === undefined ? {} : { category: input.category }),
-        },
-      );
-      if (!estateAnnouncement) {
-        throw notFound("Estate announcement");
-      }
+    const estateAnnouncement = await archiveEstateAnnouncement(
+      prisma,
+      context.organisationId,
+      announcementId,
+      { at: new Date() },
+    );
+    if (!estateAnnouncement) {
+      throw notFound("Estate announcement");
+    }
 
-      await recordAuditEvent(prisma, {
-        organisationId: context.organisationId,
-        actorUserId: context.userId,
-        action: AUDIT_ACTIONS.estateAnnouncementUpdated,
-        entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
-        entityId: estateAnnouncement.id,
-        metadata: { projectId: estateAnnouncement.projectId, changed: Object.keys(input) },
-      });
-
-      return reply.send({ estateAnnouncement });
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.estateAnnouncementArchived,
+      entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
+      entityId: estateAnnouncement.id,
+      metadata: { projectId: estateAnnouncement.projectId, title: estateAnnouncement.title },
     });
 
-    app.post("/estate-announcements/:announcementId/publish", async (request, reply) => {
-      const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
-      const { announcementId } = announcementIdSchema.parse(request.params);
+    return reply.send({ estateAnnouncement });
+  });
 
-      const existing = await requireAnnouncement(context.organisationId, announcementId);
-      assertEstateAnnouncementPublishable(existing.status);
+  app.delete("/estate-announcements/:announcementId", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
+    const { announcementId } = announcementIdSchema.parse(request.params);
 
-      const estateAnnouncement = await publishEstateAnnouncement(
-        prisma,
-        context.organisationId,
-        announcementId,
-        { publishedByUserId: context.userId, at: new Date() },
-      );
-      if (!estateAnnouncement) {
-        throw notFound("Estate announcement");
-      }
+    await requireAnnouncement(context.organisationId, announcementId);
 
-      await recordAuditEvent(prisma, {
-        organisationId: context.organisationId,
-        actorUserId: context.userId,
-        action: AUDIT_ACTIONS.estateAnnouncementPublished,
-        entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
-        entityId: estateAnnouncement.id,
-        metadata: { projectId: estateAnnouncement.projectId, title: estateAnnouncement.title },
-      });
+    const removed = await softDeleteEstateAnnouncement(
+      prisma,
+      context.organisationId,
+      announcementId,
+      new Date(),
+    );
+    if (!removed) {
+      throw notFound("Estate announcement");
+    }
 
-      return reply.send({ estateAnnouncement });
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.estateAnnouncementDeleted,
+      entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
+      entityId: removed.id,
+      metadata: { projectId: removed.projectId, title: removed.title },
     });
 
-    app.post("/estate-announcements/:announcementId/archive", async (request, reply) => {
-      const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
-      const { announcementId } = announcementIdSchema.parse(request.params);
-
-      const existing = await requireAnnouncement(context.organisationId, announcementId);
-      assertEstateAnnouncementArchivable(existing.status);
-
-      const estateAnnouncement = await archiveEstateAnnouncement(
-        prisma,
-        context.organisationId,
-        announcementId,
-        { at: new Date() },
-      );
-      if (!estateAnnouncement) {
-        throw notFound("Estate announcement");
-      }
-
-      await recordAuditEvent(prisma, {
-        organisationId: context.organisationId,
-        actorUserId: context.userId,
-        action: AUDIT_ACTIONS.estateAnnouncementArchived,
-        entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
-        entityId: estateAnnouncement.id,
-        metadata: { projectId: estateAnnouncement.projectId, title: estateAnnouncement.title },
-      });
-
-      return reply.send({ estateAnnouncement });
-    });
-
-    app.delete("/estate-announcements/:announcementId", async (request, reply) => {
-      const context = await requireOrganisation(request, env.AUTH_SECRET, "estate:manage");
-      const { announcementId } = announcementIdSchema.parse(request.params);
-
-      await requireAnnouncement(context.organisationId, announcementId);
-
-      const removed = await softDeleteEstateAnnouncement(
-        prisma,
-        context.organisationId,
-        announcementId,
-        new Date(),
-      );
-      if (!removed) {
-        throw notFound("Estate announcement");
-      }
-
-      await recordAuditEvent(prisma, {
-        organisationId: context.organisationId,
-        actorUserId: context.userId,
-        action: AUDIT_ACTIONS.estateAnnouncementDeleted,
-        entityType: AUDIT_ENTITY_TYPES.estateAnnouncement,
-        entityId: removed.id,
-        metadata: { projectId: removed.projectId, title: removed.title },
-      });
-
-      return reply.status(204).send();
-    });
-  };
+    return reply.status(204).send();
+  });
+};

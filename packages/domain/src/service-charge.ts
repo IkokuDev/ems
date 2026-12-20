@@ -75,6 +75,7 @@ export function summariseServiceCharges(
     issued: count("ISSUED"),
     paid: count("PAID"),
     voided: count("VOID"),
-    outstanding: statements.filter((statement) => isServiceChargeOutstanding(statement.status)).length,
+    outstanding: statements.filter((statement) => isServiceChargeOutstanding(statement.status))
+      .length,
   };
 }

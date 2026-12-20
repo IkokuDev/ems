@@ -258,9 +258,14 @@ export const registerServiceChargeRoutes: FastifyPluginAsync<ServiceChargeRoutes
       throw new DomainRuleError("Only an issued service charge can be marked paid.");
     }
 
-    const serviceCharge = await markServiceChargePaid(prisma, context.organisationId, serviceChargeId, {
-      at: new Date(),
-    });
+    const serviceCharge = await markServiceChargePaid(
+      prisma,
+      context.organisationId,
+      serviceChargeId,
+      {
+        at: new Date(),
+      },
+    );
     if (!serviceCharge) {
       throw notFound("Service charge");
     }

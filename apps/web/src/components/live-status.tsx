@@ -642,7 +642,9 @@ export function TransactionDocumentGroupBadge({ group }: { group: TransactionDoc
 }
 
 export function EstateAssetStatusBadge({ status }: { status: EstateAssetStatus }) {
-  return <Badge tone={ESTATE_ASSET_STATUS_TONES[status]}>{ESTATE_ASSET_STATUS_LABELS[status]}</Badge>;
+  return (
+    <Badge tone={ESTATE_ASSET_STATUS_TONES[status]}>{ESTATE_ASSET_STATUS_LABELS[status]}</Badge>
+  );
 }
 
 export function OccupancyStatusBadge({ status }: { status: OccupancyStatus }) {
@@ -651,7 +653,9 @@ export function OccupancyStatusBadge({ status }: { status: OccupancyStatus }) {
 
 export function ServiceRequestStatusBadge({ status }: { status: ServiceRequestStatus }) {
   return (
-    <Badge tone={SERVICE_REQUEST_STATUS_TONES[status]}>{SERVICE_REQUEST_STATUS_LABELS[status]}</Badge>
+    <Badge tone={SERVICE_REQUEST_STATUS_TONES[status]}>
+      {SERVICE_REQUEST_STATUS_LABELS[status]}
+    </Badge>
   );
 }
 

@@ -80,7 +80,9 @@ const updateServiceRequestSchema = z
   .partial();
 
 const assignServiceRequestSchema = z.object({ assignedToUserId: optionalId });
-const resolveServiceRequestSchema = z.object({ resolutionNote: z.string().trim().min(1).max(4000) });
+const resolveServiceRequestSchema = z.object({
+  resolutionNote: z.string().trim().min(1).max(4000),
+});
 const cancelServiceRequestSchema = z.object({
   cancellationReason: optionalText(2000),
 });

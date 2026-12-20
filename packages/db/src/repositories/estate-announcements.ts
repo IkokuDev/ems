@@ -75,7 +75,12 @@ export function findOwnedEstateAnnouncement(
   announcementId: string,
 ) {
   return db.estateAnnouncement.findFirst({
-    where: { id: announcementId, deletedAt: null, organisationId, project: { organisationId, deletedAt: null } },
+    where: {
+      id: announcementId,
+      deletedAt: null,
+      organisationId,
+      project: { organisationId, deletedAt: null },
+    },
     select: estateAnnouncementSelect,
   });
 }
