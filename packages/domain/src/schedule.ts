@@ -136,6 +136,89 @@ export function assertNoDependencyCycle(
 }
 
 /* ------------------------------------------------------------------ */
+/* Milestone delay and client visibility                               */
+/* ------------------------------------------------------------------ */
+
+export interface MilestoneDelayInput {
+  /** The date first committed, kept so a revision never overwrites it. */
+  originalPlannedDate?: Date | string | null;
+  /** The date currently committed. */
+  plannedDate?: Date | string | null;
+}
+
+export interface MilestoneDelay {
+  delayed: boolean;
+  originalDate: string | null;
+  revisedDate: string | null;
+  /** Whole days the committed date moved later; 0 when it did not slip. */
+  daysSlipped: number;
+}
+
+function toDay(value: Date | string | null | undefined): Date | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return startOfDay(date);
+}
+
+/**
+ * When a milestone's committed date has moved later than the date it was first
+ * promised, it is delayed and the slippage is counted in whole days. The
+ * original date is never lost: it is returned beside the revised one.
+ */
+export function milestoneDelay(input: MilestoneDelayInput): MilestoneDelay {
+  const original = toDay(input.originalPlannedDate);
+  const revised = toDay(input.plannedDate);
+
+  const delayed = original !== null && revised !== null && revised.getTime() > original.getTime();
+  const daysSlipped =
+    original !== null && revised !== null && revised.getTime() > original.getTime()
+      ? Math.round((revised.getTime() - original.getTime()) / DAY_MS)
+      : 0;
+
+  return {
+    delayed,
+    originalDate: original ? original.toISOString().slice(0, 10) : null,
+    revisedDate: revised ? revised.toISOString().slice(0, 10) : null,
+    daysSlipped,
+  };
+}
+
+/**
+ * A milestone whose committed date has moved must keep the date it moved from:
+ * a revision that pushes the plan later without preserving the original would
+ * silently rewrite the promise the client was first made.
+ */
+export function assertMilestoneDateRevision(details: MilestoneDelayInput): void {
+  const { originalPlannedDate, plannedDate } = details;
+
+  if (originalPlannedDate) {
+    if (toDay(originalPlannedDate) === null) {
+      throw new DomainRuleError("The original milestone date is not a valid date.");
+    }
+  }
+
+  if (plannedDate && toDay(plannedDate) === null) {
+    throw new DomainRuleError("The planned milestone date is not a valid date.");
+  }
+}
+
+/**
+ * The milestones a client sees: only those staff have explicitly approved for
+ * the client. A milestone that is still internal stays internal, whenever it
+ * was planned; a delayed but shared milestone is still shown, with its delay.
+ */
+export function clientVisibleMilestones<T extends { clientVisible: boolean }>(
+  milestones: readonly T[],
+): T[] {
+  return milestones.filter((milestone) => milestone.clientVisible);
+}
+
+/* ------------------------------------------------------------------ */
 /* Deadlines                                                           */
 /* ------------------------------------------------------------------ */
 

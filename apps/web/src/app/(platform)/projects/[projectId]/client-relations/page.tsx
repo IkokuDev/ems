@@ -16,6 +16,7 @@ import {
 import { AccessNotice } from "@/components/access-notice";
 import { PageHeader } from "@/components/page-header";
 import {
+  AccessDeviceKindBadge,
   AllocationStatusBadge,
   ClientActionStatusBadge,
   ClientCommunicationStatusBadge,
@@ -23,16 +24,20 @@ import {
   ClientStageBadge,
   DocumentRequestStatusBadge,
   EnquiryStatusBadge,
+  HandoverAppointmentStatusBadge,
   HandoverStatusBadge,
   InspectionStatusBadge,
   IssueStatusBadge,
   ReservationStatusBadge,
   SiteVisitStatusBadge,
+  SnagStatusBadge,
   TransactionDocumentGroupBadge,
   TransactionDocumentStatusBadge,
 } from "@/components/live-status";
 import {
+  fetchMembers,
   fetchProject,
+  fetchProjectAccessDevices,
   fetchProjectAllocations,
   fetchProjectClientActions,
   fetchProjectClientCommunications,
@@ -40,11 +45,14 @@ import {
   fetchProjectClientEnquiries,
   fetchProjectClientLifecycles,
   fetchProjectDocumentRequests,
+  fetchProjectDocuments,
   fetchProjectHandover,
+  fetchProjectHandoverAppointments,
   fetchProjectInspections,
   fetchProjectIssues,
   fetchProjectReservations,
   fetchProjectSiteVisits,
+  fetchProjectSnags,
   fetchProjectStructure,
   fetchProjectTransactionDocuments,
   fetchStakeholders,
@@ -82,30 +90,49 @@ import {
 import {
   AddHandoverStepForm,
   AddTransactionDocumentForm,
+  AssignSnagForm,
+  CancelHandoverAppointmentButton,
+  CompleteHandoverAppointmentButton,
+  CreateAccessDeviceForm,
   CreateAllocationForm,
+  CreateHandoverAppointmentForm,
   CreateReservationForm,
+  CreateSnagForm,
+  DeleteAccessDeviceButton,
   DeleteAllocationButton,
   DeleteEnquiryButton,
+  DeleteHandoverAppointmentButton,
   DeleteHandoverStepButton,
   DeleteInspectionButton,
   DeleteIssueButton,
   DeleteReservationButton,
   DeleteSiteVisitButton,
+  DeleteSnagButton,
   DeleteTransactionDocumentButton,
+  IssueAccessDeviceButton,
   RaiseIssueForm,
   RecordEnquiryForm,
   RecordSiteVisitForm,
+  ResolveSnagForm,
   RespondToIssueForm,
+  ReturnAccessDeviceButton,
   ScheduleInspectionForm,
+  UpdateAccessDeviceForm,
   UpdateAllocationStatusForm,
   UpdateEnquiryStatusForm,
+  UpdateHandoverAppointmentForm,
   UpdateHandoverStepForm,
   UpdateInspectionForm,
   UpdateReservationStatusForm,
   UpdateSiteVisitForm,
+  UpdateSnagForm,
   UpdateTransactionDocumentStatusForm,
 } from "../../../_live/client-relations-forms";
-import type { UnitOption } from "../../../_live/client-relations-forms";
+import type {
+  EvidenceOption,
+  InspectionOption,
+  UnitOption,
+} from "../../../_live/client-relations-forms";
 
 export const metadata = {
   title: "Client relations — Estate Developer–Client Platform",
@@ -164,6 +191,9 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
     { reservations },
     { allocations },
     { documents: transactionDocuments },
+    snagResponse,
+    { appointments: handoverAppointments },
+    { accessDevices },
   ] = await Promise.all([
     fetchStakeholders(session, projectId),
     fetchProjectIssues(session, projectId),
@@ -179,12 +209,39 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
     fetchProjectReservations(session, projectId),
     fetchProjectAllocations(session, projectId),
     fetchProjectTransactionDocuments(session, projectId),
+    fetchProjectSnags(session, projectId),
+    fetchProjectHandoverAppointments(session, projectId),
+    fetchProjectAccessDevices(session, projectId),
   ]);
+
+  const snags = snagResponse.snags;
+  const snagSummary = snagResponse.summary;
 
   const structure = canManage ? await fetchProjectStructure(session, projectId) : null;
   const units: UnitOption[] = (structure?.structure.units ?? []).map((unit) => ({
     id: unit.id,
     name: unit.name,
+  }));
+
+  // The people a snag can be assigned to, and the documents that can stand as
+  // evidence for a fix. Both are read only when the viewer holds the permission.
+  const assignees: UnitOption[] = hasPermission(session, "member:read")
+    ? (await fetchMembers(session)).members.map((member) => ({
+        id: member.userId,
+        name: member.user.name ?? member.user.email,
+      }))
+    : [];
+
+  const evidence: EvidenceOption[] = hasPermission(session, "document:read")
+    ? (await fetchProjectDocuments(session, projectId)).documents.map((document) => ({
+        id: document.id,
+        title: document.title,
+      }))
+    : [];
+
+  const inspectionOptions: InspectionOption[] = inspections.map((inspection) => ({
+    id: inspection.id,
+    label: `${INSPECTION_TYPE_LABELS[inspection.inspectionType]}${inspection.unit ? ` · ${inspection.unit.name}` : ""}`,
   }));
 
   const clientName = (stakeholderId: string | null): string => {
@@ -538,6 +595,325 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
                 {canManage ? <UpdateHandoverStepForm projectId={project.id} item={item} /> : null}
               </div>
             ))
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Snagging"
+          title="Snags"
+          description="Defects raised at an inspection or by a client, and the two-sided record of fixing them. A client confirms a fix or reopens the snag."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateSnagForm
+              projectId={project.id}
+              units={units}
+              stakeholders={stakeholders}
+              inspections={inspectionOptions}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {snags.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">No snags have been recorded yet.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Snag</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Assigned</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {snags.map((snag) => (
+                  <Fragment key={snag.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">
+                          {snag.sequence}. {snag.title}
+                        </p>
+                        {snag.location ? (
+                          <p className="text-xs text-slate-500">{snag.location}</p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {snag.unit ? snag.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {clientName(snag.stakeholderId)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <SnagStatusBadge status={snag.status} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {snag.assignedTo
+                          ? (snag.assignedTo.name ?? snag.assignedTo.email)
+                          : "Unassigned"}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteSnagButton
+                            projectId={project.id}
+                            snagId={snag.id}
+                            label={`snag ${snag.sequence}`}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={6}>
+                          <div className="flex flex-col gap-4">
+                            <UpdateSnagForm projectId={project.id} snag={snag} />
+                            <AssignSnagForm
+                              projectId={project.id}
+                              snag={snag}
+                              assignees={assignees}
+                            />
+                            {snag.status === "OPEN" || snag.status === "REOPENED" ? (
+                              <ResolveSnagForm
+                                projectId={project.id}
+                                snag={snag}
+                                evidence={evidence}
+                              />
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+          <span>{formatNumber(snagSummary.open)} open</span>
+          <span>·</span>
+          <span>{formatNumber(snagSummary.resolved)} awaiting client confirmation</span>
+          <span>·</span>
+          <span>{formatNumber(snagSummary.confirmed)} confirmed</span>
+          <span>·</span>
+          <span>{formatNumber(snagSummary.outstanding)} outstanding</span>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Handover"
+          title="Handover appointments"
+          description="The dated sessions at which a unit is handed over. A client confirms the appointment, then accepts the handover or records an exception against it."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateHandoverAppointmentForm
+              projectId={project.id}
+              units={units}
+              stakeholders={stakeholders}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {handoverAppointments.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No handover appointments have been arranged.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Scheduled</TableHeaderCell>
+                  <TableHeaderCell>Location</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {handoverAppointments.map((appointment) => (
+                  <Fragment key={appointment.id}>
+                    <TableRow>
+                      <TableCell className="text-sm font-medium text-slate-800">
+                        {appointment.unit ? appointment.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {clientName(appointment.stakeholderId)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {appointment.scheduledFor
+                          ? formatDate(appointment.scheduledFor.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {appointment.location ?? "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <HandoverAppointmentStatusBadge status={appointment.status} />
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="align-top">
+                          <div className="flex flex-wrap items-start justify-end gap-2">
+                            {appointment.status === "CONFIRMED" ? (
+                              <CompleteHandoverAppointmentButton
+                                projectId={project.id}
+                                appointmentId={appointment.id}
+                              />
+                            ) : null}
+                            {appointment.status === "SCHEDULED" ||
+                            appointment.status === "CONFIRMED" ? (
+                              <CancelHandoverAppointmentButton
+                                projectId={project.id}
+                                appointmentId={appointment.id}
+                              />
+                            ) : null}
+                            <DeleteHandoverAppointmentButton
+                              projectId={project.id}
+                              appointmentId={appointment.id}
+                              label="appointment"
+                            />
+                          </div>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {appointment.exceptionNote ? (
+                      <TableRow className="bg-amber-50/70">
+                        <TableCell colSpan={canManage ? 6 : 5}>
+                          <p className="text-xs text-amber-900">
+                            <span className="font-medium">Accepted with exception: </span>
+                            {appointment.exceptionNote}
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={6}>
+                          <UpdateHandoverAppointmentForm
+                            projectId={project.id}
+                            appointment={appointment}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Access"
+          title="Keys and access devices"
+          description="The keys, fobs, cards, or codes issued to a client, and the record of each one being issued and returned."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateAccessDeviceForm
+              projectId={project.id}
+              units={units}
+              stakeholders={stakeholders}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {accessDevices.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No keys or access devices have been recorded.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Device</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Reference</TableHeaderCell>
+                  <TableHeaderCell>Issued</TableHeaderCell>
+                  <TableHeaderCell>Returned</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {accessDevices.map((device) => (
+                  <Fragment key={device.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{device.label}</p>
+                        <div className="mt-1">
+                          <AccessDeviceKindBadge kind={device.kind} />
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {device.unit ? device.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {clientName(device.stakeholderId)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {device.reference ?? "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {device.issuedAt ? formatDate(device.issuedAt.slice(0, 10)) : "Not issued"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {device.returnedAt ? formatDate(device.returnedAt.slice(0, 10)) : "Held"}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="align-top">
+                          <div className="flex flex-wrap items-start justify-end gap-2">
+                            {!device.issuedAt ? (
+                              <IssueAccessDeviceButton
+                                projectId={project.id}
+                                accessDeviceId={device.id}
+                              />
+                            ) : null}
+                            {device.issuedAt && !device.returnedAt ? (
+                              <ReturnAccessDeviceButton
+                                projectId={project.id}
+                                accessDeviceId={device.id}
+                              />
+                            ) : null}
+                            <DeleteAccessDeviceButton
+                              projectId={project.id}
+                              accessDeviceId={device.id}
+                              label={device.label}
+                            />
+                          </div>
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={7}>
+                          <UpdateAccessDeviceForm projectId={project.id} device={device} />
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </Card>
       </section>

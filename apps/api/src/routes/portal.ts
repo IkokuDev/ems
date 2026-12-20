@@ -2,18 +2,28 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { prisma } from "@ems/db";
 import {
+  acceptPortalHandoverAppointment,
   acknowledgeClientCommunication,
   acknowledgeClientDecision,
   acknowledgeTransactionDocument,
   completePortalClientAction,
+  confirmPortalHandoverAppointment,
+  confirmPortalInspection,
+  confirmSnag,
+  createSnag,
   findClientLifecycleForStakeholder,
-  findPortalDocumentVersionForDownload,
-  findPortalDocumentRequest,
-  findPortalStakeholderForUser,
   findPortalClientAction,
-  findPortalClientDecision,
   findPortalClientCommunication,
+  findPortalClientDecision,
+  findPortalDocumentRequest,
+  findPortalDocumentVersionForDownload,
+  findPortalHandoverAppointment,
+  findPortalInspection,
+  findPortalSnag,
+  findPortalStakeholderForUser,
   findPortalTransactionDocument,
+  listAccessDevicesForPortal,
+  listAllocationsForPortal,
   listClientActionsForPortal,
   listClientCommunicationsForPortal,
   listClientDecisionsForPortal,
@@ -21,17 +31,21 @@ import {
   listClientVisibleStageHistory,
   listDocumentRequestsForPortal,
   listDocumentsForPortal,
+  listHandoverAppointmentsForPortal,
   listHandoverItemsForPortal,
   listInspectionsForPortal,
+  listMilestones,
   listPaymentMilestonesForProject,
   listPaymentsForProject,
   listPortalStakeholdersForUser,
   listReportsForProject,
   listReservationsForPortal,
-  listAllocationsForPortal,
-  listTransactionDocumentsForPortal,
   listSiteUpdates,
+  listSnagsForPortal,
+  listTransactionDocumentsForPortal,
   recordAuditEvent,
+  reopenSnag,
+  requestPortalReinspection,
   respondToClientDecision,
   setDocumentRequestStatus,
 } from "@ems/db";
@@ -43,16 +57,26 @@ import {
   assertClientDecisionAcknowledgeable,
   assertClientDecisionRespondable,
   assertDocumentRequestTransition,
+  assertHandoverAppointmentAcceptable,
+  assertHandoverAppointmentConfirmable,
+  assertInspectionConfirmable,
+  assertInspectionReinspectionRequestable,
+  assertSnagConfirmable,
+  assertSnagDetails,
+  assertSnagReopenable,
   assertTransactionDocumentAcknowledgeable,
   clientPaymentLedger,
   clientVisibleCommunications,
   clientVisibleDecisions,
   clientVisibleDocuments,
+  clientVisibleMilestones,
   clientVisibleReports,
   clientVisibleReservations,
   clientVisibleSiteUpdates,
   clientVisibleTransactionDocuments,
+  milestoneDelay,
   summariseHandover,
+  summariseSnags,
   summariseTransactionChecklist,
 } from "@ems/domain";
 import { createPresignedDownload } from "@ems/storage";
@@ -109,6 +133,29 @@ const respondDecisionSchema = z.object({
   response: z.enum(["APPROVED", "REJECTED"]),
   note: z.string().trim().max(2000).nullish(),
 });
+const portalInspectionSchema = z.object({
+  projectId: z.string().min(1),
+  inspectionId: z.string().min(1),
+});
+const portalSnagSchema = z.object({
+  projectId: z.string().min(1),
+  snagId: z.string().min(1),
+});
+const portalHandoverAppointmentSchema = z.object({
+  projectId: z.string().min(1),
+  appointmentId: z.string().min(1),
+});
+const portalCreateSnagSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(4000).nullish(),
+  location: z.string().trim().max(200).nullish(),
+});
+const portalReopenSnagSchema = z.object({
+  reopenNote: z.string().trim().min(1).max(4000),
+});
+const portalAcceptHandoverSchema = z.object({
+  exceptionNote: z.string().trim().max(4000).nullish(),
+});
 
 export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = async (
   app,
@@ -159,6 +206,10 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       reservations,
       allocations,
       transactionDocuments,
+      milestones,
+      snags,
+      handoverAppointments,
+      accessDevices,
     ] = await Promise.all([
       listSiteUpdates(prisma, context.organisationId, projectId),
       listReportsForProject(prisma, context.organisationId, projectId),
@@ -176,6 +227,10 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       listReservationsForPortal(prisma, portal.id, projectId),
       listAllocationsForPortal(prisma, portal.id, projectId),
       listTransactionDocumentsForPortal(prisma, portal.id, projectId),
+      listMilestones(prisma, context.organisationId, projectId),
+      listSnagsForPortal(prisma, portal.id, projectId),
+      listHandoverAppointmentsForPortal(prisma, portal.id, projectId),
+      listAccessDevicesForPortal(prisma, portal.id, projectId),
     ]);
 
     // Only the stage changes the organisation marked CLIENT are shown; the
@@ -201,6 +256,18 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
     const clientReservations = clientVisibleReservations(reservations);
     const clientTransactionDocuments = clientVisibleTransactionDocuments(transactionDocuments);
 
+    // What the client is told about progress: only the milestones the
+    // organisation published, each labelled with whether its date has slipped —
+    // the original commitment is preserved beside the revised one.
+    const visibleCommunications = clientVisibleCommunications(communications);
+    const clientMilestones = clientVisibleMilestones(milestones).map((milestone) => ({
+      ...milestone,
+      delay: milestoneDelay({
+        originalPlannedDate: milestone.originalPlannedDate,
+        plannedDate: milestone.plannedDate,
+      }),
+    }));
+
     return reply.send({
       portal,
       // Where the relationship stands, from the client's side: the stage, when
@@ -214,18 +281,29 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
           }
         : null,
       actions,
-      communications: clientVisibleCommunications(communications),
+      communications: visibleCommunications,
+      // The delay notices, on their own, so a moved date reads at a glance.
+      delayNotices: visibleCommunications.filter(
+        (communication) => communication.category === "DELAY",
+      ),
       documentRequests,
       decisions: clientVisibleDecisions(decisions),
       siteUpdates: clientVisibleSiteUpdates(siteUpdates),
       reports: clientVisibleReports(reports),
+      milestones: clientMilestones,
       ledger,
       issues,
       inspections,
+      snags: {
+        items: snags,
+        summary: summariseSnags(snags.map((snag) => ({ status: snag.status }))),
+      },
       handover: {
         items: handoverItems,
         summary: summariseHandover(handoverItems.map((item) => ({ status: item.status }))),
       },
+      handoverAppointments,
+      accessDevices,
       documents: clientVisibleDocuments(documents),
       reservations: clientReservations,
       allocations,
@@ -529,6 +607,297 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       });
 
       return reply.send({ transactionDocument });
+    },
+  );
+
+  /**
+   * The client confirms the appointment for an inspection that is still ahead
+   * of them. The record is re-read through the portal projection first, so a
+   * client can only ever confirm their own inspection, and only while it is
+   * still outstanding.
+   */
+  app.post(
+    "/portal/projects/:projectId/inspections/:inspectionId/confirm",
+    async (request, reply) => {
+      const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+      const { projectId, inspectionId } = portalInspectionSchema.parse(request.params);
+
+      const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+      if (!portal) {
+        throw notFound("Project");
+      }
+
+      const existing = await findPortalInspection(prisma, portal.id, inspectionId);
+      if (!existing) {
+        throw notFound("Inspection");
+      }
+      assertInspectionConfirmable({
+        status: existing.status,
+        clientConfirmedAt: existing.clientConfirmedAt,
+      });
+
+      const inspection = await confirmPortalInspection(prisma, portal.id, inspectionId, {
+        confirmedByUserId: context.userId,
+        at: new Date(),
+      });
+      if (!inspection) {
+        throw notFound("Inspection");
+      }
+
+      await recordAuditEvent(prisma, {
+        organisationId: context.organisationId,
+        actorUserId: context.userId,
+        action: AUDIT_ACTIONS.inspectionConfirmed,
+        entityType: AUDIT_ENTITY_TYPES.inspection,
+        entityId: inspection.id,
+        metadata: { projectId, via: "portal" },
+      });
+
+      return reply.send({ inspection });
+    },
+  );
+
+  /**
+   * The client asks for an inspection to be carried out again, once the
+   * original is settled. The request is recorded against that inspection; the
+   * organisation schedules the actual reinspection from its side.
+   */
+  app.post(
+    "/portal/projects/:projectId/inspections/:inspectionId/request-reinspection",
+    async (request, reply) => {
+      const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+      const { projectId, inspectionId } = portalInspectionSchema.parse(request.params);
+
+      const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+      if (!portal) {
+        throw notFound("Project");
+      }
+
+      const existing = await findPortalInspection(prisma, portal.id, inspectionId);
+      if (!existing) {
+        throw notFound("Inspection");
+      }
+      assertInspectionReinspectionRequestable(existing.status);
+
+      const inspection = await requestPortalReinspection(prisma, portal.id, inspectionId, {
+        at: new Date(),
+      });
+      if (!inspection) {
+        throw notFound("Inspection");
+      }
+
+      await recordAuditEvent(prisma, {
+        organisationId: context.organisationId,
+        actorUserId: context.userId,
+        action: AUDIT_ACTIONS.inspectionReinspectionRequested,
+        entityType: AUDIT_ENTITY_TYPES.inspection,
+        entityId: inspection.id,
+        metadata: { projectId, via: "portal" },
+      });
+
+      return reply.send({ inspection });
+    },
+  );
+
+  /**
+   * The client raises a snag of their own. It is attached to their own
+   * relationship and unit, and marked as client-raised so the organisation can
+   * tell it apart from the ones an inspection produced.
+   */
+  app.post("/portal/projects/:projectId/snags", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId } = projectIdSchema.parse(request.params);
+    const input = portalCreateSnagSchema.parse(request.body);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    assertSnagDetails({ title: input.title });
+
+    const snag = await createSnag(prisma, {
+      projectId,
+      stakeholderId: portal.id,
+      unitId: portal.unitId ?? null,
+      title: input.title,
+      description: input.description ?? null,
+      location: input.location ?? null,
+      status: "OPEN",
+      raisedByClient: true,
+      raisedByUserId: context.userId,
+      createdByUserId: context.userId,
+    });
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.snagCreated,
+      entityType: AUDIT_ENTITY_TYPES.snag,
+      entityId: snag.id,
+      metadata: { projectId, title: snag.title, via: "portal" },
+    });
+
+    return reply.status(201).send({ snag });
+  });
+
+  /** The client confirms the organisation's fix. */
+  app.post("/portal/projects/:projectId/snags/:snagId/confirm", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId, snagId } = portalSnagSchema.parse(request.params);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    const existing = await findPortalSnag(prisma, portal.id, snagId);
+    if (!existing) {
+      throw notFound("Snag");
+    }
+    assertSnagConfirmable(existing.status);
+
+    const snag = await confirmSnag(prisma, portal.id, snagId, {
+      confirmedByUserId: context.userId,
+      at: new Date(),
+    });
+    if (!snag) {
+      throw notFound("Snag");
+    }
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.snagConfirmed,
+      entityType: AUDIT_ENTITY_TYPES.snag,
+      entityId: snag.id,
+      metadata: { projectId, via: "portal" },
+    });
+
+    return reply.send({ snag });
+  });
+
+  /** The client reopens a snag whose fix is not good enough. */
+  app.post("/portal/projects/:projectId/snags/:snagId/reopen", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId, snagId } = portalSnagSchema.parse(request.params);
+    const input = portalReopenSnagSchema.parse(request.body);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    const existing = await findPortalSnag(prisma, portal.id, snagId);
+    if (!existing) {
+      throw notFound("Snag");
+    }
+    assertSnagReopenable(existing.status);
+
+    const snag = await reopenSnag(prisma, portal.id, snagId, {
+      reopenNote: input.reopenNote,
+      at: new Date(),
+    });
+    if (!snag) {
+      throw notFound("Snag");
+    }
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.snagReopened,
+      entityType: AUDIT_ENTITY_TYPES.snag,
+      entityId: snag.id,
+      metadata: { projectId, via: "portal" },
+    });
+
+    return reply.send({ snag });
+  });
+
+  /** The client confirms the handover appointment. */
+  app.post(
+    "/portal/projects/:projectId/handover-appointments/:appointmentId/confirm",
+    async (request, reply) => {
+      const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+      const { projectId, appointmentId } = portalHandoverAppointmentSchema.parse(request.params);
+
+      const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+      if (!portal) {
+        throw notFound("Project");
+      }
+
+      const existing = await findPortalHandoverAppointment(prisma, portal.id, appointmentId);
+      if (!existing) {
+        throw notFound("Handover appointment");
+      }
+      assertHandoverAppointmentConfirmable(existing.status);
+
+      const appointment = await confirmPortalHandoverAppointment(prisma, portal.id, appointmentId, {
+        confirmedByUserId: context.userId,
+        at: new Date(),
+      });
+      if (!appointment) {
+        throw notFound("Handover appointment");
+      }
+
+      await recordAuditEvent(prisma, {
+        organisationId: context.organisationId,
+        actorUserId: context.userId,
+        action: AUDIT_ACTIONS.handoverAppointmentConfirmed,
+        entityType: AUDIT_ENTITY_TYPES.handoverAppointment,
+        entityId: appointment.id,
+        metadata: { projectId, via: "portal" },
+      });
+
+      return reply.send({ appointment });
+    },
+  );
+
+  /**
+   * The client accepts the handover — or records an exception against it. Only
+   * an appointment that has actually happened, and has not yet been accepted,
+   * can be accepted.
+   */
+  app.post(
+    "/portal/projects/:projectId/handover-appointments/:appointmentId/accept",
+    async (request, reply) => {
+      const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+      const { projectId, appointmentId } = portalHandoverAppointmentSchema.parse(request.params);
+      const input = portalAcceptHandoverSchema.parse(request.body ?? {});
+
+      const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+      if (!portal) {
+        throw notFound("Project");
+      }
+
+      const existing = await findPortalHandoverAppointment(prisma, portal.id, appointmentId);
+      if (!existing) {
+        throw notFound("Handover appointment");
+      }
+      assertHandoverAppointmentAcceptable({
+        status: existing.status,
+        acceptedAt: existing.acceptedAt,
+      });
+
+      const appointment = await acceptPortalHandoverAppointment(prisma, portal.id, appointmentId, {
+        acceptedByUserId: context.userId,
+        exceptionNote: input.exceptionNote ?? null,
+        at: new Date(),
+      });
+      if (!appointment) {
+        throw notFound("Handover appointment");
+      }
+
+      await recordAuditEvent(prisma, {
+        organisationId: context.organisationId,
+        actorUserId: context.userId,
+        action: AUDIT_ACTIONS.handoverAppointmentAccepted,
+        entityType: AUDIT_ENTITY_TYPES.handoverAppointment,
+        entityId: appointment.id,
+        metadata: { projectId, via: "portal", exception: Boolean(appointment.exceptionNote) },
+      });
+
+      return reply.send({ appointment });
     },
   );
 };

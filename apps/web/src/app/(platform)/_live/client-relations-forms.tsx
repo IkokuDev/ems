@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { Button } from "@ems/ui";
 import {
+  ACCESS_DEVICE_KINDS,
   ALLOCATION_STATUSES,
   CLIENT_ISSUE_CATEGORIES,
   CLIENT_ISSUE_STATUSES,
@@ -19,23 +20,28 @@ import {
   RESERVATION_STATUSES,
   SITE_VISIT_STATUSES,
   SITE_VISIT_TYPES,
+  SNAG_STATUSES,
   TRANSACTION_DOCUMENT_GROUPS,
   TRANSACTION_DOCUMENT_STATUSES,
   TRANSACTION_DOCUMENT_TYPES,
 } from "@ems/domain";
 import type {
+  AccessDeviceRecord,
   AllocationRecord,
   ClientEnquiryRecord,
   ClientIssueRecord,
+  HandoverAppointmentRecord,
   HandoverItemRecord,
   InspectionRecord,
   ReservationRecord,
   SiteVisitRecord,
+  SnagRecord,
   StakeholderRecord,
   TransactionDocumentRecord,
 } from "@/lib/api";
 import { Field, FormMessage, inputClass, selectClass } from "@/components/form";
 import {
+  ACCESS_DEVICE_KIND_LABELS,
   ALLOCATION_STATUS_LABELS,
   CLIENT_ISSUE_CATEGORY_LABELS,
   CLIENT_ISSUE_STATUS_LABELS,
@@ -52,36 +58,52 @@ import {
   RESERVATION_STATUS_LABELS,
   SITE_VISIT_STATUS_LABELS,
   SITE_VISIT_TYPE_LABELS,
+  SNAG_STATUS_LABELS,
   TRANSACTION_DOCUMENT_GROUP_LABELS,
   TRANSACTION_DOCUMENT_STATUS_LABELS,
   TRANSACTION_DOCUMENT_TYPE_LABELS,
 } from "@/lib/labels";
 import { EMPTY_ACTION_STATE } from "./action-state";
 import {
+  assignSnagAction,
+  cancelHandoverAppointmentAction,
+  completeHandoverAppointmentAction,
+  createAccessDeviceAction,
   createAllocationAction,
   createClientEnquiryAction,
   createClientIssueAction,
+  createHandoverAppointmentAction,
   createHandoverItemAction,
   createInspectionAction,
   createReservationAction,
   createSiteVisitAction,
+  createSnagAction,
   createTransactionDocumentAction,
+  deleteAccessDeviceAction,
   deleteAllocationAction,
   deleteClientEnquiryAction,
   deleteClientIssueAction,
+  deleteHandoverAppointmentAction,
   deleteHandoverItemAction,
   deleteInspectionAction,
   deleteReservationAction,
   deleteSiteVisitAction,
+  deleteSnagAction,
   deleteTransactionDocumentAction,
+  issueAccessDeviceAction,
   respondToClientIssueAction,
+  resolveSnagAction,
+  returnAccessDeviceAction,
   setAllocationStatusAction,
   setClientEnquiryStatusAction,
   setReservationStatusAction,
   setSiteVisitStatusAction,
   setTransactionDocumentStatusAction,
+  updateAccessDeviceAction,
+  updateHandoverAppointmentAction,
   updateHandoverItemAction,
   updateInspectionAction,
+  updateSnagAction,
 } from "./actions";
 
 /**
@@ -1798,6 +1820,808 @@ export function DeleteTransactionDocumentButton({
     <form action={formAction} className="inline-flex flex-col items-end gap-1">
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="transactionDocumentId" value={transactionDocumentId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="text-xs font-medium text-rose-700 hover:underline disabled:text-slate-400"
+      >
+        {pending ? "Removing…" : `Remove ${label}`}
+      </button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Snags                                                               */
+/* ------------------------------------------------------------------ */
+
+/** A document the organisation can attach as evidence against a snag. */
+export interface EvidenceOption {
+  id: string;
+  title: string;
+}
+
+/** An inspection a snag can be linked back to. */
+export interface InspectionOption {
+  id: string;
+  label: string;
+}
+
+function InspectionOptions({ inspections }: { inspections: InspectionOption[] }) {
+  return (
+    <>
+      <option value="">Not linked to an inspection</option>
+      {inspections.map((inspection) => (
+        <option key={inspection.id} value={inspection.id}>
+          {inspection.label}
+        </option>
+      ))}
+    </>
+  );
+}
+
+export function CreateSnagForm({
+  projectId,
+  units,
+  stakeholders,
+  inspections,
+}: {
+  projectId: string;
+  units: UnitOption[];
+  stakeholders: StakeholderRecord[];
+  inspections: InspectionOption[];
+}) {
+  const [state, formAction, pending] = useActionState(createSnagAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Snag" htmlFor="snag-title" className="sm:col-span-2 lg:col-span-2">
+          <input
+            id="snag-title"
+            name="title"
+            required
+            maxLength={200}
+            className={inputClass}
+            placeholder="Kitchen window does not close flush"
+          />
+        </Field>
+
+        <Field label="Location" htmlFor="snag-location" hint="Optional">
+          <input
+            id="snag-location"
+            name="location"
+            maxLength={200}
+            className={inputClass}
+            placeholder="Kitchen"
+          />
+        </Field>
+
+        <Field label="Unit" htmlFor="snag-unit" hint="Optional">
+          <select id="snag-unit" name="unitId" className={selectClass}>
+            <option value="">Whole project</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Client" htmlFor="snag-stakeholder" hint="Optional">
+          <select id="snag-stakeholder" name="stakeholderId" className={selectClass}>
+            <OptionalClientOptions stakeholders={stakeholders} />
+          </select>
+        </Field>
+
+        <Field label="Inspection" htmlFor="snag-inspection" hint="Optional">
+          <select id="snag-inspection" name="inspectionId" className={selectClass}>
+            <InspectionOptions inspections={inspections} />
+          </select>
+        </Field>
+
+        <Field label="Status" htmlFor="snag-status">
+          <select id="snag-status" name="status" defaultValue="OPEN" className={selectClass}>
+            {SNAG_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {SNAG_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Sequence" htmlFor="snag-sequence" hint="Optional">
+          <input
+            id="snag-sequence"
+            name="sequence"
+            type="number"
+            min={1}
+            className={inputClass}
+            placeholder="1"
+          />
+        </Field>
+
+        <Field label="Details" htmlFor="snag-description" hint="Optional" className="sm:col-span-2">
+          <textarea
+            id="snag-description"
+            name="description"
+            rows={2}
+            maxLength={4000}
+            className={inputClass}
+            placeholder="What is wrong, and anything that helps locate it"
+          />
+        </Field>
+      </div>
+
+      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          name="raisedByClient"
+          className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+        />
+        Raised by the client
+      </label>
+
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record snag"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function UpdateSnagForm({ projectId, snag }: { projectId: string; snag: SnagRecord }) {
+  const [state, formAction, pending] = useActionState(updateSnagAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="snagId" value={snag.id} />
+
+      <Field label="Snag" htmlFor={`snag-title-${snag.id}`} className="min-w-56 flex-1">
+        <input
+          id={`snag-title-${snag.id}`}
+          name="title"
+          required
+          maxLength={200}
+          defaultValue={snag.title}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Location" htmlFor={`snag-location-${snag.id}`} className="w-40">
+        <input
+          id={`snag-location-${snag.id}`}
+          name="location"
+          maxLength={200}
+          defaultValue={snag.location ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Status" htmlFor={`snag-status-${snag.id}`} className="w-40">
+        <select
+          id={`snag-status-${snag.id}`}
+          name="status"
+          defaultValue={snag.status}
+          className={selectClass}
+        >
+          {SNAG_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {SNAG_STATUS_LABELS[status]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Details" htmlFor={`snag-description-${snag.id}`} className="min-w-56 flex-1">
+        <input
+          id={`snag-description-${snag.id}`}
+          name="description"
+          maxLength={4000}
+          defaultValue={snag.description ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function AssignSnagForm({
+  projectId,
+  snag,
+  assignees,
+}: {
+  projectId: string;
+  snag: SnagRecord;
+  assignees: UnitOption[];
+}) {
+  const [state, formAction, pending] = useActionState(assignSnagAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="snagId" value={snag.id} />
+
+      <Field label="Assigned to" htmlFor={`snag-assignee-${snag.id}`} className="w-56">
+        <select
+          id={`snag-assignee-${snag.id}`}
+          name="assignedToUserId"
+          defaultValue={snag.assignedToUserId ?? ""}
+          className={selectClass}
+        >
+          <option value="">Unassigned</option>
+          {assignees.map((assignee) => (
+            <option key={assignee.id} value={assignee.id}>
+              {assignee.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save assignment"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function ResolveSnagForm({
+  projectId,
+  snag,
+  evidence,
+}: {
+  projectId: string;
+  snag: SnagRecord;
+  evidence: EvidenceOption[];
+}) {
+  const [state, formAction, pending] = useActionState(resolveSnagAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="snagId" value={snag.id} />
+
+      <Field
+        label="What was done"
+        htmlFor={`snag-resolution-${snag.id}`}
+        className="min-w-56 flex-1"
+      >
+        <input
+          id={`snag-resolution-${snag.id}`}
+          name="resolutionNote"
+          required
+          maxLength={4000}
+          defaultValue={snag.resolutionNote ?? ""}
+          className={inputClass}
+          placeholder="Replaced the window seal"
+        />
+      </Field>
+
+      <Field label="Evidence" htmlFor={`snag-evidence-${snag.id}`} hint="Optional" className="w-56">
+        <select
+          id={`snag-evidence-${snag.id}`}
+          name="evidenceDocumentId"
+          defaultValue={snag.evidenceDocumentId ?? ""}
+          className={selectClass}
+        >
+          <option value="">No evidence attached</option>
+          {evidence.map((document) => (
+            <option key={document.id} value={document.id}>
+              {document.title}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record the fix"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function DeleteSnagButton({
+  projectId,
+  snagId,
+  label,
+}: {
+  projectId: string;
+  snagId: string;
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(deleteSnagAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="snagId" value={snagId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="text-xs font-medium text-rose-700 hover:underline disabled:text-slate-400"
+      >
+        {pending ? "Removing…" : `Remove ${label}`}
+      </button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Handover appointments                                               */
+/* ------------------------------------------------------------------ */
+
+export function CreateHandoverAppointmentForm({
+  projectId,
+  units,
+  stakeholders,
+}: {
+  projectId: string;
+  units: UnitOption[];
+  stakeholders: StakeholderRecord[];
+}) {
+  const [state, formAction, pending] = useActionState(
+    createHandoverAppointmentAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Unit" htmlFor="handover-appointment-unit" hint="Optional">
+          <select id="handover-appointment-unit" name="unitId" className={selectClass}>
+            <option value="">Whole project</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Client" htmlFor="handover-appointment-stakeholder" hint="Optional">
+          <select
+            id="handover-appointment-stakeholder"
+            name="stakeholderId"
+            className={selectClass}
+          >
+            <OptionalClientOptions stakeholders={stakeholders} />
+          </select>
+        </Field>
+
+        <Field label="Scheduled for" htmlFor="handover-appointment-date" hint="Optional">
+          <input
+            id="handover-appointment-date"
+            name="scheduledFor"
+            type="date"
+            className={inputClass}
+          />
+        </Field>
+
+        <Field label="Location" htmlFor="handover-appointment-location" hint="Optional">
+          <input
+            id="handover-appointment-location"
+            name="location"
+            maxLength={200}
+            className={inputClass}
+            placeholder="Site office"
+          />
+        </Field>
+
+        <Field
+          label="Notes"
+          htmlFor="handover-appointment-notes"
+          hint="Optional"
+          className="sm:col-span-2"
+        >
+          <input
+            id="handover-appointment-notes"
+            name="notes"
+            maxLength={4000}
+            className={inputClass}
+            placeholder="Bring photo identification"
+          />
+        </Field>
+      </div>
+
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Booking…" : "Book appointment"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function UpdateHandoverAppointmentForm({
+  projectId,
+  appointment,
+}: {
+  projectId: string;
+  appointment: HandoverAppointmentRecord;
+}) {
+  const [state, formAction, pending] = useActionState(
+    updateHandoverAppointmentAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="appointmentId" value={appointment.id} />
+
+      <Field label="Scheduled for" htmlFor={`appointment-date-${appointment.id}`} className="w-44">
+        <input
+          id={`appointment-date-${appointment.id}`}
+          name="scheduledFor"
+          type="date"
+          defaultValue={appointment.scheduledFor ? appointment.scheduledFor.slice(0, 10) : ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Location" htmlFor={`appointment-location-${appointment.id}`} className="w-44">
+        <input
+          id={`appointment-location-${appointment.id}`}
+          name="location"
+          maxLength={200}
+          defaultValue={appointment.location ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field
+        label="Notes"
+        htmlFor={`appointment-notes-${appointment.id}`}
+        className="min-w-56 flex-1"
+      >
+        <input
+          id={`appointment-notes-${appointment.id}`}
+          name="notes"
+          maxLength={4000}
+          defaultValue={appointment.notes ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function CompleteHandoverAppointmentButton({
+  projectId,
+  appointmentId,
+}: {
+  projectId: string;
+  appointmentId: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    completeHandoverAppointmentAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="appointmentId" value={appointmentId} />
+      <Button type="submit" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Completing…" : "Complete handover"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function CancelHandoverAppointmentButton({
+  projectId,
+  appointmentId,
+}: {
+  projectId: string;
+  appointmentId: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    cancelHandoverAppointmentAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="appointmentId" value={appointmentId} />
+      <Button type="submit" variant="secondary" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Cancelling…" : "Cancel appointment"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function DeleteHandoverAppointmentButton({
+  projectId,
+  appointmentId,
+  label,
+}: {
+  projectId: string;
+  appointmentId: string;
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    deleteHandoverAppointmentAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="appointmentId" value={appointmentId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="text-xs font-medium text-rose-700 hover:underline disabled:text-slate-400"
+      >
+        {pending ? "Removing…" : `Remove ${label}`}
+      </button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Access devices                                                      */
+/* ------------------------------------------------------------------ */
+
+export function CreateAccessDeviceForm({
+  projectId,
+  units,
+  stakeholders,
+}: {
+  projectId: string;
+  units: UnitOption[];
+  stakeholders: StakeholderRecord[];
+}) {
+  const [state, formAction, pending] = useActionState(createAccessDeviceAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Label" htmlFor="access-device-label" className="sm:col-span-2 lg:col-span-2">
+          <input
+            id="access-device-label"
+            name="label"
+            required
+            maxLength={160}
+            className={inputClass}
+            placeholder="Front door key"
+          />
+        </Field>
+
+        <Field label="Kind" htmlFor="access-device-kind">
+          <select id="access-device-kind" name="kind" defaultValue="KEY" className={selectClass}>
+            {ACCESS_DEVICE_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {ACCESS_DEVICE_KIND_LABELS[kind]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Unit" htmlFor="access-device-unit" hint="Optional">
+          <select id="access-device-unit" name="unitId" className={selectClass}>
+            <option value="">Whole project</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Client" htmlFor="access-device-stakeholder" hint="Optional">
+          <select id="access-device-stakeholder" name="stakeholderId" className={selectClass}>
+            <OptionalClientOptions stakeholders={stakeholders} />
+          </select>
+        </Field>
+
+        <Field label="Reference" htmlFor="access-device-reference" hint="Optional">
+          <input
+            id="access-device-reference"
+            name="reference"
+            maxLength={160}
+            className={inputClass}
+            placeholder="K-014"
+          />
+        </Field>
+
+        <Field
+          label="Notes"
+          htmlFor="access-device-notes"
+          hint="Optional"
+          className="sm:col-span-2"
+        >
+          <input id="access-device-notes" name="notes" maxLength={4000} className={inputClass} />
+        </Field>
+      </div>
+
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record device"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function UpdateAccessDeviceForm({
+  projectId,
+  device,
+}: {
+  projectId: string;
+  device: AccessDeviceRecord;
+}) {
+  const [state, formAction, pending] = useActionState(updateAccessDeviceAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="accessDeviceId" value={device.id} />
+
+      <Field label="Label" htmlFor={`device-label-${device.id}`} className="min-w-48 flex-1">
+        <input
+          id={`device-label-${device.id}`}
+          name="label"
+          required
+          maxLength={160}
+          defaultValue={device.label}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Kind" htmlFor={`device-kind-${device.id}`} className="w-40">
+        <select
+          id={`device-kind-${device.id}`}
+          name="kind"
+          defaultValue={device.kind}
+          className={selectClass}
+        >
+          {ACCESS_DEVICE_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {ACCESS_DEVICE_KIND_LABELS[kind]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Reference" htmlFor={`device-reference-${device.id}`} className="w-40">
+        <input
+          id={`device-reference-${device.id}`}
+          name="reference"
+          maxLength={160}
+          defaultValue={device.reference ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field
+        label="Notes"
+        htmlFor={`device-notes-${device.id}`}
+        className="min-w-56 flex-1"
+        hint="Optional"
+      >
+        <input
+          id={`device-notes-${device.id}`}
+          name="notes"
+          maxLength={4000}
+          defaultValue={device.notes ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function IssueAccessDeviceButton({
+  projectId,
+  accessDeviceId,
+}: {
+  projectId: string;
+  accessDeviceId: string;
+}) {
+  const [state, formAction, pending] = useActionState(issueAccessDeviceAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="accessDeviceId" value={accessDeviceId} />
+      <Button type="submit" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Issuing…" : "Mark issued"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function ReturnAccessDeviceButton({
+  projectId,
+  accessDeviceId,
+}: {
+  projectId: string;
+  accessDeviceId: string;
+}) {
+  const [state, formAction, pending] = useActionState(returnAccessDeviceAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="accessDeviceId" value={accessDeviceId} />
+      <Button type="submit" variant="secondary" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Saving…" : "Mark returned"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function DeleteAccessDeviceButton({
+  projectId,
+  accessDeviceId,
+  label,
+}: {
+  projectId: string;
+  accessDeviceId: string;
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(deleteAccessDeviceAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="accessDeviceId" value={accessDeviceId} />
       <button
         type="submit"
         disabled={pending}

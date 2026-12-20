@@ -17,20 +17,24 @@ import {
 import { AccessNotice } from "@/components/access-notice";
 import { PageHeader } from "@/components/page-header";
 import {
+  AccessDeviceKindBadge,
   AllocationStatusBadge,
   ClientActionStatusBadge,
   ClientCommunicationStatusBadge,
   ClientDecisionStatusBadge,
   ClientStageBadge,
   DocumentRequestStatusBadge,
+  HandoverAppointmentStatusBadge,
   HandoverStatusBadge,
   InspectionStatusBadge,
   IssueStatusBadge,
+  MilestoneStatusBadge,
   PaymentStateBadge,
   ProjectHealthBadge,
   ProjectStatusBadge,
   ReportStatusBadge,
   ReservationStatusBadge,
+  SnagStatusBadge,
   StakeholderRelationshipBadge,
   TransactionDocumentGroupBadge,
   TransactionDocumentStatusBadge,
@@ -53,14 +57,21 @@ import {
 } from "@/lib/labels";
 import { hasPermission, requireLiveSession } from "@/lib/session";
 import {
+  AcceptHandoverAppointmentForm,
   AcknowledgeCommunicationButton,
   AcknowledgeDecisionButton,
   AcknowledgeTransactionDocumentButton,
   CompletePortalActionButton,
+  ConfirmHandoverAppointmentButton,
+  ConfirmInspectionButton,
+  ConfirmSnagButton,
   MarkAllNotificationsReadButton,
   MarkNotificationReadButton,
+  ReopenSnagForm,
+  RequestReinspectionButton,
   RespondToDecisionForm,
   SubmitDocumentRequestButton,
+  SubmitSnagForm,
 } from "../_live/portal-forms";
 import { PortalDocumentDownloadButton } from "../_live/document-forms";
 
@@ -107,14 +118,19 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
     lifecycle,
     actions,
     communications,
+    delayNotices,
     documentRequests,
     decisions,
     siteUpdates,
     reports,
+    milestones,
     ledger,
     issues,
     inspections,
+    snags,
     handover,
+    handoverAppointments,
+    accessDevices,
     documents,
     reservations,
     allocations,
@@ -339,6 +355,72 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
         </section>
       ) : null}
 
+      {milestones.length > 0 ? (
+        <section className="flex flex-col gap-4">
+          <SectionHeading
+            eyebrow="Delivery schedule"
+            title="Key milestones"
+            description="The milestones the organisation has published to you. Where a date has moved, the original commitment is kept beside the revised one."
+          />
+
+          <Card className="p-0">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Milestone</TableHeaderCell>
+                  <TableHeaderCell>Planned</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {milestones.map((milestone) => (
+                  <Fragment key={milestone.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{milestone.name}</p>
+                        {milestone.phase ? (
+                          <p className="mt-1 text-xs text-slate-500">{milestone.phase.name}</p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {milestone.plannedDate
+                          ? formatDate(milestone.plannedDate.slice(0, 10))
+                          : "To be confirmed"}
+                        {milestone.delay.delayed && milestone.delay.daysSlipped > 0 ? (
+                          <span className="ml-2 text-xs text-amber-700">
+                            ({milestone.delay.daysSlipped} day(s) later)
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <MilestoneStatusBadge status={milestone.status} />
+                      </TableCell>
+                    </TableRow>
+                    {milestone.delay.delayed ? (
+                      <TableRow className="bg-amber-50/70">
+                        <TableCell colSpan={3}>
+                          <p className="text-xs text-amber-900">
+                            Originally committed{" "}
+                            {milestone.delay.originalDate
+                              ? formatDate(milestone.delay.originalDate.slice(0, 10))
+                              : "—"}
+                            , now revised to{" "}
+                            {milestone.delay.revisedDate
+                              ? formatDate(milestone.delay.revisedDate.slice(0, 10))
+                              : "—"}
+                            .
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-4">
         <SectionHeading
           eyebrow="Your to-do"
@@ -442,6 +524,63 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
           </div>
         )}
       </section>
+
+      {delayNotices.length > 0 ? (
+        <section className="flex flex-col gap-4">
+          <SectionHeading
+            eyebrow="Delays"
+            title="Changes to committed dates"
+            description="Every delay the organisation has shared with you. The date first committed is preserved beside the revised one."
+          />
+
+          <div className="flex flex-col gap-4">
+            {delayNotices.map((notice) => (
+              <Card key={notice.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{notice.subject}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {formatDate(notice.createdAt.slice(0, 10))}
+                    </p>
+                  </div>
+                  <ClientCommunicationStatusBadge status={notice.status} />
+                </div>
+
+                <p className="whitespace-pre-line text-sm text-slate-600">{notice.body}</p>
+
+                <div className="flex flex-col gap-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  {notice.originalCommitmentDate ? (
+                    <p>
+                      Originally committed: {formatDate(notice.originalCommitmentDate.slice(0, 10))}
+                    </p>
+                  ) : null}
+                  {notice.revisedCommitmentDate ? (
+                    <p>Revised to: {formatDate(notice.revisedCommitmentDate.slice(0, 10))}</p>
+                  ) : null}
+                  {notice.delayReason ? (
+                    <p>Reason: {DELAY_REASON_LABELS[notice.delayReason]}</p>
+                  ) : null}
+                </div>
+
+                {notice.requiresAcknowledgement ? (
+                  notice.acknowledgedAt ? (
+                    <p className="text-xs text-emerald-700">
+                      Acknowledged {formatDate(notice.acknowledgedAt.slice(0, 10))}
+                    </p>
+                  ) : (
+                    <div className="flex justify-end">
+                      <AcknowledgeCommunicationButton
+                        projectId={portal.projectId}
+                        communicationId={notice.id}
+                      />
+                    </div>
+                  )
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="flex flex-col gap-4">
         <SectionHeading
@@ -1075,32 +1214,61 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
                   <TableHeaderCell>Date</TableHeaderCell>
                   <TableHeaderCell>Snags</TableHeaderCell>
                   <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>&nbsp;</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {inspections.map((inspection) => (
-                  <TableRow key={inspection.id}>
-                    <TableCell>
-                      <p className="text-sm font-medium text-slate-800">
-                        {INSPECTION_TYPE_LABELS[inspection.inspectionType]}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {inspection.unit ? inspection.unit.name : (inspection.inspectorName ?? "—")}
-                      </p>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
-                      {inspection.scheduledFor
-                        ? formatDate(inspection.scheduledFor.slice(0, 10))
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
-                      {formatNumber(inspection.openSnags)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <InspectionStatusBadge status={inspection.status} />
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {inspections.map((inspection) => {
+                  const settled =
+                    inspection.status === "COMPLETED" ||
+                    inspection.status === "COMPLETED_WITH_SNAGS" ||
+                    inspection.status === "CANCELLED";
+
+                  return (
+                    <TableRow key={inspection.id}>
+                      <TableCell>
+                        <p className="text-sm font-medium text-slate-800">
+                          {INSPECTION_TYPE_LABELS[inspection.inspectionType]}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {inspection.unit
+                            ? inspection.unit.name
+                            : (inspection.inspectorName ?? "—")}
+                        </p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {inspection.scheduledFor
+                          ? formatDate(inspection.scheduledFor.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {formatNumber(inspection.openSnags)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <InspectionStatusBadge status={inspection.status} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        {!settled && !inspection.clientConfirmedAt ? (
+                          <ConfirmInspectionButton
+                            projectId={portal.projectId}
+                            inspectionId={inspection.id}
+                          />
+                        ) : inspection.clientConfirmedAt ? (
+                          <span className="text-xs text-emerald-700">
+                            Confirmed {formatDate(inspection.clientConfirmedAt.slice(0, 10))}
+                          </span>
+                        ) : inspection.clientRequestedReinspectionAt ? (
+                          <span className="text-xs text-slate-500">Reinspection requested</span>
+                        ) : (
+                          <RequestReinspectionButton
+                            projectId={portal.projectId}
+                            inspectionId={inspection.id}
+                          />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
@@ -1141,6 +1309,223 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
                 </li>
               ))}
             </ul>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Snagging"
+          title="Snags on your unit"
+          description="Defects you or the organisation have recorded. Once the organisation has fixed one, confirm it; if it is not resolved, reopen it with a note."
+        />
+
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              <SnagStatusBadge status="OPEN" />
+              <span className="text-xs text-slate-500">
+                {formatNumber(snags.summary.open)} open
+              </span>
+              <SnagStatusBadge status="RESOLVED" />
+              <span className="text-xs text-slate-500">
+                {formatNumber(snags.summary.resolved)} awaiting your confirmation
+              </span>
+            </div>
+            <span className="text-xs text-slate-500">
+              {formatNumber(snags.summary.confirmed)} confirmed
+            </span>
+          </div>
+
+          {snags.items.length === 0 ? (
+            <p className="text-sm text-slate-600">No snags have been recorded yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {snags.items.map((snag) => (
+                <li
+                  key={snag.id}
+                  className="flex flex-col gap-3 border-b border-slate-100 pb-4 last:border-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">
+                        {snag.sequence}. {snag.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {snag.location ? `${snag.location} · ` : ""}
+                        raised {formatDate(snag.createdAt.slice(0, 10))}
+                        {snag.raisedByClient ? " · by you" : ""}
+                      </p>
+                    </div>
+                    <SnagStatusBadge status={snag.status} />
+                  </div>
+
+                  {snag.description ? (
+                    <p className="text-sm text-slate-600">{snag.description}</p>
+                  ) : null}
+
+                  {snag.resolvedAt ? (
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                      <p className="font-medium text-slate-700">
+                        Resolved {formatDate(snag.resolvedAt.slice(0, 10))}
+                      </p>
+                      {snag.resolutionNote ? <p className="mt-1">{snag.resolutionNote}</p> : null}
+                    </div>
+                  ) : null}
+
+                  {snag.reopenNote ? (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      <span className="font-medium">Reopened: </span>
+                      {snag.reopenNote}
+                    </p>
+                  ) : null}
+
+                  {snag.status === "RESOLVED" ? (
+                    <div className="flex flex-col items-end gap-2">
+                      <p className="text-xs text-slate-500">
+                        Confirm the fix, or reopen it if anything is still outstanding.
+                      </p>
+                      <div className="flex flex-wrap items-start justify-end gap-3">
+                        <ConfirmSnagButton projectId={portal.projectId} snagId={snag.id} />
+                      </div>
+                      <div className="w-full max-w-md">
+                        <ReopenSnagForm projectId={portal.projectId} snagId={snag.id} />
+                      </div>
+                    </div>
+                  ) : snag.status === "CONFIRMED" && snag.confirmedAt ? (
+                    <p className="text-xs text-emerald-700">
+                      You confirmed this {formatDate(snag.confirmedAt.slice(0, 10))}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-sm font-semibold text-slate-900">Raise a new snag</p>
+            <p className="mb-3 mt-0.5 text-xs text-slate-500">
+              Tell the team about something that needs attention on your unit.
+            </p>
+            <SubmitSnagForm projectId={portal.projectId} />
+          </div>
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Handover"
+          title="Handover appointments"
+          description="The dated sessions at which your unit is handed over. Confirm the appointment, then accept the handover or record an exception against it."
+        />
+
+        {handoverAppointments.length === 0 ? (
+          <Card className="text-sm text-slate-600">
+            No handover appointment has been arranged for you yet.
+          </Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {handoverAppointments.map((appointment) => (
+              <Card key={appointment.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {appointment.unit ? appointment.unit.name : "Your unit"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {appointment.scheduledFor
+                        ? formatDate(appointment.scheduledFor.slice(0, 10))
+                        : "Date to be confirmed"}
+                      {appointment.location ? ` · ${appointment.location}` : ""}
+                    </p>
+                  </div>
+                  <HandoverAppointmentStatusBadge status={appointment.status} />
+                </div>
+
+                {appointment.notes ? (
+                  <p className="text-sm text-slate-600">{appointment.notes}</p>
+                ) : null}
+
+                {appointment.exceptionNote ? (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <span className="font-medium">Your exception: </span>
+                    {appointment.exceptionNote}
+                  </p>
+                ) : null}
+
+                {appointment.status === "SCHEDULED" ? (
+                  <div className="flex justify-end">
+                    <ConfirmHandoverAppointmentButton
+                      projectId={portal.projectId}
+                      appointmentId={appointment.id}
+                    />
+                  </div>
+                ) : null}
+
+                {appointment.status === "CONFIRMED" ? (
+                  <AcceptHandoverAppointmentForm
+                    projectId={portal.projectId}
+                    appointmentId={appointment.id}
+                  />
+                ) : null}
+
+                {appointment.status === "COMPLETED" && appointment.acceptedAt ? (
+                  <p className="text-xs text-emerald-700">
+                    Accepted {formatDate(appointment.acceptedAt.slice(0, 10))}
+                  </p>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Access"
+          title="Keys and access devices"
+          description="The keys, fobs, cards, or codes issued to you for your unit, and whether each one has been returned."
+        />
+
+        <Card className="p-0">
+          {accessDevices.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No keys or access devices have been issued to you.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Device</TableHeaderCell>
+                  <TableHeaderCell>Reference</TableHeaderCell>
+                  <TableHeaderCell>Issued</TableHeaderCell>
+                  <TableHeaderCell>Returned</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {accessDevices.map((device) => (
+                  <TableRow key={device.id}>
+                    <TableCell>
+                      <p className="font-medium text-slate-800">{device.label}</p>
+                      <div className="mt-1">
+                        <AccessDeviceKindBadge kind={device.kind} />
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {device.reference ?? "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {device.issuedAt
+                        ? formatDate(device.issuedAt.slice(0, 10))
+                        : "Not yet issued"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {device.returnedAt ? formatDate(device.returnedAt.slice(0, 10)) : "Held"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </Card>
       </section>

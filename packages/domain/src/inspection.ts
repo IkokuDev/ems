@@ -66,3 +66,33 @@ export function assertInspectionDetails(details: InspectionDetails): void {
     throw new DomainRuleError("An inspection completed with snags must record at least one.");
   }
 }
+
+/**
+ * The client confirms the appointment only while it is still ahead of them — a
+ * completed or cancelled inspection is past confirming — and only once. A
+ * second confirmation would otherwise quietly move the moment of confirmation.
+ */
+export function assertInspectionConfirmable(input: {
+  status: InspectionStatus;
+  clientConfirmedAt: Date | string | null;
+}): void {
+  if (isInspectionSettled(input.status)) {
+    throw new DomainRuleError("A completed or cancelled inspection can no longer be confirmed.");
+  }
+
+  if (input.clientConfirmedAt) {
+    throw new DomainRuleError("You have already confirmed this inspection.");
+  }
+}
+
+/**
+ * A reinspection repeats an inspection that has already happened or been
+ * cancelled — asking to repeat one that is still to come says nothing yet.
+ */
+export function assertInspectionReinspectionRequestable(status: InspectionStatus): void {
+  if (!isInspectionSettled(status)) {
+    throw new DomainRuleError(
+      "A reinspection can be requested only once the original inspection is settled.",
+    );
+  }
+}

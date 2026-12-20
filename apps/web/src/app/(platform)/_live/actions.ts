@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  acceptPortalHandoverAppointment,
   acknowledgePortalCommunication,
   acknowledgePortalDecision,
   acknowledgePortalTransactionDocument,
@@ -14,8 +15,15 @@ import {
   approveVariation,
   archiveProject,
   assignProjectMember,
+  assignSnag,
+  cancelHandoverAppointment,
   changeClientLifecycleStage,
+  completeHandoverAppointment,
   completePortalAction,
+  confirmPortalHandoverAppointment,
+  confirmPortalInspection,
+  confirmPortalSnag,
+  createAccessDevice,
   createAllocation,
   createAsset,
   createBudget,
@@ -29,6 +37,7 @@ import {
   createCostEntry,
   createDocument,
   createDocumentRequest,
+  createHandoverAppointment,
   createHandoverItem,
   createInspection,
   createInvitation,
@@ -41,12 +50,14 @@ import {
   createReservation,
   createSiteUpdate,
   createSiteVisit,
+  createSnag,
   createStakeholder,
   createTask,
   createTransactionDocument,
   createUnit,
   createVariation,
   decideDocument,
+  deleteAccessDevice,
   deleteAllocation,
   deleteAsset,
   deleteBudget,
@@ -60,6 +71,7 @@ import {
   deleteCostEntry,
   deleteDocument,
   deleteDocumentRequest,
+  deleteHandoverAppointment,
   deleteHandoverItem,
   deleteInspection,
   deleteMilestone,
@@ -71,6 +83,7 @@ import {
   deleteReservation,
   deleteSiteUpdate,
   deleteSiteVisit,
+  deleteSnag,
   deleteStakeholder,
   deleteTask,
   deleteTransactionDocument,
@@ -80,6 +93,7 @@ import {
   fetchPortalDocumentDownloadUrl,
   grantStakeholderAccess,
   isApiError,
+  issueAccessDevice,
   markAllPortalNotificationsRead,
   markPortalNotificationRead,
   publishClientDecision,
@@ -88,9 +102,13 @@ import {
   removeMember,
   removeProjectMember,
   removeTaskDependency,
+  reopenPortalSnag,
   requestDocumentVersionUpload,
+  requestPortalReinspection,
+  resolveSnag,
   respondToClientIssue,
   respondToPortalDecision,
+  returnAccessDevice,
   reviewDocumentRequest,
   revokeClientCommunication,
   revokeInvitation,
@@ -107,13 +125,16 @@ import {
   shareReport,
   submitClientCommunication,
   submitPortalDocumentRequest,
+  submitPortalSnag,
   submitVariation,
+  updateAccessDevice,
   updateAsset,
   updateBudget,
   updateBudgetLine,
   updateBuilding,
   updateCostEntry,
   updateDocument,
+  updateHandoverAppointment,
   updateHandoverItem,
   updateInspection,
   updateMember,
@@ -126,6 +147,7 @@ import {
   updateReport,
   updateReportTemplate,
   updateSiteUpdate,
+  updateSnag,
   updateStakeholder,
   updateTask,
   updateUnit,
@@ -137,6 +159,8 @@ import { requireLiveSession } from "@/lib/session";
 import type { ActionState, DocumentDownloadTicket, DocumentUploadTicket } from "./action-state";
 import {
   checkboxValue,
+  optionalText,
+  readAccessDeviceInput,
   readAllocationInput,
   readAllocationStatusInput,
   readAssetInput,
@@ -159,6 +183,9 @@ import {
   readDocumentRequestInput,
   readDocumentRequestReviewInput,
   readDocumentUpdateInput,
+  readHandoverAppointmentAcceptInput,
+  readHandoverAppointmentInput,
+  readHandoverAppointmentUpdateInput,
   readHandoverItemInput,
   readHandoverItemUpdateInput,
   readInspectionInput,
@@ -180,6 +207,11 @@ import {
   readSiteUpdateInput,
   readSiteVisitInput,
   readSiteVisitStatusInput,
+  readSnagAssignInput,
+  readSnagInput,
+  readSnagReopenInput,
+  readSnagResolveInput,
+  readSnagUpdateInput,
   readStakeholderInput,
   readTaskInput,
   readTransactionDocumentInput,
@@ -3413,4 +3445,528 @@ export async function markAllPortalNotificationsReadAction(
 
   revalidatePortal();
   return { error: null, success: "All notifications marked as read." };
+}
+
+/* The construction-participation moves a client makes on their own records. */
+
+export async function confirmPortalInspectionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const inspectionId = requiredText(formData, "inspectionId");
+
+  if (!projectId || !inspectionId) {
+    return { error: "The inspection is missing from the form.", success: null };
+  }
+
+  try {
+    await confirmPortalInspection(session, projectId, inspectionId);
+  } catch (error) {
+    return { error: messageFor(error, "The inspection could not be confirmed."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — your confirmation has been recorded." };
+}
+
+export async function requestPortalReinspectionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const inspectionId = requiredText(formData, "inspectionId");
+
+  if (!projectId || !inspectionId) {
+    return { error: "The inspection is missing from the form.", success: null };
+  }
+
+  try {
+    await requestPortalReinspection(session, projectId, inspectionId);
+  } catch (error) {
+    return { error: messageFor(error, "A reinspection could not be requested."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Your reinspection request has been recorded." };
+}
+
+export async function submitPortalSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const title = requiredText(formData, "title");
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (title.length < 2) {
+    return { error: "Describe the snag with at least two characters.", success: null };
+  }
+
+  try {
+    await submitPortalSnag(session, projectId, {
+      title,
+      description: optionalText(formData, "description"),
+      location: optionalText(formData, "location"),
+    });
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be submitted."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Your snag has been recorded and passed to the team." };
+}
+
+export async function confirmPortalSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const snagId = requiredText(formData, "snagId");
+
+  if (!projectId || !snagId) {
+    return { error: "The snag is missing from the form.", success: null };
+  }
+
+  try {
+    await confirmPortalSnag(session, projectId, snagId);
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be confirmed."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — the fix is confirmed." };
+}
+
+export async function reopenPortalSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const snagId = requiredText(formData, "snagId");
+  const input = readSnagReopenInput(formData);
+
+  if (!projectId || !snagId) {
+    return { error: "The snag is missing from the form.", success: null };
+  }
+  if (input.reopenNote.length < 2) {
+    return { error: "Tell the team what still needs attention.", success: null };
+  }
+
+  try {
+    await reopenPortalSnag(session, projectId, snagId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be reopened."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "The snag has been reopened for the team." };
+}
+
+export async function confirmPortalHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const appointmentId = requiredText(formData, "appointmentId");
+
+  if (!projectId || !appointmentId) {
+    return { error: "The appointment is missing from the form.", success: null };
+  }
+
+  try {
+    await confirmPortalHandoverAppointment(session, projectId, appointmentId);
+  } catch (error) {
+    return { error: messageFor(error, "The appointment could not be confirmed."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — the appointment is confirmed." };
+}
+
+export async function acceptPortalHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const appointmentId = requiredText(formData, "appointmentId");
+  const input = readHandoverAppointmentAcceptInput(formData);
+
+  if (!projectId || !appointmentId) {
+    return { error: "The appointment is missing from the form.", success: null };
+  }
+
+  try {
+    await acceptPortalHandoverAppointment(session, projectId, appointmentId, input);
+  } catch (error) {
+    return { error: messageFor(error, "Your acceptance could not be recorded."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — your acceptance has been recorded." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Snags (staff side)                                                  */
+/* ------------------------------------------------------------------ */
+
+export async function createSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readSnagInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A snag needs a title.", success: null };
+  }
+
+  try {
+    await createSnag(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be recorded."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Snag recorded." };
+}
+
+export async function updateSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const snagId = requiredText(formData, "snagId");
+  const input = readSnagUpdateInput(formData);
+
+  if (!projectId || !snagId) {
+    return { error: "The snag is missing from the form.", success: null };
+  }
+
+  try {
+    await updateSnag(session, snagId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Snag saved." };
+}
+
+export async function assignSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const snagId = requiredText(formData, "snagId");
+  const input = readSnagAssignInput(formData);
+
+  if (!projectId || !snagId) {
+    return { error: "The snag is missing from the form.", success: null };
+  }
+
+  try {
+    await assignSnag(session, snagId, input.assignedToUserId);
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be assigned."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Snag assignment updated." };
+}
+
+export async function resolveSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const snagId = requiredText(formData, "snagId");
+  const input = readSnagResolveInput(formData);
+
+  if (!projectId || !snagId) {
+    return { error: "The snag is missing from the form.", success: null };
+  }
+  if (input.resolutionNote.length < 2) {
+    return { error: "Record what was done to fix the snag.", success: null };
+  }
+
+  try {
+    await resolveSnag(session, snagId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The fix could not be recorded."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Fix recorded. The client can now confirm it." };
+}
+
+export async function deleteSnagAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const snagId = requiredText(formData, "snagId");
+
+  if (!projectId || !snagId) {
+    return { error: "The snag is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteSnag(session, snagId);
+  } catch (error) {
+    return { error: messageFor(error, "The snag could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Snag removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Handover appointments (staff side)                                  */
+/* ------------------------------------------------------------------ */
+
+export async function createHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readHandoverAppointmentInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+
+  try {
+    await createHandoverAppointment(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The appointment could not be booked."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Handover appointment booked." };
+}
+
+export async function updateHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const appointmentId = requiredText(formData, "appointmentId");
+  const input = readHandoverAppointmentUpdateInput(formData);
+
+  if (!projectId || !appointmentId) {
+    return { error: "The appointment is missing from the form.", success: null };
+  }
+
+  try {
+    await updateHandoverAppointment(session, appointmentId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The appointment could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Appointment saved." };
+}
+
+export async function completeHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const appointmentId = requiredText(formData, "appointmentId");
+
+  if (!projectId || !appointmentId) {
+    return { error: "The appointment is missing from the form.", success: null };
+  }
+
+  try {
+    await completeHandoverAppointment(session, appointmentId);
+  } catch (error) {
+    return { error: messageFor(error, "The appointment could not be completed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Handover appointment completed." };
+}
+
+export async function cancelHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const appointmentId = requiredText(formData, "appointmentId");
+
+  if (!projectId || !appointmentId) {
+    return { error: "The appointment is missing from the form.", success: null };
+  }
+
+  try {
+    await cancelHandoverAppointment(session, appointmentId);
+  } catch (error) {
+    return { error: messageFor(error, "The appointment could not be cancelled."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Appointment cancelled." };
+}
+
+export async function deleteHandoverAppointmentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const appointmentId = requiredText(formData, "appointmentId");
+
+  if (!projectId || !appointmentId) {
+    return { error: "The appointment is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteHandoverAppointment(session, appointmentId);
+  } catch (error) {
+    return { error: messageFor(error, "The appointment could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Appointment removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Access devices (staff side)                                         */
+/* ------------------------------------------------------------------ */
+
+export async function createAccessDeviceAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readAccessDeviceInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.label.trim().length < 1) {
+    return { error: "Give the device a label.", success: null };
+  }
+
+  try {
+    await createAccessDevice(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The device could not be recorded."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Access device recorded." };
+}
+
+export async function updateAccessDeviceAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const accessDeviceId = requiredText(formData, "accessDeviceId");
+  const input = readAccessDeviceInput(formData);
+
+  if (!projectId || !accessDeviceId) {
+    return { error: "The device is missing from the form.", success: null };
+  }
+
+  try {
+    await updateAccessDevice(session, accessDeviceId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The device could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Access device saved." };
+}
+
+export async function issueAccessDeviceAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const accessDeviceId = requiredText(formData, "accessDeviceId");
+
+  if (!projectId || !accessDeviceId) {
+    return { error: "The device is missing from the form.", success: null };
+  }
+
+  try {
+    await issueAccessDevice(session, accessDeviceId);
+  } catch (error) {
+    return { error: messageFor(error, "The device could not be issued."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Device marked as issued." };
+}
+
+export async function returnAccessDeviceAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const accessDeviceId = requiredText(formData, "accessDeviceId");
+
+  if (!projectId || !accessDeviceId) {
+    return { error: "The device is missing from the form.", success: null };
+  }
+
+  try {
+    await returnAccessDevice(session, accessDeviceId);
+  } catch (error) {
+    return { error: messageFor(error, "The device could not be marked returned."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Device marked as returned." };
+}
+
+export async function deleteAccessDeviceAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const accessDeviceId = requiredText(formData, "accessDeviceId");
+
+  if (!projectId || !accessDeviceId) {
+    return { error: "The device is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteAccessDevice(session, accessDeviceId);
+  } catch (error) {
+    return { error: messageFor(error, "The device could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Access device removed." };
 }

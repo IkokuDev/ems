@@ -62,3 +62,20 @@ export function summariseHandover(items: readonly HandoverItemStatus[]): Handove
     percentComplete,
   };
 }
+
+/**
+ * A handover cannot be shown as complete while any step that still applies is
+ * open. This is the guard that stops a handover screen from reading "done"
+ * over an unfinished checklist; it is enforced wherever a handover is marked
+ * complete or accepted.
+ */
+export function assertHandoverReadyForCompletion(items: readonly HandoverItemStatus[]): void {
+  const summary = summariseHandover(items);
+
+  if (summary.outstanding > 0) {
+    throw new DomainRuleError(
+      `${summary.outstanding} handover step${summary.outstanding === 1 ? "" : "s"} ` +
+        "are still open. Complete every applicable step before the handover is marked done.",
+    );
+  }
+}

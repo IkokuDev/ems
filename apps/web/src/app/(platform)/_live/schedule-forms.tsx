@@ -140,6 +140,20 @@ function MilestoneFields({
         />
       </Field>
 
+      <Field
+        label="Originally committed"
+        htmlFor="milestone-original"
+        hint="Kept beside the planned date when a commitment is revised."
+      >
+        <input
+          id="milestone-original"
+          name="originalPlannedDate"
+          type="date"
+          defaultValue={dateOnly(milestone?.originalPlannedDate) ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
       <Field label="Actual date" htmlFor="milestone-actual">
         <input
           id="milestone-actual"
@@ -185,6 +199,21 @@ function MilestoneFields({
           className={inputClass}
         />
       </Field>
+
+      <div className="flex flex-col gap-1.5 sm:col-span-2">
+        <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+          <input
+            type="checkbox"
+            name="clientVisible"
+            defaultChecked={milestone?.clientVisible ?? false}
+            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+          />
+          Publish this milestone to the client portal
+        </label>
+        <p className="text-xs text-slate-500">
+          Client-visible milestones appear in the portal with their delay history.
+        </p>
+      </div>
     </div>
   );
 }

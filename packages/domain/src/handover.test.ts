@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DomainRuleError } from "./errors";
-import { assertHandoverLabel, isHandoverStatus, summariseHandover } from "./handover";
+import {
+  assertHandoverLabel,
+  assertHandoverReadyForCompletion,
+  isHandoverStatus,
+  summariseHandover,
+} from "./handover";
 import type { HandoverItemStatus } from "./handover";
 
 describe("isHandoverStatus", () => {
@@ -62,5 +67,21 @@ describe("summariseHandover", () => {
       { status: "PENDING" },
     ];
     expect(summariseHandover(items).percentComplete).toBe(33);
+  });
+});
+
+describe("assertHandoverReadyForCompletion", () => {
+  it("allows completion when every applicable step is done", () => {
+    const items: HandoverItemStatus[] = [{ status: "COMPLETE" }, { status: "NOT_APPLICABLE" }];
+    expect(() => assertHandoverReadyForCompletion(items)).not.toThrow();
+  });
+
+  it("refuses completion while a step is still open", () => {
+    const items: HandoverItemStatus[] = [{ status: "COMPLETE" }, { status: "PENDING" }];
+    expect(() => assertHandoverReadyForCompletion(items)).toThrow(DomainRuleError);
+  });
+
+  it("allows completion of an empty checklist", () => {
+    expect(() => assertHandoverReadyForCompletion([])).not.toThrow();
   });
 });

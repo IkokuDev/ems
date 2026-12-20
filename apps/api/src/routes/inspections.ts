@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@ems/db";
 import {
   createInspection,
+  createReinspection,
   findOwnedInspection,
   findOwnedProjectId,
   findOwnedStakeholder,
@@ -66,6 +67,8 @@ const createInspectionSchema = z.object({
   openSnags: inspectionFields.openSnags.default(0),
 });
 const updateInspectionSchema = z.object(inspectionFields).partial();
+
+const reinspectionSchema = z.object({ scheduledFor: optionalDate });
 
 export const registerInspectionRoutes: FastifyPluginAsync<InspectionRoutesOptions> = async (
   app,
@@ -218,6 +221,42 @@ export const registerInspectionRoutes: FastifyPluginAsync<InspectionRoutesOption
     });
 
     return reply.send({ inspection });
+  });
+
+  app.post("/inspections/:inspectionId/reinspect", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "client:manage");
+    const { inspectionId } = inspectionIdSchema.parse(request.params);
+    const input = reinspectionSchema.parse(request.body ?? {});
+
+    const existing = await requireInspection(context.organisationId, inspectionId);
+
+    // A reinspection repeats the same inspection on the same unit and
+    // stakeholder, linked back to the one it repeats so the history is clear.
+    const reinspection = await createReinspection(prisma, {
+      projectId: existing.projectId,
+      unitId: existing.unitId,
+      stakeholderId: existing.stakeholderId,
+      inspectionType: existing.inspectionType,
+      status: "SCHEDULED",
+      scheduledFor: input.scheduledFor ?? null,
+      openSnags: 0,
+      reinspectionOfId: inspectionId,
+    });
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.inspectionCreated,
+      entityType: AUDIT_ENTITY_TYPES.inspection,
+      entityId: reinspection.id,
+      metadata: {
+        projectId: reinspection.projectId,
+        inspectionType: reinspection.inspectionType,
+        reinspectionOfId: inspectionId,
+      },
+    });
+
+    return reply.status(201).send({ inspection: reinspection });
   });
 
   app.delete("/inspections/:inspectionId", async (request, reply) => {

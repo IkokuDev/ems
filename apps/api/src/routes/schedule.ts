@@ -28,6 +28,7 @@ import {
   TASK_PRIORITIES,
   TASK_STATUSES,
   assertMilestoneDetails,
+  assertMilestoneDateRevision,
   assertNoDependencyCycle,
   assertTaskDependency,
   assertTaskDetails,
@@ -74,6 +75,20 @@ const optionalDate = () =>
 
 const optionalRef = () => z.string().min(1).nullable().optional();
 
+/** A checkbox on a form arrives as a string; an absent value stays absent. */
+const optionalBoolean = () =>
+  z
+    .preprocess((value) => {
+      if (value === "" || value === null || value === undefined) {
+        return undefined;
+      }
+      if (typeof value === "string") {
+        return value === "true" || value === "1" || value === "on";
+      }
+      return value;
+    }, z.boolean().optional())
+    .optional();
+
 const projectIdSchema = z.object({ projectId: z.string().min(1) });
 
 const milestoneFields = {
@@ -82,9 +97,11 @@ const milestoneFields = {
   projectPhaseId: optionalRef(),
   status: z.enum(MILESTONE_STATUSES),
   plannedDate: optionalDate(),
+  originalPlannedDate: optionalDate(),
   actualDate: optionalDate(),
   weightPercent: optionalWholeNumber(),
   sequence: z.coerce.number().int().min(1).max(1000).optional(),
+  clientVisible: optionalBoolean(),
 };
 
 const createMilestoneSchema = z.object({
@@ -231,8 +248,16 @@ export const registerScheduleRoutes: FastifyPluginAsync<ScheduleRoutesOptions> =
 
     assertMilestoneDetails(input);
 
+    // The first date committed becomes the milestone's original, so a later
+    // revision always has something to be measured against.
+    assertMilestoneDateRevision({
+      originalPlannedDate: input.originalPlannedDate ?? input.plannedDate ?? null,
+      plannedDate: input.plannedDate ?? null,
+    });
+
     const milestone = await createMilestone(prisma, projectId, {
       ...input,
+      originalPlannedDate: input.originalPlannedDate ?? input.plannedDate ?? null,
       sequence: input.sequence ?? 1,
     });
 
@@ -266,7 +291,26 @@ export const registerScheduleRoutes: FastifyPluginAsync<ScheduleRoutesOptions> =
       weightPercent: pickNumber(input.weightPercent, existing.weightPercent),
     });
 
-    const milestone = await updateMilestone(prisma, context.organisationId, milestoneId, input);
+    // If the committed date is being revised and no original was ever kept, the
+    // date now being replaced becomes the original, so a delay always has a
+    // preserved date to be explained against.
+    const revisedPlannedDate =
+      input.plannedDate === undefined ? existing.plannedDate : input.plannedDate;
+    const originalPlannedDate =
+      input.originalPlannedDate !== undefined
+        ? input.originalPlannedDate
+        : (existing.originalPlannedDate ??
+          (input.plannedDate !== undefined ? existing.plannedDate : null));
+
+    assertMilestoneDateRevision({
+      originalPlannedDate,
+      plannedDate: revisedPlannedDate,
+    });
+
+    const milestone = await updateMilestone(prisma, context.organisationId, milestoneId, {
+      ...input,
+      originalPlannedDate,
+    });
 
     await recordAuditEvent(prisma, {
       organisationId: context.organisationId,

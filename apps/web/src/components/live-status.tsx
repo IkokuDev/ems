@@ -1,6 +1,7 @@
 import type { BadgeProps } from "@ems/ui";
 import { Badge } from "@ems/ui";
 import type {
+  AccessDeviceKind,
   AllocationStatus,
   AssetStatus,
   BuildingStatus,
@@ -14,6 +15,7 @@ import type {
   DocumentRequestStatus,
   DocumentStatus,
   EnquiryStatus,
+  HandoverAppointmentStatus,
   HandoverStatus,
   InspectionStatus,
   InvitationStatus,
@@ -26,6 +28,7 @@ import type {
   ReportStatus,
   ReservationStatus,
   SiteVisitStatus,
+  SnagStatus,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
@@ -34,6 +37,7 @@ import type {
   UnitStatus,
 } from "@ems/domain";
 import {
+  ACCESS_DEVICE_KIND_LABELS,
   ALLOCATION_STATUS_LABELS,
   ASSET_STATUS_LABELS,
   BUILDING_STATUS_LABELS,
@@ -47,6 +51,7 @@ import {
   DOCUMENT_REQUEST_STATUS_LABELS,
   DOCUMENT_STATUS_LABELS,
   ENQUIRY_STATUS_LABELS,
+  HANDOVER_APPOINTMENT_STATUS_LABELS,
   HANDOVER_STATUS_LABELS,
   INSPECTION_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
@@ -59,6 +64,7 @@ import {
   REPORT_STATUS_LABELS,
   RESERVATION_STATUS_LABELS,
   SITE_VISIT_STATUS_LABELS,
+  SNAG_STATUS_LABELS,
   STAKEHOLDER_RELATIONSHIP_LABELS,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
@@ -212,6 +218,29 @@ const HANDOVER_STATUS_TONES: Record<HandoverStatus, Tone> = {
   IN_PROGRESS: "info",
   COMPLETE: "success",
   NOT_APPLICABLE: "neutral",
+};
+
+const SNAG_STATUS_TONES: Record<SnagStatus, Tone> = {
+  OPEN: "warning",
+  RESOLVED: "info",
+  CONFIRMED: "success",
+  REOPENED: "danger",
+};
+
+const HANDOVER_APPOINTMENT_STATUS_TONES: Record<HandoverAppointmentStatus, Tone> = {
+  SCHEDULED: "info",
+  CONFIRMED: "info",
+  COMPLETED: "success",
+  CANCELLED: "neutral",
+};
+
+const ACCESS_DEVICE_KIND_TONES: Record<AccessDeviceKind, Tone> = {
+  KEY: "info",
+  FOB: "info",
+  CARD: "info",
+  CODE: "neutral",
+  REMOTE: "neutral",
+  OTHER: "neutral",
 };
 
 const PAYMENT_STATE_TONES: Record<PaymentState, Tone> = {
@@ -411,6 +440,22 @@ export function InspectionStatusBadge({ status }: { status: InspectionStatus }) 
 
 export function HandoverStatusBadge({ status }: { status: HandoverStatus }) {
   return <Badge tone={HANDOVER_STATUS_TONES[status]}>{HANDOVER_STATUS_LABELS[status]}</Badge>;
+}
+
+export function SnagStatusBadge({ status }: { status: SnagStatus }) {
+  return <Badge tone={SNAG_STATUS_TONES[status]}>{SNAG_STATUS_LABELS[status]}</Badge>;
+}
+
+export function HandoverAppointmentStatusBadge({ status }: { status: HandoverAppointmentStatus }) {
+  return (
+    <Badge tone={HANDOVER_APPOINTMENT_STATUS_TONES[status]}>
+      {HANDOVER_APPOINTMENT_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function AccessDeviceKindBadge({ kind }: { kind: AccessDeviceKind }) {
+  return <Badge tone={ACCESS_DEVICE_KIND_TONES[kind]}>{ACCESS_DEVICE_KIND_LABELS[kind]}</Badge>;
 }
 
 export function PaymentStateBadge({ state }: { state: PaymentState }) {

@@ -817,6 +817,7 @@ model User {
   acknowledgedTransactionDocs TransactionDocument[]    @relation("TransactionDocumentAcknowledger")
   confirmedInspections        Inspection[]             @relation("InspectionClientConfirmer")
   raisedSnags                 Snag[]                   @relation("SnagRaiser")
+  assignedSnags               Snag[]                   @relation("SnagAssignee")
   resolvedSnags               Snag[]                   @relation("SnagResolver")
   confirmedSnags              Snag[]                   @relation("SnagConfirmer")
   confirmedHandoverAppts      HandoverAppointment[]    @relation("HandoverAppointmentConfirmer")
@@ -1599,6 +1600,7 @@ model Snag {
   status             SnagStatus @default(OPEN)
   raisedByClient     Boolean    @default(false)
   raisedByUserId     String?
+  assignedToUserId   String?
   resolvedByUserId   String?
   resolutionNote     String?
   resolvedAt         DateTime?
@@ -1617,6 +1619,7 @@ model Snag {
   unit        Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
   stakeholder Stakeholder? @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
   raisedBy    User?        @relation("SnagRaiser", fields: [raisedByUserId], references: [id], onDelete: SetNull)
+  assignedTo  User?        @relation("SnagAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
   resolvedBy  User?        @relation("SnagResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
   confirmedBy User?        @relation("SnagConfirmer", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
   evidence    Document?    @relation("SnagEvidence", fields: [evidenceDocumentId], references: [id], onDelete: SetNull)

@@ -25,9 +25,11 @@ const milestoneSelect = {
   description: true,
   status: true,
   plannedDate: true,
+  originalPlannedDate: true,
   actualDate: true,
   weightPercent: true,
   sequence: true,
+  clientVisible: true,
   createdAt: true,
   updatedAt: true,
   phase: { select: { id: true, name: true } },
@@ -164,9 +166,11 @@ export interface MilestoneWriteInput {
   description?: string | null;
   status?: MilestoneStatus;
   plannedDate?: Date | null;
+  originalPlannedDate?: Date | null;
   actualDate?: Date | null;
   weightPercent?: number | null;
   sequence?: number;
+  clientVisible?: boolean;
 }
 
 export function createMilestone(db: PrismaClient, projectId: string, input: MilestoneWriteInput) {

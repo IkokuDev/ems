@@ -89,6 +89,9 @@ export {
   assertTaskDetails,
   assertTaskDependency,
   assertNoDependencyCycle,
+  milestoneDelay,
+  assertMilestoneDateRevision,
+  clientVisibleMilestones,
   summariseDeadline,
 } from "./schedule";
 export type {
@@ -99,6 +102,8 @@ export type {
   TaskDetails,
   TaskDependencyEdge,
   TaskDependencyCheck,
+  MilestoneDelayInput,
+  MilestoneDelay,
   DeadlineState,
   DeadlineInput,
   DeadlineSummary,
@@ -215,6 +220,8 @@ export {
   isInspectionStatus,
   isInspectionSettled,
   assertInspectionDetails,
+  assertInspectionConfirmable,
+  assertInspectionReinspectionRequestable,
 } from "./inspection";
 export type { InspectionType, InspectionStatus, InspectionDetails } from "./inspection";
 
@@ -222,9 +229,47 @@ export {
   HANDOVER_STATUSES,
   isHandoverStatus,
   assertHandoverLabel,
+  assertHandoverReadyForCompletion,
   summariseHandover,
 } from "./handover";
 export type { HandoverStatus, HandoverItemStatus, HandoverSummary } from "./handover";
+
+export {
+  SNAG_STATUSES,
+  SNAG_TRANSITIONS,
+  isSnagStatus,
+  canTransitionSnag,
+  assertSnagTransition,
+  isSnagOpen,
+  assertSnagDetails,
+  assertSnagResolvable,
+  assertSnagConfirmable,
+  assertSnagReopenable,
+  summariseSnags,
+} from "./snag";
+export type { SnagStatus, SnagDetails, SnagSummary } from "./snag";
+
+export {
+  HANDOVER_APPOINTMENT_STATUSES,
+  HANDOVER_APPOINTMENT_TRANSITIONS,
+  isHandoverAppointmentStatus,
+  canTransitionHandoverAppointment,
+  assertHandoverAppointmentTransition,
+  assertHandoverAppointmentConfirmable,
+  assertHandoverAppointmentCompletable,
+  assertHandoverAppointmentCancellable,
+  assertHandoverAppointmentAcceptable,
+} from "./handover-appointment";
+export type { HandoverAppointmentStatus } from "./handover-appointment";
+
+export {
+  ACCESS_DEVICE_KINDS,
+  isAccessDeviceKind,
+  assertAccessDeviceDetails,
+  assertAccessDeviceIssuable,
+  assertAccessDeviceReturnable,
+} from "./access-device";
+export type { AccessDeviceKind, AccessDeviceDetails } from "./access-device";
 
 export {
   DOCUMENT_CATEGORIES,

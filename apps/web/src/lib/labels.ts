@@ -1,4 +1,5 @@
 import type {
+  AccessDeviceKind,
   AllocationStatus,
   AssetCategory,
   AssetStatus,
@@ -30,6 +31,7 @@ import type {
   EnquiryProfile,
   EnquirySource,
   EnquiryStatus,
+  HandoverAppointmentStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
@@ -49,6 +51,7 @@ import type {
   ReservationStatus,
   SiteVisitStatus,
   SiteVisitType,
+  SnagStatus,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
@@ -333,6 +336,29 @@ export const HANDOVER_STATUS_LABELS: Record<HandoverStatus, string> = {
   IN_PROGRESS: "In progress",
   COMPLETE: "Complete",
   NOT_APPLICABLE: "Not applicable",
+};
+
+export const SNAG_STATUS_LABELS: Record<SnagStatus, string> = {
+  OPEN: "Open",
+  RESOLVED: "Resolved",
+  CONFIRMED: "Confirmed",
+  REOPENED: "Reopened",
+};
+
+export const HANDOVER_APPOINTMENT_STATUS_LABELS: Record<HandoverAppointmentStatus, string> = {
+  SCHEDULED: "Scheduled",
+  CONFIRMED: "Confirmed",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+export const ACCESS_DEVICE_KIND_LABELS: Record<AccessDeviceKind, string> = {
+  KEY: "Key",
+  FOB: "Fob",
+  CARD: "Card",
+  CODE: "Entry code",
+  REMOTE: "Remote",
+  OTHER: "Other",
 };
 
 export const CLIENT_LIFECYCLE_STAGE_LABELS: Record<ClientLifecycleStage, string> = {
@@ -689,10 +715,30 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "client_issue.deleted": "Issue removed",
   "inspection.created": "Inspection scheduled",
   "inspection.updated": "Inspection updated",
+  "inspection.confirmed": "Inspection confirmed by client",
+  "inspection.reinspection_requested": "Reinspection requested",
   "inspection.deleted": "Inspection removed",
+  "snag.created": "Snag raised",
+  "snag.updated": "Snag updated",
+  "snag.resolved": "Snag resolved",
+  "snag.confirmed": "Snag confirmed by client",
+  "snag.reopened": "Snag reopened",
+  "snag.deleted": "Snag removed",
   "handover_item.created": "Handover step added",
   "handover_item.updated": "Handover step updated",
   "handover_item.deleted": "Handover step removed",
+  "handover_appointment.created": "Handover appointment booked",
+  "handover_appointment.updated": "Handover appointment updated",
+  "handover_appointment.confirmed": "Handover appointment confirmed",
+  "handover_appointment.completed": "Handover appointment completed",
+  "handover_appointment.cancelled": "Handover appointment cancelled",
+  "handover_appointment.accepted": "Handover accepted by client",
+  "handover_appointment.deleted": "Handover appointment removed",
+  "access_device.created": "Access device recorded",
+  "access_device.updated": "Access device updated",
+  "access_device.issued": "Access device issued",
+  "access_device.returned": "Access device returned",
+  "access_device.deleted": "Access device removed",
   "document.created": "Document registered",
   "document.updated": "Document updated",
   "document.version_added": "Document version uploaded",
@@ -773,7 +819,10 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   stakeholder: "Stakeholder",
   client_issue: "Client issue",
   inspection: "Inspection",
+  snag: "Snag",
   handover_item: "Handover step",
+  handover_appointment: "Handover appointment",
+  access_device: "Access device",
   document: "Document",
   document_version: "Document version",
   approval: "Approval",

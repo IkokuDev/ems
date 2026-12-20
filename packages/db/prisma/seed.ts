@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import { MembershipRole, PrismaClient, ProjectRole } from "@prisma/client";
 import type {
+  AccessDeviceKind,
   AllocationStatus,
   ApprovalDecision,
   AssetCategory,
@@ -41,6 +42,7 @@ import type {
   EnquiryProfile,
   EnquirySource,
   EnquiryStatus,
+  HandoverAppointmentStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
@@ -57,6 +59,7 @@ import type {
   ReservationStatus,
   SiteVisitStatus,
   SiteVisitType,
+  SnagStatus,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
@@ -1428,11 +1431,55 @@ interface DemoHandoverItem {
   completedAt?: string;
 }
 
+interface DemoSnag {
+  unitName?: string;
+  stakeholderEmail?: string;
+  inspectionType?: InspectionType;
+  sequence?: number;
+  title: string;
+  description?: string;
+  location?: string;
+  status: SnagStatus;
+  raisedByClient?: boolean;
+  assignedToEmail?: string;
+  resolutionNote?: string;
+  resolvedAt?: string;
+  confirmedAt?: string;
+  reopenedAt?: string;
+  reopenNote?: string;
+}
+
+interface DemoHandoverAppointment {
+  unitName?: string;
+  stakeholderEmail?: string;
+  status: HandoverAppointmentStatus;
+  scheduledFor?: string;
+  location?: string;
+  notes?: string;
+  confirmedAt?: string;
+  acceptedAt?: string;
+  exceptionNote?: string;
+}
+
+interface DemoAccessDevice {
+  unitName?: string;
+  stakeholderEmail?: string;
+  label: string;
+  kind: AccessDeviceKind;
+  reference?: string;
+  issuedAt?: string;
+  returnedAt?: string;
+  notes?: string;
+}
+
 interface DemoClientRelations {
   slug: string;
   issues: DemoClientIssue[];
   inspections: DemoInspection[];
+  snags: DemoSnag[];
   handover: DemoHandoverItem[];
+  handoverAppointments: DemoHandoverAppointment[];
+  accessDevices: DemoAccessDevice[];
 }
 
 const CLIENT_RELATIONS: DemoClientRelations[] = [
@@ -1476,6 +1523,44 @@ const CLIENT_RELATIONS: DemoClientRelations[] = [
         inspectorName: "Chiamaka Eze",
       },
     ],
+    snags: [
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        inspectionType: "PRE_HANDOVER",
+        sequence: 1,
+        title: "Living room floor tile lippage",
+        description: "Two tiles in the living room sit proud of the surrounding floor.",
+        location: "Living room",
+        status: "RESOLVED",
+        assignedToEmail: "manager@example.com",
+        resolutionNote: "Both tiles lifted and re-laid; floor level checked with a straight edge.",
+        resolvedAt: "2026-02-02T09:00:00.000Z",
+      },
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        inspectionType: "PRE_HANDOVER",
+        sequence: 2,
+        title: "Bedroom door handle loose",
+        description: "The handle on the second bedroom door is loose in its spindle.",
+        location: "Second bedroom",
+        status: "OPEN",
+        assignedToEmail: "manager@example.com",
+      },
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        sequence: 1,
+        title: "Kitchen window seal",
+        description: "The seal around the kitchen window looks incomplete.",
+        location: "Kitchen",
+        status: "REOPENED",
+        raisedByClient: true,
+        reopenedAt: "2026-02-05T11:00:00.000Z",
+        reopenNote: "The seal still lets water in along the lower edge.",
+      },
+    ],
     handover: [
       {
         stakeholderEmail: "client@example.com",
@@ -1514,6 +1599,43 @@ const CLIENT_RELATIONS: DemoClientRelations[] = [
         sequence: 5,
       },
     ],
+    handoverAppointments: [
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        status: "SCHEDULED",
+        scheduledFor: "2026-03-15",
+        location: "Block A sales office",
+        notes: "Please bring photo identification and the signed acceptance form.",
+      },
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        status: "COMPLETED",
+        scheduledFor: "2026-01-28",
+        location: "Site office",
+        confirmedAt: "2026-01-20T10:00:00.000Z",
+        acceptedAt: "2026-01-28T15:00:00.000Z",
+      },
+    ],
+    accessDevices: [
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        label: "Front door key",
+        kind: "KEY",
+        reference: "KEY-A01-1",
+        notes: "Two sets cut; one retained by the sales office.",
+      },
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        label: "Estate gate fob",
+        kind: "FOB",
+        reference: "FOB-B02-1",
+        issuedAt: "2026-01-28T15:05:00.000Z",
+      },
+    ],
   },
   {
     slug: "aberdeen-heights",
@@ -1546,6 +1668,9 @@ const CLIENT_RELATIONS: DemoClientRelations[] = [
       },
       { label: "Shell and core handover", owner: "Projects", status: "PENDING", sequence: 2 },
     ],
+    snags: [],
+    handoverAppointments: [],
+    accessDevices: [],
   },
 ];
 
@@ -2630,14 +2755,33 @@ async function seedStakeholders(
   return idByEmail;
 }
 
-/** Replace a project's client issues, inspections, and handover checklist. */
+/**
+ * Replace a project's client issues, inspections, snags, handover checklist,
+ * handover appointments, and access devices. The Phase 4 records are seeded
+ * with their full two-sided history — a resolved snag awaiting confirmation,
+ * an open snag, a client-raised one that was reopened, a scheduled handover
+ * appointment, and a key recorded but not yet issued — so the portal and the
+ * staff screen show the construction and handover journey rather than an empty
+ * list.
+ */
 async function seedClientRelations(
   projectId: string,
   demo: DemoClientRelations,
   stakeholderIdByEmail: Map<string, string>,
   unitIdByName: Map<string, string>,
   respondedByUserId: string | null,
-): Promise<{ issues: number; inspections: number; handover: number }> {
+  userIdByEmail: Map<string, string>,
+): Promise<{
+  issues: number;
+  inspections: number;
+  snags: number;
+  handover: number;
+  handoverAppointments: number;
+  accessDevices: number;
+}> {
+  await prisma.snag.deleteMany({ where: { projectId } });
+  await prisma.handoverAppointment.deleteMany({ where: { projectId } });
+  await prisma.accessDeviceRecord.deleteMany({ where: { projectId } });
   await prisma.clientIssue.deleteMany({ where: { projectId } });
   await prisma.inspection.deleteMany({ where: { projectId } });
   await prisma.handoverItem.deleteMany({ where: { projectId } });
@@ -2659,8 +2803,12 @@ async function seedClientRelations(
     });
   }
 
+  // A snag may point back at the inspection that raised it, so remember which
+  // inspection was created for each type.
+  const inspectionIdByType = new Map<string, string>();
+
   for (const inspection of demo.inspections) {
-    await prisma.inspection.create({
+    const record = await prisma.inspection.create({
       data: {
         projectId,
         unitId: inspection.unitName ? (unitIdByName.get(inspection.unitName) ?? null) : null,
@@ -2675,6 +2823,41 @@ async function seedClientRelations(
         inspectorName: inspection.inspectorName ?? null,
         findings: inspection.findings ?? null,
         openSnags: inspection.openSnags ?? 0,
+      },
+    });
+
+    if (!inspectionIdByType.has(inspection.inspectionType)) {
+      inspectionIdByType.set(inspection.inspectionType, record.id);
+    }
+  }
+
+  for (const snag of demo.snags) {
+    await prisma.snag.create({
+      data: {
+        projectId,
+        inspectionId: snag.inspectionType
+          ? (inspectionIdByType.get(snag.inspectionType) ?? null)
+          : null,
+        unitId: snag.unitName ? (unitIdByName.get(snag.unitName) ?? null) : null,
+        stakeholderId: snag.stakeholderEmail
+          ? (stakeholderIdByEmail.get(snag.stakeholderEmail) ?? null)
+          : null,
+        sequence: snag.sequence ?? 1,
+        title: snag.title,
+        description: snag.description ?? null,
+        location: snag.location ?? null,
+        status: snag.status,
+        raisedByClient: snag.raisedByClient ?? false,
+        assignedToUserId: snag.assignedToEmail
+          ? (userIdByEmail.get(snag.assignedToEmail) ?? null)
+          : null,
+        resolvedByUserId: snag.resolvedAt ? respondedByUserId : null,
+        resolutionNote: snag.resolutionNote ?? null,
+        resolvedAt: snag.resolvedAt ? new Date(snag.resolvedAt) : null,
+        confirmedAt: snag.confirmedAt ? new Date(snag.confirmedAt) : null,
+        reopenedAt: snag.reopenedAt ? new Date(snag.reopenedAt) : null,
+        reopenNote: snag.reopenNote ?? null,
+        createdByUserId: respondedByUserId,
       },
     });
   }
@@ -2695,10 +2878,53 @@ async function seedClientRelations(
     });
   }
 
+  for (const appointment of demo.handoverAppointments) {
+    await prisma.handoverAppointment.create({
+      data: {
+        projectId,
+        unitId: appointment.unitName ? (unitIdByName.get(appointment.unitName) ?? null) : null,
+        stakeholderId: appointment.stakeholderEmail
+          ? (stakeholderIdByEmail.get(appointment.stakeholderEmail) ?? null)
+          : null,
+        status: appointment.status,
+        scheduledFor: appointment.scheduledFor ? new Date(appointment.scheduledFor) : null,
+        location: appointment.location ?? null,
+        notes: appointment.notes ?? null,
+        confirmedAt: appointment.confirmedAt ? new Date(appointment.confirmedAt) : null,
+        acceptedAt: appointment.acceptedAt ? new Date(appointment.acceptedAt) : null,
+        exceptionNote: appointment.exceptionNote ?? null,
+        createdByUserId: respondedByUserId,
+      },
+    });
+  }
+
+  for (const device of demo.accessDevices) {
+    await prisma.accessDeviceRecord.create({
+      data: {
+        projectId,
+        unitId: device.unitName ? (unitIdByName.get(device.unitName) ?? null) : null,
+        stakeholderId: device.stakeholderEmail
+          ? (stakeholderIdByEmail.get(device.stakeholderEmail) ?? null)
+          : null,
+        label: device.label,
+        kind: device.kind,
+        reference: device.reference ?? null,
+        issuedAt: device.issuedAt ? new Date(device.issuedAt) : null,
+        issuedByUserId: device.issuedAt ? respondedByUserId : null,
+        returnedAt: device.returnedAt ? new Date(device.returnedAt) : null,
+        notes: device.notes ?? null,
+        createdByUserId: respondedByUserId,
+      },
+    });
+  }
+
   return {
     issues: demo.issues.length,
     inspections: demo.inspections.length,
+    snags: demo.snags.length,
     handover: demo.handover.length,
+    handoverAppointments: demo.handoverAppointments.length,
+    accessDevices: demo.accessDevices.length,
   };
 }
 
@@ -3611,7 +3837,10 @@ async function main(): Promise<void> {
   let stakeholderCount = 0;
   let clientIssueCount = 0;
   let inspectionCount = 0;
+  let snagCount = 0;
   let handoverCount = 0;
+  let handoverAppointmentCount = 0;
+  let accessDeviceCount = 0;
 
   /* ---- Phase 1: client lifecycle, actions, communication, decisions ---- */
   let lifecycleCount = 0;
@@ -3653,10 +3882,14 @@ async function main(): Promise<void> {
         stakeholderIdByEmail,
         unitIdByName,
         managerId,
+        userIdByEmail,
       );
       clientIssueCount += result.issues;
       inspectionCount += result.inspections;
+      snagCount += result.snags;
       handoverCount += result.handover;
+      handoverAppointmentCount += result.handoverAppointments;
+      accessDeviceCount += result.accessDevices;
     }
 
     const engagement = CLIENT_ENGAGEMENT.find((entry) => entry.slug === demo.slug);
@@ -3729,7 +3962,8 @@ async function main(): Promise<void> {
   );
   console.log(
     `Client relations: ${stakeholderCount} stakeholders, ${clientIssueCount} issues, ` +
-      `${inspectionCount} inspections, and ${handoverCount} handover steps.`,
+      `${inspectionCount} inspections, ${snagCount} snags, and ${handoverCount} handover steps ` +
+      `with ${handoverAppointmentCount} handover appointments and ${accessDeviceCount} access devices.`,
   );
   console.log(
     `Client engagement: ${lifecycleCount} lifecycles, ${clientActionCount} actions, ` +

@@ -1,4 +1,5 @@
 import {
+  ACCESS_DEVICE_KINDS,
   ALLOCATION_STATUSES,
   APPROVAL_DECISIONS,
   ASSET_CATEGORIES,
@@ -39,6 +40,7 @@ import {
   RESERVATION_STATUSES,
   SITE_VISIT_STATUSES,
   SITE_VISIT_TYPES,
+  SNAG_STATUSES,
   STAKEHOLDER_RELATIONSHIPS,
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -51,6 +53,7 @@ import {
   WEATHER_CONDITIONS,
 } from "@ems/domain";
 import type {
+  AccessDeviceInput,
   AllocationInput,
   AssetInput,
   BudgetInput,
@@ -70,6 +73,7 @@ import type {
   DocumentInput,
   DocumentRequestInput,
   DocumentUpdateInput,
+  HandoverAppointmentInput,
   MilestoneInput,
   PaymentInput,
   PaymentMilestoneInput,
@@ -80,6 +84,7 @@ import type {
   ReservationInput,
   SiteUpdateInput,
   SiteVisitInput,
+  SnagInput,
   StakeholderInput,
   TaskInput,
   TransactionDocumentInput,
@@ -274,9 +279,11 @@ export function readMilestoneInput(formData: FormData): MilestoneInput {
     projectPhaseId: optionalText(formData, "projectPhaseId"),
     status: enumValue(formData, "status", MILESTONE_STATUSES, "NOT_STARTED"),
     plannedDate: optionalDate(formData, "plannedDate"),
+    originalPlannedDate: optionalDate(formData, "originalPlannedDate"),
     actualDate: optionalDate(formData, "actualDate"),
     weightPercent: optionalNumber(formData, "weightPercent"),
     sequence: optionalNumber(formData, "sequence") ?? undefined,
+    clientVisible: checkboxValue(formData, "clientVisible"),
   };
 }
 
@@ -827,5 +834,94 @@ export function readTransactionDocumentStatusInput(formData: FormData) {
   return {
     status: enumValue(formData, "status", TRANSACTION_DOCUMENT_STATUSES, "OUTSTANDING"),
     reason: optionalText(formData, "reason"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Snags (construction participation)                                  */
+/* ------------------------------------------------------------------ */
+
+export function readSnagInput(formData: FormData): SnagInput {
+  return {
+    inspectionId: optionalText(formData, "inspectionId"),
+    unitId: optionalText(formData, "unitId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    sequence: optionalNumber(formData, "sequence") ?? undefined,
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    location: optionalText(formData, "location"),
+    status: enumValue(formData, "status", SNAG_STATUSES, "OPEN"),
+    raisedByClient: checkboxValue(formData, "raisedByClient"),
+  };
+}
+
+/** The narrower edit a member makes on an existing snag's details. */
+export function readSnagUpdateInput(formData: FormData) {
+  return {
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    location: optionalText(formData, "location"),
+    status: enumValue(formData, "status", SNAG_STATUSES, "OPEN"),
+  };
+}
+
+/** The member who takes a snag on. */
+export function readSnagAssignInput(formData: FormData) {
+  return { assignedToUserId: optionalText(formData, "assignedToUserId") };
+}
+
+/** The organisation's fix, with a note and optional evidence document. */
+export function readSnagResolveInput(formData: FormData) {
+  return {
+    resolutionNote: requiredText(formData, "resolutionNote"),
+    evidenceDocumentId: optionalText(formData, "evidenceDocumentId"),
+  };
+}
+
+/** The note a client leaves when a fix is not good enough. */
+export function readSnagReopenInput(formData: FormData) {
+  return { reopenNote: requiredText(formData, "reopenNote") };
+}
+
+/* ------------------------------------------------------------------ */
+/* Handover appointments                                               */
+/* ------------------------------------------------------------------ */
+
+export function readHandoverAppointmentInput(formData: FormData): HandoverAppointmentInput {
+  return {
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    unitId: optionalText(formData, "unitId"),
+    scheduledFor: optionalDate(formData, "scheduledFor"),
+    location: optionalText(formData, "location"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** The amended details of an appointment a member reschedules. */
+export function readHandoverAppointmentUpdateInput(formData: FormData) {
+  return {
+    scheduledFor: optionalDate(formData, "scheduledFor"),
+    location: optionalText(formData, "location"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** The exception a client records when they accept handover with reservations. */
+export function readHandoverAppointmentAcceptInput(formData: FormData) {
+  return { exceptionNote: optionalText(formData, "exceptionNote") };
+}
+
+/* ------------------------------------------------------------------ */
+/* Access devices                                                      */
+/* ------------------------------------------------------------------ */
+
+export function readAccessDeviceInput(formData: FormData): AccessDeviceInput {
+  return {
+    unitId: optionalText(formData, "unitId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    label: requiredText(formData, "label"),
+    kind: enumValue(formData, "kind", ACCESS_DEVICE_KINDS, "KEY"),
+    reference: optionalText(formData, "reference"),
+    notes: optionalText(formData, "notes"),
   };
 }

@@ -1,4 +1,5 @@
 import type {
+  AccessDeviceKind,
   AllocationStatus,
   ApprovalDecision,
   AssetCategory,
@@ -32,12 +33,14 @@ import type {
   EnquirySource,
   EnquiryStatus,
   FinancialSummary,
+  HandoverAppointmentStatus,
   HandoverStatus,
   HandoverSummary,
   InspectionStatus,
   InspectionType,
   InvitationStatus,
   MembershipRole,
+  MilestoneDelay,
   MilestoneStatus,
   PaymentMethod,
   PaymentPlanSummary,
@@ -54,6 +57,8 @@ import type {
   ReservationStatus,
   SiteVisitStatus,
   SiteVisitType,
+  SnagStatus,
+  SnagSummary,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
@@ -823,9 +828,13 @@ export interface MilestoneRecord {
   description: string | null;
   status: MilestoneStatus;
   plannedDate: string | null;
+  /** The date first committed, preserved when the planned date is revised. */
+  originalPlannedDate: string | null;
   actualDate: string | null;
   weightPercent: number | null;
   sequence: number;
+  /** Whether the organisation has published this milestone to the portal. */
+  clientVisible: boolean;
   createdAt: string;
   updatedAt: string;
   phase: { id: string; name: string } | null;
@@ -875,9 +884,11 @@ export interface MilestoneInput {
   projectPhaseId?: string | null;
   status?: MilestoneStatus;
   plannedDate?: string | null;
+  originalPlannedDate?: string | null;
   actualDate?: string | null;
   weightPercent?: number | null;
   sequence?: number;
+  clientVisible?: boolean;
 }
 
 export interface TaskInput {
@@ -2472,6 +2483,10 @@ export interface InspectionRecord {
   inspectorName: string | null;
   findings: string | null;
   openSnags: number;
+  clientConfirmedAt: string | null;
+  clientConfirmedByUserId: string | null;
+  clientRequestedReinspectionAt: string | null;
+  reinspectionOfId: string | null;
   createdAt: string;
   updatedAt: string;
   unit: { id: string; name: string } | null;
@@ -2522,6 +2537,20 @@ export function updateInspection(
 
 export function deleteInspection(session: ApiSession, inspectionId: string): Promise<void> {
   return request<void>(session, "DELETE", `/inspections/${inspectionId}`);
+}
+
+/** Schedule a fresh inspection that repeats an earlier one on the same unit. */
+export function reinspectInspection(
+  session: ApiSession,
+  inspectionId: string,
+  input: { scheduledFor?: string | null } = {},
+): Promise<{ inspection: InspectionRecord }> {
+  return request<{ inspection: InspectionRecord }>(
+    session,
+    "POST",
+    `/inspections/${inspectionId}/reinspect`,
+    input,
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -2584,6 +2613,303 @@ export function updateHandoverItem(
 
 export function deleteHandoverItem(session: ApiSession, handoverItemId: string): Promise<void> {
   return request<void>(session, "DELETE", `/handover-items/${handoverItemId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Snags                                                               */
+/* ------------------------------------------------------------------ */
+
+/** A defect an inspection left behind, and the two-sided record of fixing it. */
+export interface SnagRecord {
+  id: string;
+  projectId: string;
+  inspectionId: string | null;
+  unitId: string | null;
+  stakeholderId: string | null;
+  sequence: number;
+  title: string;
+  description: string | null;
+  location: string | null;
+  status: SnagStatus;
+  raisedByClient: boolean;
+  raisedByUserId: string | null;
+  assignedToUserId: string | null;
+  resolvedByUserId: string | null;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  confirmedByUserId: string | null;
+  confirmedAt: string | null;
+  reopenedAt: string | null;
+  reopenNote: string | null;
+  evidenceDocumentId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+  assignedTo: { id: string; name: string | null; email: string } | null;
+  resolvedBy: { id: string; name: string | null; email: string } | null;
+  evidence: { id: string; title: string } | null;
+}
+
+export interface SnagInput {
+  inspectionId?: string | null;
+  unitId?: string | null;
+  stakeholderId?: string | null;
+  sequence?: number;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  status?: SnagStatus;
+  raisedByClient?: boolean;
+}
+
+export function fetchProjectSnags(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ snags: SnagRecord[]; summary: SnagSummary }> {
+  return request<{ snags: SnagRecord[]; summary: SnagSummary }>(
+    session,
+    "GET",
+    `/projects/${projectId}/snags`,
+  );
+}
+
+export function createSnag(
+  session: ApiSession,
+  projectId: string,
+  input: SnagInput,
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(session, "POST", `/projects/${projectId}/snags`, input);
+}
+
+export function updateSnag(
+  session: ApiSession,
+  snagId: string,
+  input: Partial<SnagInput>,
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(session, "PATCH", `/snags/${snagId}`, input);
+}
+
+export function assignSnag(
+  session: ApiSession,
+  snagId: string,
+  assignedToUserId: string | null,
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(session, "POST", `/snags/${snagId}/assign`, {
+    assignedToUserId,
+  });
+}
+
+/** Record the organisation's fix for a snag, with a note and optional evidence. */
+export function resolveSnag(
+  session: ApiSession,
+  snagId: string,
+  input: { resolutionNote: string; evidenceDocumentId?: string | null },
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(session, "POST", `/snags/${snagId}/resolve`, input);
+}
+
+export function deleteSnag(session: ApiSession, snagId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/snags/${snagId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Handover appointments                                               */
+/* ------------------------------------------------------------------ */
+
+/** The dated session at which a client is taken through their unit. */
+export interface HandoverAppointmentRecord {
+  id: string;
+  projectId: string;
+  stakeholderId: string | null;
+  unitId: string | null;
+  status: HandoverAppointmentStatus;
+  scheduledFor: string | null;
+  location: string | null;
+  notes: string | null;
+  confirmedAt: string | null;
+  confirmedByUserId: string | null;
+  acceptedAt: string | null;
+  acceptedByUserId: string | null;
+  exceptionNote: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+}
+
+export interface HandoverAppointmentInput {
+  stakeholderId?: string | null;
+  unitId?: string | null;
+  scheduledFor?: string | null;
+  location?: string | null;
+  notes?: string | null;
+}
+
+export function fetchProjectHandoverAppointments(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ appointments: HandoverAppointmentRecord[] }> {
+  return request<{ appointments: HandoverAppointmentRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/handover-appointments`,
+  );
+}
+
+export function createHandoverAppointment(
+  session: ApiSession,
+  projectId: string,
+  input: HandoverAppointmentInput,
+): Promise<{ appointment: HandoverAppointmentRecord }> {
+  return request<{ appointment: HandoverAppointmentRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/handover-appointments`,
+    input,
+  );
+}
+
+export function updateHandoverAppointment(
+  session: ApiSession,
+  appointmentId: string,
+  input: Partial<HandoverAppointmentInput>,
+): Promise<{ appointment: HandoverAppointmentRecord }> {
+  return request<{ appointment: HandoverAppointmentRecord }>(
+    session,
+    "PATCH",
+    `/handover-appointments/${appointmentId}`,
+    input,
+  );
+}
+
+/** Complete a confirmed appointment, refused while any checkout step is open. */
+export function completeHandoverAppointment(
+  session: ApiSession,
+  appointmentId: string,
+): Promise<{ appointment: HandoverAppointmentRecord }> {
+  return request<{ appointment: HandoverAppointmentRecord }>(
+    session,
+    "POST",
+    `/handover-appointments/${appointmentId}/complete`,
+  );
+}
+
+export function cancelHandoverAppointment(
+  session: ApiSession,
+  appointmentId: string,
+): Promise<{ appointment: HandoverAppointmentRecord }> {
+  return request<{ appointment: HandoverAppointmentRecord }>(
+    session,
+    "POST",
+    `/handover-appointments/${appointmentId}/cancel`,
+  );
+}
+
+export function deleteHandoverAppointment(
+  session: ApiSession,
+  appointmentId: string,
+): Promise<void> {
+  return request<void>(session, "DELETE", `/handover-appointments/${appointmentId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Access devices                                                      */
+/* ------------------------------------------------------------------ */
+
+/** A key, fob, card, or code issued to a client, and the record of its return. */
+export interface AccessDeviceRecord {
+  id: string;
+  projectId: string;
+  unitId: string | null;
+  stakeholderId: string | null;
+  label: string;
+  kind: AccessDeviceKind;
+  reference: string | null;
+  issuedAt: string | null;
+  issuedByUserId: string | null;
+  returnedAt: string | null;
+  notes: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+  issuedBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface AccessDeviceInput {
+  unitId?: string | null;
+  stakeholderId?: string | null;
+  label: string;
+  kind?: AccessDeviceKind;
+  reference?: string | null;
+  notes?: string | null;
+}
+
+export function fetchProjectAccessDevices(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ accessDevices: AccessDeviceRecord[] }> {
+  return request<{ accessDevices: AccessDeviceRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/access-devices`,
+  );
+}
+
+export function createAccessDevice(
+  session: ApiSession,
+  projectId: string,
+  input: AccessDeviceInput,
+): Promise<{ accessDevice: AccessDeviceRecord }> {
+  return request<{ accessDevice: AccessDeviceRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/access-devices`,
+    input,
+  );
+}
+
+export function updateAccessDevice(
+  session: ApiSession,
+  accessDeviceId: string,
+  input: Partial<AccessDeviceInput>,
+): Promise<{ accessDevice: AccessDeviceRecord }> {
+  return request<{ accessDevice: AccessDeviceRecord }>(
+    session,
+    "PATCH",
+    `/access-devices/${accessDeviceId}`,
+    input,
+  );
+}
+
+export function issueAccessDevice(
+  session: ApiSession,
+  accessDeviceId: string,
+): Promise<{ accessDevice: AccessDeviceRecord }> {
+  return request<{ accessDevice: AccessDeviceRecord }>(
+    session,
+    "POST",
+    `/access-devices/${accessDeviceId}/issue`,
+  );
+}
+
+export function returnAccessDevice(
+  session: ApiSession,
+  accessDeviceId: string,
+): Promise<{ accessDevice: AccessDeviceRecord }> {
+  return request<{ accessDevice: AccessDeviceRecord }>(
+    session,
+    "POST",
+    `/access-devices/${accessDeviceId}/return`,
+  );
+}
+
+export function deleteAccessDevice(session: ApiSession, accessDeviceId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/access-devices/${accessDeviceId}`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -3203,14 +3529,28 @@ export interface PortalProjectView {
   } | null;
   actions: ClientActionRecord[];
   communications: ClientCommunicationRecord[];
+  /**
+   * The delay notices, on their own, so a moved commitment reads at a glance.
+   * They are the subset of `communications` whose category is `DELAY`.
+   */
+  delayNotices: ClientCommunicationRecord[];
   documentRequests: DocumentRequestRecord[];
   decisions: ClientDecisionRecord[];
   siteUpdates: SiteUpdateRecord[];
   reports: ReportRecord[];
+  /**
+   * The milestones the organisation has published, each carrying whether its
+   * date has slipped. The original committed date is preserved beside the
+   * revised one.
+   */
+  milestones: (MilestoneRecord & { delay: MilestoneDelay })[];
   ledger: PortalLedger;
   issues: ClientIssueRecord[];
   inspections: InspectionRecord[];
+  snags: { items: SnagRecord[]; summary: SnagSummary };
   handover: HandoverResponse;
+  handoverAppointments: HandoverAppointmentRecord[];
+  accessDevices: AccessDeviceRecord[];
   documents: PortalDocumentRecord[];
   /**
    * The commercial position from the client's side: their own reservations and
@@ -3371,6 +3711,104 @@ export function fetchPortalDocumentDownloadUrl(
     session,
     "GET",
     `/portal/projects/${projectId}/documents/${documentId}/versions/${versionId}/download`,
+  );
+}
+
+/* The construction-participation actions a client may take, through the portal. */
+
+/** The client confirms an inspection appointment that is still ahead of them. */
+export function confirmPortalInspection(
+  session: ApiSession,
+  projectId: string,
+  inspectionId: string,
+): Promise<{ inspection: InspectionRecord }> {
+  return request<{ inspection: InspectionRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/inspections/${inspectionId}/confirm`,
+  );
+}
+
+/** The client asks for a settled inspection to be carried out again. */
+export function requestPortalReinspection(
+  session: ApiSession,
+  projectId: string,
+  inspectionId: string,
+): Promise<{ inspection: InspectionRecord }> {
+  return request<{ inspection: InspectionRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/inspections/${inspectionId}/request-reinspection`,
+  );
+}
+
+/** The client raises a snag of their own against their unit. */
+export function submitPortalSnag(
+  session: ApiSession,
+  projectId: string,
+  input: { title: string; description?: string | null; location?: string | null },
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/snags`,
+    input,
+  );
+}
+
+/** The client confirms the organisation's fix for a snag. */
+export function confirmPortalSnag(
+  session: ApiSession,
+  projectId: string,
+  snagId: string,
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/snags/${snagId}/confirm`,
+  );
+}
+
+/** The client reopens a snag whose fix is not good enough. */
+export function reopenPortalSnag(
+  session: ApiSession,
+  projectId: string,
+  snagId: string,
+  input: { reopenNote: string },
+): Promise<{ snag: SnagRecord }> {
+  return request<{ snag: SnagRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/snags/${snagId}/reopen`,
+    input,
+  );
+}
+
+/** The client confirms a handover appointment. */
+export function confirmPortalHandoverAppointment(
+  session: ApiSession,
+  projectId: string,
+  appointmentId: string,
+): Promise<{ appointment: HandoverAppointmentRecord }> {
+  return request<{ appointment: HandoverAppointmentRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/handover-appointments/${appointmentId}/confirm`,
+  );
+}
+
+/** The client accepts the handover, or records an exception against it. */
+export function acceptPortalHandoverAppointment(
+  session: ApiSession,
+  projectId: string,
+  appointmentId: string,
+  input: { exceptionNote?: string | null } = {},
+): Promise<{ appointment: HandoverAppointmentRecord }> {
+  return request<{ appointment: HandoverAppointmentRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/handover-appointments/${appointmentId}/accept`,
+    input,
   );
 }
 
