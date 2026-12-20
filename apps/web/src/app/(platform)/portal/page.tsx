@@ -16,6 +16,21 @@ import {
 } from "@ems/ui";
 import { DemoBanner } from "@/components/demo-banner";
 import { PageHeader } from "@/components/page-header";
+import {
+  ActionCentre,
+  CommunicationTimeline,
+  Decisions,
+  Defects,
+  DelayNotices,
+  DocumentChecklist,
+  EstateAnnouncements,
+  EstateAssets,
+  JourneyOverview,
+  ReservationCard,
+  ServiceCharges,
+  ServiceRequests,
+  Snagging,
+} from "@/components/client-journey";
 import { webEnv } from "@/lib/env";
 import {
   DocumentStatusPill,
@@ -29,13 +44,27 @@ import {
   DEMO_CLIENT_ID,
   demoClients,
   getClient,
+  getClientActions,
+  getClientCommunications,
+  getClientDecisions,
+  getClientDefects,
+  getClientDelayNotices,
+  getClientDocumentChecklist,
   getClientDocuments,
   getClientHandover,
   getClientInspections,
   getClientIssues,
   getClientLedger,
+  getClientReservations,
+  getClientServiceCharges,
+  getClientServiceRequests,
+  getClientSnags,
+  getClientVariations,
   getClientVisibleUpdates,
+  getEstateAnnouncements,
+  getJourney,
   getProject,
+  getSharedEstateAssets,
   getUnit,
   teamMemberName,
 } from "@/demo";
@@ -89,6 +118,21 @@ async function DemoPortalPage({
   const issues = getClientIssues(client.id);
   const inspections = getClientInspections(client.id);
   const handover = getClientHandover(client.id);
+
+  const journey = getJourney();
+  const actions = getClientActions(client.id);
+  const communications = getClientCommunications(client.id);
+  const reservations = getClientReservations(client.id);
+  const checklist = getClientDocumentChecklist(client.id);
+  const delayNotices = getClientDelayNotices(client.id);
+  const decisions = getClientDecisions(client.id);
+  const variations = getClientVariations(client.id);
+  const snags = getClientSnags(client.id);
+  const defects = getClientDefects(client.id);
+  const serviceRequests = getClientServiceRequests(client.id);
+  const announcements = getEstateAnnouncements(client.projectId);
+  const serviceCharges = getClientServiceCharges(client.id);
+  const estateAssets = getSharedEstateAssets(client.projectId);
 
   const contractValue = unit?.price ?? 0;
   const paidToDate = ledger.reduce((sum, entry) => sum + entry.paidAmount, 0);
@@ -214,8 +258,58 @@ async function DemoPortalPage({
         />
       </section>
 
+      <section id="journey" className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Your buyer journey</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            The twelve steps of the journey, shown exactly as this client sees them. The internal
+            developer view is not visible here — it is shown on the staff side of the demo.
+          </p>
+        </div>
+        <JourneyOverview steps={journey} showInternal={false} />
+      </section>
+
+      <section id="actions" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Action centre</h2>
+        <Card className="flex flex-col gap-3">
+          <ActionCentre actions={actions} />
+        </Card>
+      </section>
+
+      <section id="reservation" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Your reservation</h2>
+        <Card className="flex flex-col gap-3">
+          <ReservationCard reservations={reservations} unit={unit} />
+        </Card>
+      </section>
+
+      <section id="communications" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Messages from the team</h2>
+        <Card className="flex flex-col gap-3">
+          <CommunicationTimeline communications={communications} />
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            Internal notes are never listed here. Only messages the organisation has shared with
+            this client appear on this timeline.
+          </p>
+        </Card>
+      </section>
+
+      <section id="delay" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Delay notices</h2>
+        <Card className="flex flex-col gap-3">
+          <DelayNotices notices={delayNotices} />
+        </Card>
+      </section>
+
+      <section id="decisions" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Decisions and variations</h2>
+        <Card className="flex flex-col gap-3">
+          <Decisions decisions={decisions} variations={variations} />
+        </Card>
+      </section>
+
       <section className="grid gap-6 lg:grid-cols-2">
-        <Card className="flex flex-col gap-4">
+        <Card id="payments" className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">Payment ledger</h2>
             <span className="text-xs text-slate-500">
@@ -257,7 +351,7 @@ async function DemoPortalPage({
           </Table>
         </Card>
 
-        <Card className="flex flex-col gap-4">
+        <Card id="documents" className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">Shared documents</h2>
             <span className="text-xs text-slate-500">{documents.length} shared</span>
@@ -342,7 +436,7 @@ async function DemoPortalPage({
           </ul>
         </Card>
 
-        <Card className="flex flex-col gap-4">
+        <Card id="inspections" className="flex flex-col gap-4">
           <h2 className="text-base font-semibold text-slate-900">Inspections</h2>
           <Table>
             <TableHead>
@@ -375,6 +469,20 @@ async function DemoPortalPage({
       </section>
 
       <section className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Document checklist</h2>
+        <Card className="flex flex-col gap-3">
+          <DocumentChecklist items={checklist} />
+        </Card>
+      </section>
+
+      <section id="snags" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Snags</h2>
+        <Card className="flex flex-col gap-3">
+          <Snagging snags={snags} />
+        </Card>
+      </section>
+
+      <section id="handover" className="flex flex-col gap-4">
         <h2 className="text-base font-semibold text-slate-900">Handover checklist</h2>
         <Card className="flex flex-col gap-3">
           {handover.map((item) => (
@@ -389,6 +497,46 @@ async function DemoPortalPage({
               <HandoverStatusPill status={item.status} />
             </div>
           ))}
+        </Card>
+      </section>
+
+      <section id="defects" className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Defect reports</h2>
+        <Card className="flex flex-col gap-3">
+          <Defects defects={defects} />
+        </Card>
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col gap-4">
+          <h2 className="text-base font-semibold text-slate-900">Service requests</h2>
+          <ServiceRequests requests={serviceRequests} />
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            A request can target the client&apos;s own unit or a shared estate facility such as the
+            inner road or the communal generator.
+          </p>
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <h2 className="text-base font-semibold text-slate-900">Service charges</h2>
+          <ServiceCharges charges={serviceCharges} />
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Estate announcements</h2>
+        <Card className="flex flex-col gap-3">
+          <EstateAnnouncements announcements={announcements} />
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-slate-900">Shared estate assets</h2>
+        <Card className="flex flex-col gap-3">
+          <EstateAssets assets={estateAssets} />
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            Shared facilities are distinguished from the client&apos;s own private household asset.
+          </p>
         </Card>
       </section>
     </div>

@@ -218,3 +218,213 @@ export type HandoverItem = {
   status: "complete" | "in_progress" | "pending";
   owner: string;
 };
+
+export type HandoverAppointment = {
+  id: string;
+  clientId: string;
+  unitId: string;
+  scheduledFor: string;
+  location: string;
+  status: "proposed" | "confirmed" | "completed" | "exception";
+  notes?: string;
+};
+
+/**
+ * The steps of the fictional client journey shown in presentation mode. Each
+ * step names what the internal staff view shows and what the same record looks
+ * like in the client portal, so the separation between the two is visible.
+ */
+export type JourneyStep = {
+  number: number;
+  title: string;
+  description: string;
+  /** What the internal developer-staff view shows for this step. */
+  internalView: string;
+  /** What the client sees through the portal for the same step. */
+  clientView: string;
+  /** A route to a presentation view that stands in for the internal record. */
+  internalHref: string;
+  /** The portal anchor that shows the client-facing side. */
+  clientAnchor: string;
+};
+
+/** A task waiting on the client — the client action centre. */
+export type ClientAction = {
+  id: string;
+  clientId: string;
+  title: string;
+  actionType:
+    | "Review a document"
+    | "Approve a decision"
+    | "Make a payment"
+    | "Confirm handover"
+    | "Book an inspection"
+    | "Respond to a request"
+    | "Complete your details";
+  status: "outstanding" | "in_progress" | "completed" | "overdue";
+  dueDate: string;
+  guidance: string;
+};
+
+/**
+ * A message on the client communication timeline. An internal note is listed
+ * here with `sharedWithClient: false` so the demo can show that the client
+ * never sees it.
+ */
+export type ClientCommunication = {
+  id: string;
+  clientId: string;
+  channel: "Portal message" | "Email" | "Phone note" | "Site meeting";
+  category: "Update" | "Notice" | "Request" | "Decision" | "Financial";
+  subject: string;
+  body: string;
+  sentOn: string;
+  sentBy: string;
+  /** False for an internal note that must never reach the client. */
+  sharedWithClient: boolean;
+};
+
+export type DelayNotice = {
+  id: string;
+  clientId: string;
+  title: string;
+  reason: string;
+  originalDate: string;
+  revisedDate: string;
+  issuedOn: string;
+  note: string;
+};
+
+export type ClientDecisionOption = {
+  label: string;
+  costImpact: number;
+  timeImpactDays: number;
+};
+
+export type ClientDecision = {
+  id: string;
+  clientId: string;
+  title: string;
+  decisionType: "Selection" | "Variation" | "Upgrade" | "Layout change";
+  status: "presented" | "decided" | "declined" | "expired";
+  presentedOn: string;
+  decidedOn?: string;
+  chosenOption?: string;
+  response?: string;
+  options: ClientDecisionOption[];
+};
+
+export type Variation = {
+  id: string;
+  clientId: string;
+  reference: string;
+  title: string;
+  description: string;
+  costImpact: number;
+  timeImpactDays: number;
+  status: "proposed" | "approved" | "rejected" | "implemented";
+};
+
+export type Snag = {
+  id: string;
+  clientId: string;
+  inspectionType: string;
+  sequence: number;
+  title: string;
+  location: string;
+  status: "open" | "in_progress" | "resolved" | "confirmed";
+  raisedByClient: boolean;
+};
+
+export type DefectReport = {
+  id: string;
+  clientId: string;
+  reference: string;
+  title: string;
+  category: string;
+  severity: "low" | "medium" | "high" | "urgent";
+  status: "reported" | "acknowledged" | "in_progress" | "resolved" | "confirmed" | "closed";
+  raisedOn: string;
+  response?: string;
+  resolvedOn?: string;
+};
+
+export type Reservation = {
+  id: string;
+  clientId: string;
+  reference: string;
+  unitId: string;
+  reservedOn: string;
+  expiryDate: string;
+  depositAmount: number;
+  status: "reserved" | "converted" | "expired" | "cancelled";
+  salesAgreement: string;
+};
+
+/** A required document the client must provide or receive — the checklist view. */
+export type DocumentChecklistItem = {
+  id: string;
+  clientId: string;
+  title: string;
+  required: boolean;
+  status: "received" | "outstanding" | "approved" | "superseded";
+  requestedOn: string;
+};
+
+export type ServiceRequestView = {
+  id: string;
+  clientId: string;
+  title: string;
+  /** Either the client's own unit or a shared estate facility. */
+  target: string;
+  category: string;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "submitted" | "acknowledged" | "in_progress" | "resolved" | "closed" | "cancelled";
+  raisedOn: string;
+  resolutionNote?: string;
+};
+
+export type EstateAnnouncementView = {
+  id: string;
+  projectId: string;
+  title: string;
+  category: string;
+  publishedOn: string;
+  body: string;
+  status: "draft" | "published" | "archived";
+};
+
+export type ServiceChargeView = {
+  id: string;
+  clientId: string;
+  periodLabel: string;
+  amount: number;
+  currency: "NGN";
+  dueDate: string;
+  status: "draft" | "issued" | "paid" | "void";
+};
+
+export type EstateAssetView = {
+  id: string;
+  projectId: string;
+  name: string;
+  category: string;
+  location: string;
+  status: "planned" | "active" | "maintenance" | "retired";
+  /** A shared asset holds no unit; a private one belongs to a household. */
+  shared: boolean;
+};
+
+export type ManagementTransferView = {
+  id: string;
+  projectId: string;
+  type: string;
+  status: "draft" | "in_progress" | "completed" | "cancelled";
+  fromParty: string;
+  toParty: string;
+  effectiveDate: string;
+  checklist: {
+    label: string;
+    status: "pending" | "in_progress" | "complete" | "not_applicable";
+  }[];
+};

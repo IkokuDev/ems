@@ -71,9 +71,15 @@ const PRESENTATION_VIEWS = [
     description: "Weekly project reports and monthly portfolio reports with approval status.",
   },
   {
+    href: "/projects/prj_marine_drive/client-relations",
+    title: "Client journey (internal)",
+    description:
+      "The twelve-step client journey seen from the developer's side, next to the client portal view.",
+  },
+  {
     href: "/portal",
     title: "Client portal preview",
-    description: "The controlled client view: shared documents, ledger, issues, and handover.",
+    description: "The controlled client view: journey, ledger, documents, issues, and handover.",
   },
 ];
 

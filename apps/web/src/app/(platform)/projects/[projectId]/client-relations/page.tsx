@@ -15,6 +15,8 @@ import {
 } from "@ems/ui";
 import { AccessNotice } from "@/components/access-notice";
 import { PageHeader } from "@/components/page-header";
+import { getProject } from "@/demo";
+import { DemoClientRelations } from "./demo-client-relations";
 import {
   AccessDeviceKindBadge,
   AllocationStatusBadge,
@@ -165,16 +167,20 @@ export const metadata = {
  * This is the staff side of the portal: the questions a client has raised, the
  * inspections carried out on their unit, and their handover checklist. A
  * client reads the same records through the portal, scoped to their own
- * relationship. The presentation build has no live records, so this route
- * sends visitors back to the demo dashboard.
+ * relationship. The presentation build renders the internal view of the
+ * fictional client journey; the live build reads the organisation's records.
  */
-export default function ClientRelationsPage({
+export default async function ClientRelationsPage({
   params,
 }: {
   params: Promise<{ projectId: string }>;
 }) {
   if (webEnv.NEXT_PUBLIC_APP_MODE === "presentation") {
-    redirect("/dashboard");
+    const { projectId } = await params;
+    if (!getProject(projectId)) {
+      redirect("/dashboard");
+    }
+    return <DemoClientRelations projectId={projectId} />;
   }
 
   return <LiveClientRelations params={params} />;

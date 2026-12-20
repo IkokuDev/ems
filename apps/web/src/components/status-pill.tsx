@@ -1,13 +1,24 @@
 import type { BadgeProps } from "@ems/ui";
 import { Badge } from "@ems/ui";
 import type {
+  ClientAction,
+  ClientDecision,
+  DefectReport,
+  DocumentChecklistItem,
+  EstateAnnouncementView,
+  EstateAssetView,
   Inspection,
+  ManagementTransferView,
   MilestoneStatus,
   PortalIssue,
   ProjectHealth,
   ProjectStatus,
   ReportStatus,
+  Reservation,
+  ServiceChargeView,
+  ServiceRequestView,
   SharedDocument,
+  Snag,
   TaskStatus,
   Unit,
 } from "@/demo";
@@ -142,4 +153,136 @@ export function UnitStatusPill({ status }: { status: Unit["status"] }) {
 export function DelayPill({ days }: { days: number }) {
   if (days <= 0) return <Badge tone="success">On schedule</Badge>;
   return <Badge tone="danger">{`${days} day${days === 1 ? "" : "s"} late`}</Badge>;
+}
+
+export function ClientActionStatusPill({ status }: { status: ClientAction["status"] }) {
+  const map: Record<ClientAction["status"], { tone: Tone; label: string }> = {
+    outstanding: { tone: "warning", label: "Outstanding" },
+    in_progress: { tone: "info", label: "In progress" },
+    completed: { tone: "success", label: "Completed" },
+    overdue: { tone: "danger", label: "Overdue" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function ReservationStatusPill({ status }: { status: Reservation["status"] }) {
+  const map: Record<Reservation["status"], { tone: Tone; label: string }> = {
+    reserved: { tone: "warning", label: "Reserved" },
+    converted: { tone: "success", label: "Converted" },
+    expired: { tone: "danger", label: "Expired" },
+    cancelled: { tone: "neutral", label: "Cancelled" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function DocumentChecklistStatusPill({
+  status,
+}: {
+  status: DocumentChecklistItem["status"];
+}) {
+  const map: Record<DocumentChecklistItem["status"], { tone: Tone; label: string }> = {
+    received: { tone: "info", label: "Received" },
+    outstanding: { tone: "warning", label: "Outstanding" },
+    approved: { tone: "success", label: "Approved" },
+    superseded: { tone: "neutral", label: "Superseded" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function DecisionStatusPill({ status }: { status: ClientDecision["status"] }) {
+  const map: Record<ClientDecision["status"], { tone: Tone; label: string }> = {
+    presented: { tone: "warning", label: "Awaiting decision" },
+    decided: { tone: "success", label: "Decided" },
+    declined: { tone: "neutral", label: "Declined" },
+    expired: { tone: "danger", label: "Expired" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function SnagStatusPill({ status }: { status: Snag["status"] }) {
+  const map: Record<Snag["status"], { tone: Tone; label: string }> = {
+    open: { tone: "danger", label: "Open" },
+    in_progress: { tone: "info", label: "In progress" },
+    resolved: { tone: "success", label: "Resolved" },
+    confirmed: { tone: "success", label: "Confirmed" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function DefectStatusPill({ status }: { status: DefectReport["status"] }) {
+  const map: Record<DefectReport["status"], { tone: Tone; label: string }> = {
+    reported: { tone: "warning", label: "Reported" },
+    acknowledged: { tone: "info", label: "Acknowledged" },
+    in_progress: { tone: "info", label: "In progress" },
+    resolved: { tone: "success", label: "Resolved" },
+    confirmed: { tone: "success", label: "Confirmed" },
+    closed: { tone: "neutral", label: "Closed" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function ServiceRequestStatusPill({ status }: { status: ServiceRequestView["status"] }) {
+  const map: Record<ServiceRequestView["status"], { tone: Tone; label: string }> = {
+    submitted: { tone: "warning", label: "Submitted" },
+    acknowledged: { tone: "info", label: "Acknowledged" },
+    in_progress: { tone: "info", label: "In progress" },
+    resolved: { tone: "success", label: "Resolved" },
+    closed: { tone: "success", label: "Closed" },
+    cancelled: { tone: "neutral", label: "Cancelled" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function ServiceChargeStatusPill({ status }: { status: ServiceChargeView["status"] }) {
+  const map: Record<ServiceChargeView["status"], { tone: Tone; label: string }> = {
+    draft: { tone: "neutral", label: "Draft" },
+    issued: { tone: "warning", label: "Issued" },
+    paid: { tone: "success", label: "Paid" },
+    void: { tone: "neutral", label: "Void" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function EstateAssetStatusPill({ status }: { status: EstateAssetView["status"] }) {
+  const map: Record<EstateAssetView["status"], { tone: Tone; label: string }> = {
+    planned: { tone: "info", label: "Planned" },
+    active: { tone: "success", label: "Active" },
+    maintenance: { tone: "warning", label: "Maintenance" },
+    retired: { tone: "neutral", label: "Retired" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function ManagementTransferStatusPill({
+  status,
+}: {
+  status: ManagementTransferView["status"];
+}) {
+  const map: Record<ManagementTransferView["status"], { tone: Tone; label: string }> = {
+    draft: { tone: "neutral", label: "Draft" },
+    in_progress: { tone: "info", label: "In progress" },
+    completed: { tone: "success", label: "Completed" },
+    cancelled: { tone: "neutral", label: "Cancelled" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
+}
+
+export function AnnouncementStatusPill({ status }: { status: EstateAnnouncementView["status"] }) {
+  const map: Record<EstateAnnouncementView["status"], { tone: Tone; label: string }> = {
+    draft: { tone: "neutral", label: "Draft" },
+    published: { tone: "success", label: "Published" },
+    archived: { tone: "neutral", label: "Archived" },
+  };
+  const entry = map[status];
+  return <Pill tone={entry.tone}>{entry.label}</Pill>;
 }

@@ -12,20 +12,52 @@ import { demoProgressUpdates } from "./progress";
 import { demoReports } from "./reports";
 import { demoProjects } from "./projects";
 import { demoTeam } from "./team";
+import {
+  demoClientActions,
+  demoClientDecisions,
+  demoCommunications,
+  demoDelayNotices,
+  demoDefectReports,
+  demoDocumentChecklist,
+  demoEstateAnnouncements,
+  demoEstateAssets,
+  demoJourney,
+  demoManagementTransfers,
+  demoReservations,
+  demoServiceCharges,
+  demoServiceRequests,
+  demoSnags,
+  demoVariations,
+} from "./journey";
 import type {
   ClientAccount,
+  ClientAction,
+  ClientCommunication,
+  ClientDecision,
+  DelayNotice,
+  DefectReport,
+  DocumentChecklistItem,
+  EstateAnnouncementView,
+  EstateAssetView,
   HandoverItem,
   Inspection,
+  JourneyStep,
+  ManagementTransferView,
   Milestone,
   PaymentLedgerEntry,
   PortalIssue,
   ProgressUpdate,
   Project,
   Report,
+  Reservation,
+  ServiceChargeView,
+  ServiceRequestView,
   SharedDocument,
+  Snag,
   Task,
   TeamMember,
   Unit,
+  Variation,
 } from "./types";
 
 export * from "./types";
@@ -44,6 +76,23 @@ export {
   demoInspections,
   demoHandoverChecklist,
 } from "./portal";
+export {
+  demoJourney,
+  demoClientActions,
+  demoCommunications,
+  demoDelayNotices,
+  demoClientDecisions,
+  demoVariations,
+  demoSnags,
+  demoDefectReports,
+  demoReservations,
+  demoDocumentChecklist,
+  demoServiceRequests,
+  demoEstateAnnouncements,
+  demoServiceCharges,
+  demoEstateAssets,
+  demoManagementTransfers,
+} from "./journey";
 
 /** Default client used by the client portal preview. */
 export const DEMO_CLIENT_ID = "cl_adeyinka";
@@ -178,4 +227,87 @@ export function getClientVisibleUpdates(clientId: string): ProgressUpdate[] {
 export function getDelayedTasks(projectId?: string): Task[] {
   const tasks = projectId ? getTasks(projectId) : demoTasks;
   return tasks.filter((task) => task.delayDays > 0).sort((a, b) => b.delayDays - a.delayDays);
+}
+
+export function getClientActions(clientId: string): ClientAction[] {
+  return demoClientActions.filter((action) => action.clientId === clientId);
+}
+
+/**
+ * The communication timeline for a client. Only messages shared with the client
+ * are returned, so an internal note is never listed here.
+ */
+export function getClientCommunications(clientId: string): ClientCommunication[] {
+  return demoCommunications
+    .filter(
+      (communication) => communication.clientId === clientId && communication.sharedWithClient,
+    )
+    .sort((a, b) => b.sentOn.localeCompare(a.sentOn));
+}
+
+/** Every communication for a client, including internal notes — staff view only. */
+export function getClientCommunicationsAll(clientId: string): ClientCommunication[] {
+  return demoCommunications
+    .filter((communication) => communication.clientId === clientId)
+    .sort((a, b) => b.sentOn.localeCompare(a.sentOn));
+}
+
+export function getClientDelayNotices(clientId: string): DelayNotice[] {
+  return demoDelayNotices.filter((notice) => notice.clientId === clientId);
+}
+
+export function getClientDecisions(clientId: string): ClientDecision[] {
+  return demoClientDecisions.filter((decision) => decision.clientId === clientId);
+}
+
+export function getClientVariations(clientId: string): Variation[] {
+  return demoVariations.filter((variation) => variation.clientId === clientId);
+}
+
+export function getClientSnags(clientId: string): Snag[] {
+  return demoSnags.filter((snag) => snag.clientId === clientId);
+}
+
+export function getClientDefects(clientId: string): DefectReport[] {
+  return demoDefectReports.filter((defect) => defect.clientId === clientId);
+}
+
+export function getClientReservations(clientId: string): Reservation[] {
+  return demoReservations.filter((reservation) => reservation.clientId === clientId);
+}
+
+export function getClientDocumentChecklist(clientId: string): DocumentChecklistItem[] {
+  return demoDocumentChecklist.filter((item) => item.clientId === clientId);
+}
+
+export function getClientServiceRequests(clientId: string): ServiceRequestView[] {
+  return demoServiceRequests.filter((request) => request.clientId === clientId);
+}
+
+export function getClientServiceCharges(clientId: string): ServiceChargeView[] {
+  return demoServiceCharges.filter((charge) => charge.clientId === clientId);
+}
+
+/** Published estate announcements for a development. */
+export function getEstateAnnouncements(projectId: string): EstateAnnouncementView[] {
+  return demoEstateAnnouncements.filter(
+    (announcement) => announcement.projectId === projectId && announcement.status === "published",
+  );
+}
+
+export function getEstateAssets(projectId: string): EstateAssetView[] {
+  return demoEstateAssets.filter((asset) => asset.projectId === projectId);
+}
+
+/** Only the shared estate facilities — never another unit's private asset. */
+export function getSharedEstateAssets(projectId: string): EstateAssetView[] {
+  return getEstateAssets(projectId).filter((asset) => asset.shared);
+}
+
+export function getManagementTransfers(projectId: string): ManagementTransferView[] {
+  return demoManagementTransfers.filter((transfer) => transfer.projectId === projectId);
+}
+
+export function getJourney(): JourneyStep[] {
+  return demoJourney;
 }

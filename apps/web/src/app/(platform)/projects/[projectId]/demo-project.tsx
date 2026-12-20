@@ -65,6 +65,12 @@ export async function DemoProjectDetail({ params }: { params: Promise<{ projectI
               Open timeline
             </Link>
             <Link
+              href={`/projects/${project.id}/client-relations`}
+              className="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+            >
+              Client journey
+            </Link>
+            <Link
               href="/projects"
               className="inline-flex items-center rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-900 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
             >
