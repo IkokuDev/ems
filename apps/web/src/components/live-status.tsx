@@ -1,12 +1,19 @@
 import type { BadgeProps } from "@ems/ui";
 import { Badge } from "@ems/ui";
 import type {
+  AllocationStatus,
   AssetStatus,
   BuildingStatus,
+  ClientActionStatus,
+  ClientCommunicationStatus,
+  ClientDecisionStatus,
   ClientIssueStatus,
+  ClientLifecycleStage,
   DeadlineState,
   DocumentApprovalStatus,
+  DocumentRequestStatus,
   DocumentStatus,
+  EnquiryStatus,
   HandoverStatus,
   InspectionStatus,
   InvitationStatus,
@@ -17,18 +24,29 @@ import type {
   ProjectHealth,
   ProjectStatus,
   ReportStatus,
+  ReservationStatus,
+  SiteVisitStatus,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
+  TransactionDocumentGroup,
+  TransactionDocumentStatus,
   UnitStatus,
 } from "@ems/domain";
 import {
+  ALLOCATION_STATUS_LABELS,
   ASSET_STATUS_LABELS,
   BUILDING_STATUS_LABELS,
+  CLIENT_ACTION_STATUS_LABELS,
+  CLIENT_COMMUNICATION_STATUS_LABELS,
+  CLIENT_DECISION_STATUS_LABELS,
   CLIENT_ISSUE_STATUS_LABELS,
+  CLIENT_LIFECYCLE_STAGE_LABELS,
   DEADLINE_STATE_LABELS,
   DOCUMENT_APPROVAL_STATUS_LABELS,
+  DOCUMENT_REQUEST_STATUS_LABELS,
   DOCUMENT_STATUS_LABELS,
+  ENQUIRY_STATUS_LABELS,
   HANDOVER_STATUS_LABELS,
   INSPECTION_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
@@ -39,9 +57,13 @@ import {
   PROJECT_HEALTH_LABELS,
   PROJECT_STATUS_LABELS,
   REPORT_STATUS_LABELS,
+  RESERVATION_STATUS_LABELS,
+  SITE_VISIT_STATUS_LABELS,
   STAKEHOLDER_RELATIONSHIP_LABELS,
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
+  TRANSACTION_DOCUMENT_GROUP_LABELS,
+  TRANSACTION_DOCUMENT_STATUS_LABELS,
   UNIT_STATUS_LABELS,
 } from "@/lib/labels";
 
@@ -212,6 +234,103 @@ const DOCUMENT_APPROVAL_STATUS_TONES: Record<DocumentApprovalStatus, Tone> = {
   REJECTED: "danger",
 };
 
+const CLIENT_LIFECYCLE_STAGE_TONES: Record<ClientLifecycleStage, Tone> = {
+  LEAD: "neutral",
+  QUALIFIED: "info",
+  SITE_VISIT_PLANNED: "info",
+  SITE_VISITED: "info",
+  PROPOSAL_SENT: "info",
+  RESERVED: "warning",
+  ALLOCATED: "warning",
+  CONTRACT_PENDING: "warning",
+  CONTRACTED: "info",
+  IN_PROGRESS: "info",
+  READY_FOR_INSPECTION: "info",
+  INSPECTION_IN_PROGRESS: "info",
+  READY_FOR_HANDOVER: "warning",
+  HANDED_OVER: "success",
+  DEFECTS_PERIOD: "info",
+  ACTIVE_OWNER: "success",
+  RESIDENT: "success",
+  CLOSED: "neutral",
+  CANCELLED: "neutral",
+};
+
+const CLIENT_ACTION_STATUS_TONES: Record<ClientActionStatus, Tone> = {
+  OPEN: "warning",
+  IN_PROGRESS: "info",
+  COMPLETE: "success",
+  CANCELLED: "neutral",
+};
+
+const CLIENT_COMMUNICATION_STATUS_TONES: Record<ClientCommunicationStatus, Tone> = {
+  DRAFT: "neutral",
+  IN_REVIEW: "warning",
+  APPROVED: "info",
+  SHARED: "success",
+  REVOKED: "neutral",
+};
+
+const DOCUMENT_REQUEST_STATUS_TONES: Record<DocumentRequestStatus, Tone> = {
+  REQUESTED: "warning",
+  SUBMITTED: "info",
+  UNDER_REVIEW: "info",
+  ACCEPTED: "success",
+  REJECTED: "danger",
+  CANCELLED: "neutral",
+};
+
+const CLIENT_DECISION_STATUS_TONES: Record<ClientDecisionStatus, Tone> = {
+  DRAFT: "neutral",
+  AWAITING_RESPONSE: "warning",
+  APPROVED: "success",
+  REJECTED: "danger",
+  EXPIRED: "neutral",
+  WITHDRAWN: "neutral",
+};
+
+const ENQUIRY_STATUS_TONES: Record<EnquiryStatus, Tone> = {
+  NEW: "info",
+  QUALIFYING: "warning",
+  QUALIFIED: "success",
+  CONVERTED: "success",
+  LOST: "neutral",
+  ARCHIVED: "neutral",
+};
+
+const SITE_VISIT_STATUS_TONES: Record<SiteVisitStatus, Tone> = {
+  REQUESTED: "warning",
+  SCHEDULED: "info",
+  COMPLETED: "success",
+  CANCELLED: "neutral",
+  NO_SHOW: "danger",
+};
+
+const RESERVATION_STATUS_TONES: Record<ReservationStatus, Tone> = {
+  DRAFT: "neutral",
+  ACTIVE: "warning",
+  EXPIRED: "danger",
+  CANCELLED: "neutral",
+  CONVERTED: "success",
+};
+
+const ALLOCATION_STATUS_TONES: Record<AllocationStatus, Tone> = {
+  DRAFT: "neutral",
+  ISSUED: "info",
+  ACCEPTED: "success",
+  CANCELLED: "neutral",
+};
+
+const TRANSACTION_DOCUMENT_STATUS_TONES: Record<TransactionDocumentStatus, Tone> = {
+  OUTSTANDING: "warning",
+  REQUESTED: "info",
+  RECEIVED: "info",
+  UNDER_REVIEW: "info",
+  APPROVED: "success",
+  REJECTED: "danger",
+  WAIVED: "neutral",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -308,4 +427,68 @@ export function DocumentApprovalStatusBadge({ status }: { status: DocumentApprov
       {DOCUMENT_APPROVAL_STATUS_LABELS[status]}
     </Badge>
   );
+}
+
+export function ClientStageBadge({ stage }: { stage: ClientLifecycleStage }) {
+  return (
+    <Badge tone={CLIENT_LIFECYCLE_STAGE_TONES[stage]}>{CLIENT_LIFECYCLE_STAGE_LABELS[stage]}</Badge>
+  );
+}
+
+export function ClientActionStatusBadge({ status }: { status: ClientActionStatus }) {
+  return (
+    <Badge tone={CLIENT_ACTION_STATUS_TONES[status]}>{CLIENT_ACTION_STATUS_LABELS[status]}</Badge>
+  );
+}
+
+export function ClientCommunicationStatusBadge({ status }: { status: ClientCommunicationStatus }) {
+  return (
+    <Badge tone={CLIENT_COMMUNICATION_STATUS_TONES[status]}>
+      {CLIENT_COMMUNICATION_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function DocumentRequestStatusBadge({ status }: { status: DocumentRequestStatus }) {
+  return (
+    <Badge tone={DOCUMENT_REQUEST_STATUS_TONES[status]}>
+      {DOCUMENT_REQUEST_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function ClientDecisionStatusBadge({ status }: { status: ClientDecisionStatus }) {
+  return (
+    <Badge tone={CLIENT_DECISION_STATUS_TONES[status]}>
+      {CLIENT_DECISION_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function EnquiryStatusBadge({ status }: { status: EnquiryStatus }) {
+  return <Badge tone={ENQUIRY_STATUS_TONES[status]}>{ENQUIRY_STATUS_LABELS[status]}</Badge>;
+}
+
+export function SiteVisitStatusBadge({ status }: { status: SiteVisitStatus }) {
+  return <Badge tone={SITE_VISIT_STATUS_TONES[status]}>{SITE_VISIT_STATUS_LABELS[status]}</Badge>;
+}
+
+export function ReservationStatusBadge({ status }: { status: ReservationStatus }) {
+  return <Badge tone={RESERVATION_STATUS_TONES[status]}>{RESERVATION_STATUS_LABELS[status]}</Badge>;
+}
+
+export function AllocationStatusBadge({ status }: { status: AllocationStatus }) {
+  return <Badge tone={ALLOCATION_STATUS_TONES[status]}>{ALLOCATION_STATUS_LABELS[status]}</Badge>;
+}
+
+export function TransactionDocumentStatusBadge({ status }: { status: TransactionDocumentStatus }) {
+  return (
+    <Badge tone={TRANSACTION_DOCUMENT_STATUS_TONES[status]}>
+      {TRANSACTION_DOCUMENT_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function TransactionDocumentGroupBadge({ group }: { group: TransactionDocumentGroup }) {
+  return <Badge tone="neutral">{TRANSACTION_DOCUMENT_GROUP_LABELS[group]}</Badge>;
 }

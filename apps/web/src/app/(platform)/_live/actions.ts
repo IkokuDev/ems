@@ -2,19 +2,33 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  acknowledgePortalCommunication,
+  acknowledgePortalDecision,
+  acknowledgePortalTransactionDocument,
   addBudgetLine,
   addTaskDependency,
   approveBudget,
+  approveClientCommunication,
+  approveClientDecision,
   approveReport,
   approveVariation,
   archiveProject,
   assignProjectMember,
+  changeClientLifecycleStage,
+  completePortalAction,
+  createAllocation,
   createAsset,
   createBudget,
   createBuilding,
+  createClientAction,
+  createClientCommunication,
+  createClientDecision,
+  createClientEnquiry,
   createClientIssue,
+  createClientLifecycle,
   createCostEntry,
   createDocument,
+  createDocumentRequest,
   createHandoverItem,
   createInspection,
   createInvitation,
@@ -24,19 +38,28 @@ import {
   createProject,
   createReport,
   createReportTemplate,
+  createReservation,
   createSiteUpdate,
+  createSiteVisit,
   createStakeholder,
   createTask,
+  createTransactionDocument,
   createUnit,
   createVariation,
   decideDocument,
+  deleteAllocation,
   deleteAsset,
   deleteBudget,
   deleteBudgetLine,
   deleteBuilding,
+  deleteClientAction,
+  deleteClientCommunication,
+  deleteClientDecision,
+  deleteClientEnquiry,
   deleteClientIssue,
   deleteCostEntry,
   deleteDocument,
+  deleteDocumentRequest,
   deleteHandoverItem,
   deleteInspection,
   deleteMilestone,
@@ -45,15 +68,21 @@ import {
   deletePhase,
   deleteReport,
   deleteReportTemplate,
+  deleteReservation,
   deleteSiteUpdate,
+  deleteSiteVisit,
   deleteStakeholder,
   deleteTask,
+  deleteTransactionDocument,
   deleteUnit,
   deleteVariation,
   fetchDocumentDownloadUrl,
   fetchPortalDocumentDownloadUrl,
   grantStakeholderAccess,
   isApiError,
+  markAllPortalNotificationsRead,
+  markPortalNotificationRead,
+  publishClientDecision,
   recordPayment,
   rejectVariation,
   removeMember,
@@ -61,11 +90,23 @@ import {
   removeTaskDependency,
   requestDocumentVersionUpload,
   respondToClientIssue,
+  respondToPortalDecision,
+  reviewDocumentRequest,
+  revokeClientCommunication,
   revokeInvitation,
   revokeStakeholderAccess,
+  setAllocationStatus,
+  setClientActionStatus,
+  setClientEnquiryStatus,
+  setReservationStatus,
   setSiteUpdateSharedWithClient,
+  setSiteVisitStatus,
+  setTransactionDocumentStatus,
+  shareClientCommunication,
   shareDocument,
   shareReport,
+  submitClientCommunication,
+  submitPortalDocumentRequest,
   submitVariation,
   updateAsset,
   updateBudget,
@@ -89,21 +130,34 @@ import {
   updateTask,
   updateUnit,
   updateVariation,
+  withdrawClientDecision,
 } from "@/lib/api";
 import type { DocumentVersionInput } from "@/lib/api";
 import { requireLiveSession } from "@/lib/session";
 import type { ActionState, DocumentDownloadTicket, DocumentUploadTicket } from "./action-state";
 import {
   checkboxValue,
+  readAllocationInput,
+  readAllocationStatusInput,
   readAssetInput,
   readBudgetInput,
   readBudgetLineInput,
   readBuildingInput,
+  readClientActionInput,
+  readClientActionStatusInput,
+  readClientCommunicationInput,
+  readClientDecisionInput,
+  readClientEnquiryInput,
+  readClientEnquiryStatusInput,
   readClientIssueInput,
   readClientIssueResponseInput,
+  readClientLifecycleInput,
+  readClientStageChangeInput,
   readCostEntryInput,
   readDocumentDecisionInput,
   readDocumentInput,
+  readDocumentRequestInput,
+  readDocumentRequestReviewInput,
   readDocumentUpdateInput,
   readHandoverItemInput,
   readHandoverItemUpdateInput,
@@ -116,13 +170,20 @@ import {
   readPaymentInput,
   readPaymentMilestoneInput,
   readPhaseInput,
+  readPortalDecisionResponseInput,
   readProjectInput,
   readProjectTeamInput,
   readReportInput,
   readReportTemplateInput,
+  readReservationInput,
+  readReservationStatusInput,
   readSiteUpdateInput,
+  readSiteVisitInput,
+  readSiteVisitStatusInput,
   readStakeholderInput,
   readTaskInput,
+  readTransactionDocumentInput,
+  readTransactionDocumentStatusInput,
   readUnitInput,
   readVariationInput,
   requiredText,
@@ -2355,4 +2416,1001 @@ export async function deleteDocumentAction(
 
   revalidateProjectDocuments(projectId);
   return { error: null, success: "Document removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client engagement (lifecycle, actions, communication, decisions)    */
+/* ------------------------------------------------------------------ */
+
+/** An engagement write touches the project screen and the client's portal. */
+function revalidateClientEngagement(projectId: string): void {
+  revalidateClientRelations(projectId);
+  revalidatePath("/portal");
+}
+
+export async function createClientLifecycleAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readClientLifecycleInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this lifecycle belongs to.", success: null };
+  }
+
+  try {
+    await createClientLifecycle(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The lifecycle could not be opened."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Client lifecycle opened." };
+}
+
+export async function changeClientStageAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const lifecycleId = requiredText(formData, "lifecycleId");
+  const input = readClientStageChangeInput(formData);
+
+  if (!lifecycleId) {
+    return { error: "The lifecycle is missing from the form.", success: null };
+  }
+
+  try {
+    await changeClientLifecycleStage(session, lifecycleId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The stage could not be changed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Stage updated." };
+}
+
+export async function createClientActionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readClientActionInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this action is for.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "An action needs a title of at least two characters.", success: null };
+  }
+
+  try {
+    await createClientAction(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The action could not be created."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: `“${input.title}” was added.` };
+}
+
+export async function setClientActionStatusAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const actionId = requiredText(formData, "actionId");
+  const input = readClientActionStatusInput(formData);
+
+  if (!actionId) {
+    return { error: "The action is missing from the form.", success: null };
+  }
+
+  try {
+    await setClientActionStatus(session, actionId, input.status);
+  } catch (error) {
+    return { error: messageFor(error, "The action status could not be changed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Action status updated." };
+}
+
+export async function deleteClientActionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const actionId = requiredText(formData, "actionId");
+
+  if (!actionId) {
+    return { error: "The action is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteClientAction(session, actionId);
+  } catch (error) {
+    return { error: messageFor(error, "The action could not be removed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Action removed." };
+}
+
+export async function createClientCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readClientCommunicationInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this message is for.", success: null };
+  }
+  if (input.subject.length < 2) {
+    return { error: "A message needs a subject.", success: null };
+  }
+  if (input.body.length < 2) {
+    return { error: "Write the message before saving it.", success: null };
+  }
+
+  try {
+    await createClientCommunication(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The message could not be saved."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return {
+    error: null,
+    success: "Draft saved. The client sees nothing until it is approved and shared.",
+  };
+}
+
+async function transitionCommunication(
+  formData: FormData,
+  run: (session: Awaited<ReturnType<typeof requireLiveSession>>, id: string) => Promise<unknown>,
+  fallback: string,
+  success: string,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const communicationId = requiredText(formData, "communicationId");
+
+  if (!communicationId) {
+    return { error: "The message is missing from the form.", success: null };
+  }
+
+  try {
+    await run(session, communicationId);
+  } catch (error) {
+    return { error: messageFor(error, fallback), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success };
+}
+
+export async function submitClientCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionCommunication(
+    formData,
+    submitClientCommunication,
+    "The message could not be submitted for review.",
+    "Submitted for approval.",
+  );
+}
+
+export async function approveClientCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionCommunication(
+    formData,
+    approveClientCommunication,
+    "The message could not be approved.",
+    "Approved. It can now be shared with the client.",
+  );
+}
+
+export async function shareClientCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionCommunication(
+    formData,
+    shareClientCommunication,
+    "The message could not be shared.",
+    "Shared with the client.",
+  );
+}
+
+export async function revokeClientCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionCommunication(
+    formData,
+    revokeClientCommunication,
+    "The message could not be revoked.",
+    "Sharing withdrawn.",
+  );
+}
+
+export async function deleteClientCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const communicationId = requiredText(formData, "communicationId");
+
+  if (!communicationId) {
+    return { error: "The message is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteClientCommunication(session, communicationId);
+  } catch (error) {
+    return { error: messageFor(error, "The message could not be removed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Message removed." };
+}
+
+export async function createDocumentRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readDocumentRequestInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this request is for.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A request needs a title.", success: null };
+  }
+
+  try {
+    await createDocumentRequest(session, projectId, input);
+  } catch (error) {
+    return {
+      error: messageFor(error, "The document request could not be created."),
+      success: null,
+    };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: `Requested “${input.title}”.` };
+}
+
+export async function reviewDocumentRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const requestId = requiredText(formData, "requestId");
+  const input = readDocumentRequestReviewInput(formData);
+
+  if (!requestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await reviewDocumentRequest(session, requestId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be reviewed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Request reviewed." };
+}
+
+export async function deleteDocumentRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const requestId = requiredText(formData, "requestId");
+
+  if (!requestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteDocumentRequest(session, requestId);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be removed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Request removed." };
+}
+
+export async function createClientDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readClientDecisionInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this decision is for.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A decision needs a title.", success: null };
+  }
+
+  try {
+    await createClientDecision(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The decision could not be recorded."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return {
+    error: null,
+    success: "Decision saved as a draft. Publish it to ask the client to respond.",
+  };
+}
+
+async function transitionDecision(
+  formData: FormData,
+  run: (session: Awaited<ReturnType<typeof requireLiveSession>>, id: string) => Promise<unknown>,
+  fallback: string,
+  success: string,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const decisionId = requiredText(formData, "decisionId");
+
+  if (!decisionId) {
+    return { error: "The decision is missing from the form.", success: null };
+  }
+
+  try {
+    await run(session, decisionId);
+  } catch (error) {
+    return { error: messageFor(error, fallback), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success };
+}
+
+export async function publishClientDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionDecision(
+    formData,
+    publishClientDecision,
+    "The decision could not be published.",
+    "Decision published to the client.",
+  );
+}
+
+export async function withdrawClientDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionDecision(
+    formData,
+    withdrawClientDecision,
+    "The decision could not be withdrawn.",
+    "Decision withdrawn.",
+  );
+}
+
+export async function approveClientDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  return await transitionDecision(
+    formData,
+    approveClientDecision,
+    "The decision could not be confirmed.",
+    "Decision confirmed.",
+  );
+}
+
+export async function deleteClientDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const decisionId = requiredText(formData, "decisionId");
+
+  if (!decisionId) {
+    return { error: "The decision is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteClientDecision(session, decisionId);
+  } catch (error) {
+    return { error: messageFor(error, "The decision could not be removed."), success: null };
+  }
+
+  revalidateClientEngagement(projectId);
+  return { error: null, success: "Decision removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Client transaction (enquiries, visits, reservations, allocations)   */
+/* ------------------------------------------------------------------ */
+
+function revalidateTransactions(projectId: string): void {
+  revalidateClientRelations(projectId);
+  revalidatePath("/portal");
+}
+
+export async function createClientEnquiryAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readClientEnquiryInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.contactName.length < 2) {
+    return { error: "An enquiry needs a contact name of at least two characters.", success: null };
+  }
+
+  try {
+    await createClientEnquiry(session, { ...input, projectId });
+  } catch (error) {
+    return { error: messageFor(error, "The enquiry could not be recorded."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: `Enquiry for ${input.contactName} recorded.` };
+}
+
+export async function setClientEnquiryStatusAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const enquiryId = requiredText(formData, "enquiryId");
+  const input = readClientEnquiryStatusInput(formData);
+
+  if (!enquiryId) {
+    return { error: "The enquiry is missing from the form.", success: null };
+  }
+
+  try {
+    await setClientEnquiryStatus(session, enquiryId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The enquiry status could not be changed."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Enquiry status updated." };
+}
+
+export async function deleteClientEnquiryAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const enquiryId = requiredText(formData, "enquiryId");
+
+  if (!enquiryId) {
+    return { error: "The enquiry is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteClientEnquiry(session, enquiryId);
+  } catch (error) {
+    return { error: messageFor(error, "The enquiry could not be removed."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Enquiry removed." };
+}
+
+export async function createSiteVisitAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readSiteVisitInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+
+  try {
+    await createSiteVisit(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The site visit could not be recorded."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Site visit recorded." };
+}
+
+export async function setSiteVisitStatusAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const visitId = requiredText(formData, "visitId");
+  const input = readSiteVisitStatusInput(formData);
+
+  if (!visitId) {
+    return { error: "The site visit is missing from the form.", success: null };
+  }
+
+  try {
+    await setSiteVisitStatus(session, visitId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The site visit could not be updated."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Site visit updated." };
+}
+
+export async function deleteSiteVisitAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const visitId = requiredText(formData, "visitId");
+
+  if (!visitId) {
+    return { error: "The site visit is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteSiteVisit(session, visitId);
+  } catch (error) {
+    return { error: messageFor(error, "The site visit could not be removed."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Site visit removed." };
+}
+
+export async function createReservationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readReservationInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this reservation holds for.", success: null };
+  }
+
+  try {
+    await createReservation(session, projectId, { ...input, stakeholderId: input.stakeholderId });
+  } catch (error) {
+    return { error: messageFor(error, "The reservation could not be created."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Reservation created." };
+}
+
+export async function setReservationStatusAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const reservationId = requiredText(formData, "reservationId");
+  const input = readReservationStatusInput(formData);
+
+  if (!reservationId) {
+    return { error: "The reservation is missing from the form.", success: null };
+  }
+
+  try {
+    await setReservationStatus(session, reservationId, {
+      ...input,
+      refundStatus: input.refundStatus ?? undefined,
+    });
+  } catch (error) {
+    return {
+      error: messageFor(error, "The reservation status could not be changed."),
+      success: null,
+    };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Reservation status updated." };
+}
+
+export async function deleteReservationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const reservationId = requiredText(formData, "reservationId");
+
+  if (!reservationId) {
+    return { error: "The reservation is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteReservation(session, reservationId);
+  } catch (error) {
+    return { error: messageFor(error, "The reservation could not be removed."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Reservation removed." };
+}
+
+export async function createAllocationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readAllocationInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.stakeholderId) {
+    return { error: "Choose the client this allocation is for.", success: null };
+  }
+
+  try {
+    await createAllocation(session, projectId, { ...input, stakeholderId: input.stakeholderId });
+  } catch (error) {
+    return { error: messageFor(error, "The allocation could not be created."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Allocation created." };
+}
+
+export async function setAllocationStatusAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const allocationId = requiredText(formData, "allocationId");
+  const input = readAllocationStatusInput(formData);
+
+  if (!allocationId) {
+    return { error: "The allocation is missing from the form.", success: null };
+  }
+
+  try {
+    await setAllocationStatus(session, allocationId, input);
+  } catch (error) {
+    return {
+      error: messageFor(error, "The allocation status could not be changed."),
+      success: null,
+    };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Allocation status updated." };
+}
+
+export async function deleteAllocationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const allocationId = requiredText(formData, "allocationId");
+
+  if (!allocationId) {
+    return { error: "The allocation is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteAllocation(session, allocationId);
+  } catch (error) {
+    return { error: messageFor(error, "The allocation could not be removed."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Allocation removed." };
+}
+
+export async function createTransactionDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readTransactionDocumentInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A checklist item needs a title of at least two characters.", success: null };
+  }
+
+  try {
+    await createTransactionDocument(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The checklist item could not be added."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: `“${input.title}” was added to the checklist.` };
+}
+
+export async function setTransactionDocumentStatusAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transactionDocumentId = requiredText(formData, "transactionDocumentId");
+  const input = readTransactionDocumentStatusInput(formData);
+
+  if (!transactionDocumentId) {
+    return { error: "The checklist item is missing from the form.", success: null };
+  }
+
+  try {
+    await setTransactionDocumentStatus(session, transactionDocumentId, input);
+  } catch (error) {
+    return {
+      error: messageFor(error, "The checklist status could not be changed."),
+      success: null,
+    };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Checklist status updated." };
+}
+
+export async function deleteTransactionDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transactionDocumentId = requiredText(formData, "transactionDocumentId");
+
+  if (!transactionDocumentId) {
+    return { error: "The checklist item is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteTransactionDocument(session, transactionDocumentId);
+  } catch (error) {
+    return { error: messageFor(error, "The checklist item could not be removed."), success: null };
+  }
+
+  revalidateTransactions(projectId);
+  return { error: null, success: "Checklist item removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Portal (the client's own records)                                   */
+/* ------------------------------------------------------------------ */
+
+function revalidatePortal(): void {
+  revalidatePath("/portal");
+}
+
+export async function completePortalActionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const actionId = requiredText(formData, "actionId");
+
+  if (!projectId || !actionId) {
+    return { error: "The action is missing from the form.", success: null };
+  }
+
+  try {
+    await completePortalAction(session, projectId, actionId);
+  } catch (error) {
+    return { error: messageFor(error, "The action could not be completed."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Marked as done." };
+}
+
+export async function acknowledgePortalCommunicationAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const communicationId = requiredText(formData, "communicationId");
+
+  if (!projectId || !communicationId) {
+    return { error: "The message is missing from the form.", success: null };
+  }
+
+  try {
+    await acknowledgePortalCommunication(session, projectId, communicationId);
+  } catch (error) {
+    return { error: messageFor(error, "The message could not be acknowledged."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — your acknowledgement has been recorded." };
+}
+
+export async function respondToPortalDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const decisionId = requiredText(formData, "decisionId");
+  const input = readPortalDecisionResponseInput(formData);
+
+  if (!projectId || !decisionId) {
+    return { error: "The decision is missing from the form.", success: null };
+  }
+
+  try {
+    await respondToPortalDecision(session, projectId, decisionId, input);
+  } catch (error) {
+    return { error: messageFor(error, "Your response could not be recorded."), success: null };
+  }
+
+  revalidatePortal();
+  return {
+    error: null,
+    success: input.response === "APPROVED" ? "Decision approved." : "Decision declined.",
+  };
+}
+
+export async function submitPortalDocumentRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const requestId = requiredText(formData, "requestId");
+
+  if (!projectId || !requestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await submitPortalDocumentRequest(session, projectId, requestId);
+  } catch (error) {
+    return { error: messageFor(error, "The document could not be submitted."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Document submitted for review." };
+}
+
+export async function acknowledgePortalDecisionAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const decisionId = requiredText(formData, "decisionId");
+
+  if (!projectId || !decisionId) {
+    return { error: "The decision is missing from the form.", success: null };
+  }
+
+  try {
+    await acknowledgePortalDecision(session, projectId, decisionId);
+  } catch (error) {
+    return { error: messageFor(error, "The decision could not be acknowledged."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — your acknowledgement has been recorded." };
+}
+
+export async function acknowledgePortalTransactionDocumentAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transactionDocumentId = requiredText(formData, "transactionDocumentId");
+
+  if (!projectId || !transactionDocumentId) {
+    return { error: "The document is missing from the form.", success: null };
+  }
+
+  try {
+    await acknowledgePortalTransactionDocument(session, projectId, transactionDocumentId);
+  } catch (error) {
+    return { error: messageFor(error, "The document could not be acknowledged."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — your acknowledgement has been recorded." };
+}
+
+export async function markPortalNotificationReadAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const notificationId = requiredText(formData, "notificationId");
+
+  if (!notificationId) {
+    return { error: "The notification is missing from the form.", success: null };
+  }
+
+  try {
+    await markPortalNotificationRead(session, notificationId);
+  } catch (error) {
+    return { error: messageFor(error, "The notification could not be updated."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: null };
+}
+
+export async function markAllPortalNotificationsReadAction(
+  _previous: ActionState,
+  _formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+
+  try {
+    await markAllPortalNotificationsRead(session);
+  } catch (error) {
+    return { error: messageFor(error, "The notifications could not be updated."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "All notifications marked as read." };
 }

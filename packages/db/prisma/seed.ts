@@ -12,31 +12,57 @@
 import { createHash } from "node:crypto";
 import { MembershipRole, PrismaClient, ProjectRole } from "@prisma/client";
 import type {
+  AllocationStatus,
   ApprovalDecision,
   AssetCategory,
   AssetStatus,
   BuildingStatus,
+  ClientActionStatus,
+  ClientActionType,
+  ClientCommunicationCategory,
+  ClientCommunicationChannel,
+  ClientCommunicationStatus,
+  ClientDecisionStatus,
+  ClientDecisionType,
   ClientIssueCategory,
   ClientIssueStatus,
+  ClientLifecycleStage,
+  ClientNotificationType,
+  ClientVisibility,
   CostCategory,
   CostEntryType,
+  DelayReasonCategory,
   DocumentApprovalStatus,
   DocumentCategory,
+  DocumentRequestStatus,
   DocumentStatus,
+  EnquiryClientType,
+  EnquiryIntendedUse,
+  EnquiryProfile,
+  EnquirySource,
+  EnquiryStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
   MilestoneStatus,
+  NotificationDeliveryState,
   PaymentMethod,
   PhaseStatus,
   ProjectHealth,
   ProjectStatus,
   ProjectType,
+  RefundStatus,
   ReportKind,
   ReportStatus,
+  ReservationStatus,
+  SiteVisitStatus,
+  SiteVisitType,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
+  TransactionDocumentGroup,
+  TransactionDocumentStatus,
+  TransactionDocumentType,
   UnitStatus,
   UnitType,
   VariationStatus,
@@ -1523,6 +1549,786 @@ const CLIENT_RELATIONS: DemoClientRelations[] = [
   },
 ];
 
+interface DemoStageChange {
+  from: ClientLifecycleStage | null;
+  to: ClientLifecycleStage;
+  reason?: string;
+  note?: string;
+  visibility?: ClientVisibility;
+  changedAt?: string;
+}
+
+interface DemoClientLifecycle {
+  stakeholderEmail: string;
+  unitName?: string;
+  currentStage: ClientLifecycleStage;
+  summary?: string;
+  assignedToEmail?: string;
+  nextAction?: string;
+  nextActionDue?: string;
+  history: DemoStageChange[];
+}
+
+interface DemoClientAction {
+  stakeholderEmail: string;
+  type: ClientActionType;
+  title: string;
+  description?: string;
+  dueDate?: string;
+  status: ClientActionStatus;
+  visibility?: ClientVisibility;
+  completedAt?: string;
+}
+
+interface DemoClientCommunication {
+  stakeholderEmail: string;
+  category: ClientCommunicationCategory;
+  channel?: ClientCommunicationChannel;
+  subject: string;
+  body: string;
+  status: ClientCommunicationStatus;
+  visibility?: ClientVisibility;
+  requiresAcknowledgement?: boolean;
+  acknowledgedAt?: string;
+  originalCommitmentDate?: string;
+  revisedCommitmentDate?: string;
+  delayReason?: DelayReasonCategory;
+  createdOn?: string;
+}
+
+interface DemoDocumentRequest {
+  stakeholderEmail: string;
+  title: string;
+  description?: string;
+  category?: DocumentCategory;
+  status: DocumentRequestStatus;
+  dueDate?: string;
+  reviewNote?: string;
+}
+
+interface DemoClientDecision {
+  stakeholderEmail: string;
+  title: string;
+  description?: string;
+  type: ClientDecisionType;
+  status: ClientDecisionStatus;
+  visibility?: ClientVisibility;
+  costImpact?: number;
+  scheduleImpactDays?: number;
+  expiresOn?: string;
+  decisionNote?: string;
+  respondedAt?: string;
+  acknowledgedAt?: string;
+}
+
+interface DemoClientNotification {
+  recipientEmail: string;
+  type: ClientNotificationType;
+  title: string;
+  body?: string;
+  readAt?: string;
+  /** Links the notification to a seeded communication by its subject line. */
+  communicationSubject?: string;
+  /** Links the notification to a seeded action by its title. */
+  actionTitle?: string;
+  createdOn?: string;
+}
+
+interface DemoClientEngagement {
+  slug: string;
+  lifecycles: DemoClientLifecycle[];
+  actions: DemoClientAction[];
+  communications: DemoClientCommunication[];
+  documentRequests: DemoDocumentRequest[];
+  decisions: DemoClientDecision[];
+  notifications: DemoClientNotification[];
+}
+
+/**
+ * The client-engagement journey: each relationship's lifecycle, the work asked
+ * of the client, the messages drafted and shared, the documents requested, and
+ * the decisions put to the client. Drafts and internal rows are included on
+ * purpose so the seed proves they stay out of the portal.
+ */
+const CLIENT_ENGAGEMENT: DemoClientEngagement[] = [
+  {
+    slug: "marine-drive-estate",
+    lifecycles: [
+      {
+        stakeholderEmail: "client@example.com",
+        unitName: "A-01",
+        currentStage: "IN_PROGRESS",
+        summary: "Off-plan buyer of A-01; contract executed and construction under way.",
+        assignedToEmail: "manager@example.com",
+        nextAction: "Confirm the kitchen finish selection with the client.",
+        nextActionDue: "2026-02-28",
+        history: [
+          {
+            from: null,
+            to: "LEAD",
+            reason: "Enquiry received through the website.",
+            changedAt: "2025-01-12",
+          },
+          {
+            from: "LEAD",
+            to: "QUALIFIED",
+            reason: "Budget and mortgage pre-approval confirmed.",
+            changedAt: "2025-01-20",
+          },
+          {
+            from: "QUALIFIED",
+            to: "SITE_VISITED",
+            note: "Client toured the Block A show unit.",
+            visibility: "CLIENT",
+            changedAt: "2025-02-02",
+          },
+          {
+            from: "SITE_VISITED",
+            to: "PROPOSAL_SENT",
+            note: "Offer and price schedule issued for A-01.",
+            visibility: "CLIENT",
+            changedAt: "2025-02-10",
+          },
+          {
+            from: "PROPOSAL_SENT",
+            to: "RESERVED",
+            note: "A-01 reserved; reservation deposit received.",
+            visibility: "CLIENT",
+            changedAt: "2025-02-18",
+          },
+          {
+            from: "RESERVED",
+            to: "CONTRACTED",
+            reason: "Sale agreement executed.",
+            visibility: "CLIENT",
+            changedAt: "2025-03-10",
+          },
+          {
+            from: "CONTRACTED",
+            to: "IN_PROGRESS",
+            reason: "Unit released to construction.",
+            visibility: "CLIENT",
+            changedAt: "2025-03-25",
+          },
+        ],
+      },
+      {
+        stakeholderEmail: "emeka.obi@example.com",
+        unitName: "B-02",
+        currentStage: "DEFECTS_PERIOD",
+        summary: "Homeowner in B-02; keys issued and within the defects liability period.",
+        assignedToEmail: "manager@example.com",
+        history: [
+          { from: null, to: "CONTRACTED", changedAt: "2024-06-01" },
+          { from: "CONTRACTED", to: "IN_PROGRESS", visibility: "CLIENT", changedAt: "2024-06-15" },
+          {
+            from: "IN_PROGRESS",
+            to: "READY_FOR_HANDOVER",
+            visibility: "CLIENT",
+            changedAt: "2025-11-20",
+          },
+          {
+            from: "READY_FOR_HANDOVER",
+            to: "HANDED_OVER",
+            note: "Keys issued and the handover pack signed.",
+            visibility: "CLIENT",
+            changedAt: "2025-12-05",
+          },
+          {
+            from: "HANDED_OVER",
+            to: "DEFECTS_PERIOD",
+            reason: "Snagging window open.",
+            visibility: "CLIENT",
+            changedAt: "2025-12-05",
+          },
+        ],
+      },
+      {
+        stakeholderEmail: "fatima.bello@example.com",
+        currentStage: "PROPOSAL_SENT",
+        summary: "Investor considering a portfolio purchase; offer under review.",
+        assignedToEmail: "manager@example.com",
+        nextAction: "Follow up on the investment proposal.",
+        nextActionDue: "2026-01-15",
+        history: [
+          { from: null, to: "LEAD", changedAt: "2025-11-30" },
+          { from: "LEAD", to: "QUALIFIED", changedAt: "2025-12-05" },
+          {
+            from: "QUALIFIED",
+            to: "PROPOSAL_SENT",
+            note: "Investment proposal issued.",
+            visibility: "CLIENT",
+            changedAt: "2025-12-12",
+          },
+        ],
+      },
+    ],
+    actions: [
+      {
+        stakeholderEmail: "client@example.com",
+        type: "DOCUMENT_UPLOAD",
+        title: "Upload proof of address",
+        description: "A recent utility bill or bank statement is required to complete KYC.",
+        dueDate: "2026-01-10",
+        status: "OPEN",
+        visibility: "CLIENT",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        type: "DECISION_RESPONSE",
+        title: "Choose your kitchen finish",
+        description: "Pick one of the two finishes in the specification pack.",
+        dueDate: "2026-01-31",
+        status: "OPEN",
+        visibility: "CLIENT",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        type: "DOCUMENT_ACKNOWLEDGE",
+        title: "Acknowledge the revised Block A completion date",
+        status: "COMPLETE",
+        visibility: "CLIENT",
+        completedAt: "2025-11-28T09:15:00.000Z",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        type: "OTHER",
+        title: "Chase the solicitor for the countersigned deed",
+        status: "IN_PROGRESS",
+        visibility: "INTERNAL",
+      },
+      {
+        stakeholderEmail: "emeka.obi@example.com",
+        type: "SNAG_CONFIRM",
+        title: "Confirm the kitchen window snag is resolved",
+        status: "OPEN",
+        visibility: "CLIENT",
+      },
+    ],
+    communications: [
+      {
+        stakeholderEmail: "client@example.com",
+        category: "DELAY",
+        channel: "PORTAL",
+        subject: "Block A completion date revised",
+        body:
+          "The programme for Block A has moved by six weeks because the window delivery was delayed. " +
+          "We are now working to 15 May 2026. The revised date is recorded beside the date we " +
+          "originally committed, so the change is clear.",
+        status: "SHARED",
+        visibility: "CLIENT",
+        requiresAcknowledgement: true,
+        originalCommitmentDate: "2026-03-31",
+        revisedCommitmentDate: "2026-05-15",
+        delayReason: "MATERIALS",
+        createdOn: "2025-11-25",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        category: "MILESTONE",
+        channel: "PORTAL",
+        subject: "Block A reaches roof level",
+        body:
+          "Block A reached roof level this week, on programme. The next update will cover the " +
+          "envelope and the first fix of services.",
+        status: "SHARED",
+        visibility: "CLIENT",
+        acknowledgedAt: "2025-10-02T08:00:00.000Z",
+        createdOn: "2025-10-01",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        category: "PAYMENT",
+        channel: "PORTAL",
+        subject: "Instalment three is due",
+        body:
+          "Your third instalment becomes due on 31 January 2026. Let us know if you would like a " +
+          "reminder a week beforehand.",
+        status: "APPROVED",
+        visibility: "CLIENT",
+        createdOn: "2025-12-18",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        category: "GENERAL",
+        subject: "Internal: agree a goodwill gesture",
+        body:
+          "Draft only. Discuss internally whether a service charge credit is warranted for the " +
+          "delay before anything is sent to the client.",
+        status: "DRAFT",
+        visibility: "INTERNAL",
+        createdOn: "2025-12-16",
+      },
+      {
+        stakeholderEmail: "emeka.obi@example.com",
+        category: "HANDOVER",
+        channel: "PORTAL",
+        subject: "Your keys are ready",
+        body:
+          "Handover for B-02 is complete and your keys have been issued. Please report any snags " +
+          "through the portal within the defects period.",
+        status: "SHARED",
+        visibility: "CLIENT",
+        acknowledgedAt: "2025-12-06T10:00:00.000Z",
+        createdOn: "2025-12-05",
+      },
+    ],
+    documentRequests: [
+      {
+        stakeholderEmail: "client@example.com",
+        title: "Signed sale agreement",
+        description: "Countersigned copy of the executed sale agreement.",
+        category: "CONTRACT",
+        status: "ACCEPTED",
+        dueDate: "2025-03-05",
+        reviewNote: "Received and filed.",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        title: "Proof of address",
+        description: "A utility bill or bank statement dated within the last three months.",
+        category: "OTHER",
+        status: "REQUESTED",
+        dueDate: "2026-01-10",
+      },
+    ],
+    decisions: [
+      {
+        stakeholderEmail: "client@example.com",
+        title: "Choose your kitchen finish",
+        description:
+          "Select the finish for the kitchen units. Both options are included in the contract price.",
+        type: "FINISH_SELECTION",
+        status: "AWAITING_RESPONSE",
+        visibility: "CLIENT",
+        expiresOn: "2026-01-31",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        title: "Optional roof terrace upgrade",
+        description: "Add a finished roof terrace with tiling and lighting.",
+        type: "UPGRADE",
+        status: "AWAITING_RESPONSE",
+        visibility: "CLIENT",
+        costImpact: 2_500_000,
+        scheduleImpactDays: 14,
+        expiresOn: "2026-02-15",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        title: "Confirm the main gate colour",
+        description: "The estate committee has asked buyers to confirm the gate colour.",
+        type: "SPECIFICATION",
+        status: "APPROVED",
+        visibility: "CLIENT",
+        decisionNote: "Confirmed the charcoal grey option.",
+        respondedAt: "2025-09-20T11:00:00.000Z",
+        acknowledgedAt: "2025-09-21T09:30:00.000Z",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        title: "Internal: offer a service charge credit",
+        description: "Draft only. Not yet offered to the client.",
+        type: "DEVELOPER_NOTICE",
+        status: "DRAFT",
+        visibility: "CLIENT",
+      },
+    ],
+    notifications: [
+      {
+        recipientEmail: "client@example.com",
+        type: "COMMUNICATION_SHARED",
+        title: "Block A completion date revised",
+        body: "A delay notice has been shared with you. Please acknowledge it.",
+        communicationSubject: "Block A completion date revised",
+        createdOn: "2025-11-25",
+      },
+      {
+        recipientEmail: "client@example.com",
+        type: "DECISION_REQUESTED",
+        title: "A decision needs your response",
+        body: "Choose your kitchen finish.",
+        createdOn: "2025-12-01",
+      },
+      {
+        recipientEmail: "client@example.com",
+        type: "DOCUMENT_REQUESTED",
+        title: "Proof of address requested",
+        body: "Please upload a proof of address.",
+        createdOn: "2025-12-10",
+        readAt: "2025-12-11T09:00:00.000Z",
+      },
+      {
+        recipientEmail: "client@example.com",
+        type: "STAGE_CHANGED",
+        title: "Your unit is in progress",
+        body: "Your relationship moved to In progress.",
+        createdOn: "2025-03-25",
+        readAt: "2025-03-26T09:00:00.000Z",
+      },
+    ],
+  },
+  {
+    slug: "aberdeen-heights",
+    lifecycles: [
+      {
+        stakeholderEmail: "ngozi.kalu@example.com",
+        unitName: "OFFICE-01",
+        currentStage: "CONTRACTED",
+        summary: "Corporate buyer of OFFICE-01; agreement executed.",
+        assignedToEmail: "manager@example.com",
+        history: [
+          { from: null, to: "LEAD", changedAt: "2025-08-01" },
+          { from: "LEAD", to: "QUALIFIED", changedAt: "2025-08-08" },
+          {
+            from: "QUALIFIED",
+            to: "PROPOSAL_SENT",
+            visibility: "CLIENT",
+            changedAt: "2025-08-20",
+          },
+          { from: "PROPOSAL_SENT", to: "RESERVED", visibility: "CLIENT", changedAt: "2025-09-02" },
+          {
+            from: "RESERVED",
+            to: "CONTRACTED",
+            note: "Sale agreement executed.",
+            visibility: "CLIENT",
+            changedAt: "2025-10-01",
+          },
+        ],
+      },
+    ],
+    actions: [
+      {
+        stakeholderEmail: "ngozi.kalu@example.com",
+        type: "DOCUMENT_UPLOAD",
+        title: "Provide the company search report",
+        description: "A recent company search is required for the title record.",
+        status: "OPEN",
+        visibility: "CLIENT",
+      },
+    ],
+    communications: [
+      {
+        stakeholderEmail: "ngozi.kalu@example.com",
+        category: "PROGRESS",
+        channel: "PORTAL",
+        subject: "Aberdeen Heights fit-out window open",
+        body:
+          "The base build is complete and the fit-out window is now open. We will confirm the " +
+          "sequence with your project manager.",
+        status: "SHARED",
+        visibility: "CLIENT",
+        acknowledgedAt: "2025-12-02T12:00:00.000Z",
+        createdOn: "2025-12-01",
+      },
+    ],
+    documentRequests: [],
+    decisions: [],
+    notifications: [],
+  },
+];
+
+interface DemoEnquiry {
+  /** A stable handle so a site visit, reservation, or allocation can link to it. */
+  key: string;
+  /** Links the enquiry to a recorded stakeholder, when one already exists. */
+  stakeholderEmail?: string;
+  source: EnquirySource;
+  referralName?: string;
+  clientType: EnquiryClientType;
+  intendedUse: EnquiryIntendedUse;
+  profile: EnquiryProfile;
+  contactName: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  preferredLocation?: string;
+  preferredProperty?: string;
+  budgetMinAmount?: number;
+  budgetMaxAmount?: number;
+  paymentPreference?: string;
+  approvedMaterials?: string;
+  assignedToEmail?: string;
+  followUpOwnerEmail?: string;
+  followUpDate?: string;
+  nextAction?: string;
+  notes?: string;
+  status: EnquiryStatus;
+}
+
+interface DemoSiteVisit {
+  enquiryKey?: string;
+  stakeholderEmail?: string;
+  unitName?: string;
+  plotReference?: string;
+  type: SiteVisitType;
+  status: SiteVisitStatus;
+  requestedDate?: string;
+  confirmedDate?: string;
+  attendees?: string;
+  assignedToEmail?: string;
+  meetingLink?: string;
+  clientQuestions?: string;
+  followUpAction?: string;
+  outcome?: string;
+  nextStage?: ClientLifecycleStage;
+  notes?: string;
+}
+
+interface DemoReservation {
+  key: string;
+  enquiryKey?: string;
+  stakeholderEmail: string;
+  unitName?: string;
+  reservationDate?: string;
+  expiresAt?: string;
+  reservationAmount?: number;
+  approvedPrice?: number;
+  paymentPlan?: string;
+  finishSpecification?: string;
+  status: ReservationStatus;
+  clientVisible?: boolean;
+  cancellationReason?: string;
+  refundStatus?: RefundStatus;
+  overrideNote?: string;
+}
+
+interface DemoAllocation {
+  enquiryKey?: string;
+  stakeholderEmail: string;
+  unitName?: string;
+  reservationKey?: string;
+  allocatedOn?: string;
+  status: AllocationStatus;
+  clientVisible?: boolean;
+  notes?: string;
+}
+
+interface DemoTransactionDocument {
+  stakeholderEmail?: string;
+  reservationKey?: string;
+  type: TransactionDocumentType;
+  title: string;
+  status: TransactionDocumentStatus;
+  clientVisible?: boolean;
+  group?: TransactionDocumentGroup;
+  dueDate?: string;
+  requestedAt?: string;
+  acknowledgedAt?: string;
+  rejectedReason?: string;
+  waivedReason?: string;
+  notes?: string;
+}
+
+interface DemoTransactions {
+  slug: string;
+  enquiries: DemoEnquiry[];
+  siteVisits: DemoSiteVisit[];
+  reservations: DemoReservation[];
+  allocations: DemoAllocation[];
+  documents: DemoTransactionDocument[];
+}
+
+/**
+ * The Phase-2 journey: a fresh prospect worked from first contact to a
+ * reservation and an allocation. It covers a walk-in buyer who completes a
+ * physical visit and is reserved and allocated a unit, and a diaspora
+ * prospect whose remote video walkthrough is the same record with a different
+ * type. Internal rows (a draft reservation, an unshared checklist item) are
+ * seeded too, so the portal's "shared only" rule is visible in the demo.
+ */
+const TRANSACTIONS: DemoTransactions[] = [
+  {
+    slug: "marine-drive-estate",
+    enquiries: [
+      {
+        key: "grace",
+        stakeholderEmail: "client@example.com",
+        source: "WALK_IN",
+        clientType: "INDIVIDUAL",
+        intendedUse: "HOME",
+        profile: "LOCAL",
+        contactName: "Grace Adeyemi",
+        contactEmail: "client@example.com",
+        contactPhone: "+234 803 000 0001",
+        preferredLocation: "Lagos",
+        preferredProperty: "3-bedroom apartment",
+        budgetMinAmount: 120_000_000,
+        budgetMaxAmount: 160_000_000,
+        paymentPreference: "Off-plan, staged payments",
+        assignedToEmail: "manager@example.com",
+        followUpOwnerEmail: "manager@example.com",
+        followUpDate: "2025-06-02",
+        nextAction: "Issue the off-plan sale agreement for signing.",
+        status: "CONVERTED",
+      },
+      {
+        key: "chinedu",
+        source: "REFERRAL",
+        referralName: "Pastor Adekunle",
+        clientType: "INDIVIDUAL",
+        intendedUse: "HOME",
+        profile: "DIASPORA",
+        contactName: "Chinedu Okafor",
+        contactEmail: "chinedu.okafor@example.com",
+        contactPhone: "+44 7700 900123",
+        preferredLocation: "Lagos",
+        preferredProperty: "3-bedroom duplex",
+        budgetMinAmount: 200_000_000,
+        budgetMaxAmount: 280_000_000,
+        paymentPreference: "Off-plan, 12-month plan",
+        assignedToEmail: "manager@example.com",
+        followUpOwnerEmail: "manager@example.com",
+        followUpDate: "2026-12-28",
+        nextAction: "Share the recorded video walkthrough and the off-plan site pack.",
+        notes: "Diaspora buyer relocating to Lagos in 2027.",
+        status: "QUALIFYING",
+      },
+      {
+        key: "schools",
+        source: "EVENT",
+        clientType: "INSTITUTIONAL",
+        intendedUse: "CORPORATE",
+        profile: "INSTITUTIONAL",
+        contactName: "Bright Future Schools",
+        contactEmail: "estates@brightfuture.example.com",
+        preferredProperty: "Retail unit at the Clubhouse",
+        budgetMinAmount: 25_000_000,
+        budgetMaxAmount: 40_000_000,
+        assignedToEmail: "admin@example.com",
+        followUpOwnerEmail: "admin@example.com",
+        followUpDate: "2027-01-15",
+        nextAction: "Follow up after the education expo.",
+        status: "NEW",
+      },
+    ],
+    siteVisits: [
+      {
+        enquiryKey: "grace",
+        stakeholderEmail: "client@example.com",
+        unitName: "A-01",
+        type: "PHYSICAL",
+        status: "COMPLETED",
+        requestedDate: "2025-05-10",
+        confirmedDate: "2025-05-17",
+        attendees: "Grace Adeyemi; Chiamaka Eze",
+        assignedToEmail: "manager@example.com",
+        outcome: "Client confirmed A-01 and asked for the off-plan sale agreement.",
+        nextStage: "RESERVED",
+        notes: "Site tour of the Block A show unit.",
+      },
+      {
+        enquiryKey: "chinedu",
+        type: "VIRTUAL",
+        status: "SCHEDULED",
+        requestedDate: "2026-12-18",
+        confirmedDate: "2026-12-22",
+        attendees: "Chinedu Okafor; agent in London",
+        assignedToEmail: "manager@example.com",
+        meetingLink: "https://meet.example.com/mde-video-tour-chinedu",
+        clientQuestions: "Can the duplex be delivered with a fitted kitchen?",
+        followUpAction: "Send the recorded walkthrough and the off-plan pack.",
+        notes: "Remote walkthrough for a diaspora buyer; the same record as a physical visit.",
+      },
+    ],
+    reservations: [
+      {
+        key: "grace-reservation",
+        enquiryKey: "grace",
+        stakeholderEmail: "client@example.com",
+        unitName: "A-01",
+        reservationDate: "2025-06-01",
+        expiresAt: "2026-12-31",
+        reservationAmount: 5_000_000,
+        approvedPrice: 145_000_000,
+        paymentPlan: "Off-plan: 30% on reservation, balance over 18 months",
+        finishSpecification: "Porcelain floors, fitted kitchen, imported sanitaryware",
+        status: "ACTIVE",
+        clientVisible: true,
+      },
+      {
+        key: "fatima-draft",
+        stakeholderEmail: "fatima.bello@example.com",
+        unitName: "B-01",
+        reservationDate: "2026-12-10",
+        expiresAt: "2027-01-10",
+        reservationAmount: 2_000_000,
+        approvedPrice: 98_000_000,
+        status: "DRAFT",
+        clientVisible: false,
+      },
+    ],
+    allocations: [
+      {
+        enquiryKey: "grace",
+        stakeholderEmail: "client@example.com",
+        unitName: "A-01",
+        reservationKey: "grace-reservation",
+        allocatedOn: "2026-03-01",
+        status: "ISSUED",
+        clientVisible: true,
+        notes: "Allocation issued after the off-plan sale agreement was executed.",
+      },
+      {
+        stakeholderEmail: "fatima.bello@example.com",
+        unitName: "B-01",
+        status: "DRAFT",
+        clientVisible: false,
+      },
+    ],
+    documents: [
+      {
+        stakeholderEmail: "client@example.com",
+        reservationKey: "grace-reservation",
+        type: "OFF_PLAN_AGREEMENT",
+        title: "Off-plan sale agreement",
+        status: "APPROVED",
+        clientVisible: true,
+        group: "AGREEMENT",
+        dueDate: "2026-02-15",
+        requestedAt: "2026-01-20",
+        acknowledgedAt: "2026-02-12",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        reservationKey: "grace-reservation",
+        type: "RESERVATION_RECEIPT",
+        title: "Reservation deposit receipt",
+        status: "APPROVED",
+        clientVisible: true,
+        group: "PRE_SALE",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        reservationKey: "grace-reservation",
+        type: "PAYMENT_SCHEDULE",
+        title: "Off-plan payment schedule",
+        status: "REQUESTED",
+        clientVisible: true,
+        group: "PAYMENT",
+        dueDate: "2027-01-31",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        type: "IDENTITY",
+        title: "Identity verification (passport)",
+        status: "OUTSTANDING",
+        clientVisible: true,
+        group: "IDENTITY",
+        dueDate: "2026-01-10",
+      },
+      {
+        stakeholderEmail: "client@example.com",
+        type: "TITLE",
+        title: "Certificate of occupancy",
+        status: "UNDER_REVIEW",
+        clientVisible: false,
+        group: "TITLE",
+        notes: "Held back for internal legal review before it is shared.",
+      },
+    ],
+  },
+];
+
 /** Replace a project's budget, cost entries, payment plan, and variations. */
 async function seedFinancials(
   projectId: string,
@@ -1893,6 +2699,476 @@ async function seedClientRelations(
     issues: demo.issues.length,
     inspections: demo.inspections.length,
     handover: demo.handover.length,
+  };
+}
+
+/**
+ * Replace a project's client-engagement journey: the lifecycle with its stage
+ * history, the client's actions, the messages drafted and shared, the document
+ * requests, and the decisions put to the client. Staff-facing rows (a draft, an
+ * internal note) are seeded too, so the portal's "shared only" rule is visible
+ * in the demo rather than merely asserted.
+ */
+async function seedClientEngagement(
+  organisationId: string,
+  projectId: string,
+  demo: DemoClientEngagement,
+  stakeholderIdByEmail: Map<string, string>,
+  unitIdByName: Map<string, string>,
+  userIdByEmail: Map<string, string>,
+  actorUserId: string | null,
+): Promise<{
+  lifecycles: number;
+  actions: number;
+  communications: number;
+  documentRequests: number;
+  decisions: number;
+  notifications: number;
+}> {
+  await prisma.clientNotification.deleteMany({ where: { organisationId, projectId } });
+  await prisma.clientDecision.deleteMany({ where: { projectId } });
+  await prisma.documentRequest.deleteMany({ where: { projectId } });
+  await prisma.clientCommunication.deleteMany({ where: { projectId } });
+  await prisma.clientAction.deleteMany({ where: { projectId } });
+  // Deleting a lifecycle cascades its append-only stage history.
+  await prisma.clientLifecycle.deleteMany({ where: { projectId } });
+
+  const linkedUserId = (email: string): string | null => userIdByEmail.get(email) ?? null;
+  const lifecycleIdByEmail = new Map<string, string>();
+  const communicationIdBySubject = new Map<string, string>();
+  const actionIdByTitle = new Map<string, string>();
+
+  for (const lifecycle of demo.lifecycles) {
+    const stakeholderId = stakeholderIdByEmail.get(lifecycle.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const record = await prisma.clientLifecycle.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId,
+        unitId: lifecycle.unitName ? (unitIdByName.get(lifecycle.unitName) ?? null) : null,
+        currentStage: lifecycle.currentStage,
+        summary: lifecycle.summary ?? null,
+        assignedToUserId: lifecycle.assignedToEmail
+          ? linkedUserId(lifecycle.assignedToEmail)
+          : null,
+        nextAction: lifecycle.nextAction ?? null,
+        nextActionDue: lifecycle.nextActionDue ? new Date(lifecycle.nextActionDue) : null,
+        createdByUserId: actorUserId,
+      },
+    });
+    lifecycleIdByEmail.set(lifecycle.stakeholderEmail, record.id);
+
+    for (const change of lifecycle.history) {
+      await prisma.clientStageHistory.create({
+        data: {
+          lifecycleId: record.id,
+          previousStage: change.from,
+          newStage: change.to,
+          reason: change.reason ?? null,
+          note: change.note ?? null,
+          visibility: change.visibility ?? "INTERNAL",
+          actorUserId,
+          changedAt: change.changedAt ? new Date(change.changedAt) : new Date(),
+        },
+      });
+    }
+  }
+
+  for (const action of demo.actions) {
+    const stakeholderId = stakeholderIdByEmail.get(action.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const completed = action.status === "COMPLETE";
+    const record = await prisma.clientAction.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId,
+        lifecycleId: lifecycleIdByEmail.get(action.stakeholderEmail) ?? null,
+        type: action.type,
+        title: action.title,
+        description: action.description ?? null,
+        dueDate: action.dueDate ? new Date(action.dueDate) : null,
+        status: action.status,
+        visibility: action.visibility ?? "CLIENT",
+        completedAt: action.completedAt ? new Date(action.completedAt) : null,
+        completedByUserId: completed ? linkedUserId(action.stakeholderEmail) : null,
+        createdByUserId: actorUserId,
+      },
+    });
+    actionIdByTitle.set(action.title, record.id);
+  }
+
+  for (const communication of demo.communications) {
+    const stakeholderId = stakeholderIdByEmail.get(communication.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const shared = communication.status === "SHARED";
+    const approved = shared || communication.status === "APPROVED";
+    const acknowledged = communication.acknowledgedAt
+      ? new Date(communication.acknowledgedAt)
+      : null;
+
+    const record = await prisma.clientCommunication.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId,
+        lifecycleId: lifecycleIdByEmail.get(communication.stakeholderEmail) ?? null,
+        category: communication.category,
+        channel: communication.channel ?? "PORTAL",
+        subject: communication.subject,
+        body: communication.body,
+        status: communication.status,
+        visibility: communication.visibility ?? "INTERNAL",
+        requiresAcknowledgement: communication.requiresAcknowledgement ?? false,
+        acknowledgedAt: acknowledged,
+        acknowledgedByUserId: acknowledged ? linkedUserId(communication.stakeholderEmail) : null,
+        originalCommitmentDate: communication.originalCommitmentDate
+          ? new Date(communication.originalCommitmentDate)
+          : null,
+        revisedCommitmentDate: communication.revisedCommitmentDate
+          ? new Date(communication.revisedCommitmentDate)
+          : null,
+        delayReason: communication.delayReason ?? null,
+        approvedByUserId: approved ? actorUserId : null,
+        approvedAt: approved ? new Date() : null,
+        sharedByUserId: shared ? actorUserId : null,
+        sharedAt: shared ? new Date() : null,
+        createdByUserId: actorUserId,
+        createdAt: communication.createdOn ? new Date(communication.createdOn) : undefined,
+      },
+    });
+    communicationIdBySubject.set(communication.subject, record.id);
+  }
+
+  for (const request of demo.documentRequests) {
+    const stakeholderId = stakeholderIdByEmail.get(request.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const responded = request.status !== "REQUESTED" && request.status !== "CANCELLED";
+    await prisma.documentRequest.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId,
+        lifecycleId: lifecycleIdByEmail.get(request.stakeholderEmail) ?? null,
+        title: request.title,
+        description: request.description ?? null,
+        category: request.category ?? null,
+        status: request.status,
+        dueDate: request.dueDate ? new Date(request.dueDate) : null,
+        requestedByUserId: actorUserId,
+        respondedByUserId: responded ? linkedUserId(request.stakeholderEmail) : null,
+        respondedAt: responded ? new Date() : null,
+        reviewNote: request.reviewNote ?? null,
+      },
+    });
+  }
+
+  for (const decision of demo.decisions) {
+    const stakeholderId = stakeholderIdByEmail.get(decision.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const responded = decision.respondedAt ? new Date(decision.respondedAt) : null;
+    const approved = decision.status === "APPROVED" || decision.status === "REJECTED";
+    const released = decision.status !== "DRAFT" && decision.status !== "WITHDRAWN";
+
+    await prisma.clientDecision.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId,
+        lifecycleId: lifecycleIdByEmail.get(decision.stakeholderEmail) ?? null,
+        title: decision.title,
+        description: decision.description ?? null,
+        type: decision.type,
+        status: decision.status,
+        visibility: decision.visibility ?? "INTERNAL",
+        costImpact: decision.costImpact ?? null,
+        scheduleImpactDays: decision.scheduleImpactDays ?? null,
+        expiresAt: decision.expiresOn ? new Date(decision.expiresOn) : null,
+        respondedAt: responded,
+        respondedByUserId: responded ? linkedUserId(decision.stakeholderEmail) : null,
+        decisionNote: decision.decisionNote ?? null,
+        acknowledgedAt: decision.acknowledgedAt ? new Date(decision.acknowledgedAt) : null,
+        acknowledgedByUserId: decision.acknowledgedAt
+          ? (linkedUserId(decision.stakeholderEmail) ?? null)
+          : null,
+        approvedByUserId: approved ? actorUserId : null,
+        approvedAt: approved ? new Date() : null,
+        sharedAt: released ? new Date() : null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  let notificationCount = 0;
+
+  for (const notification of demo.notifications) {
+    const recipientUserId = linkedUserId(notification.recipientEmail);
+    if (!recipientUserId) {
+      continue;
+    }
+
+    await prisma.clientNotification.create({
+      data: {
+        organisationId,
+        recipientUserId,
+        projectId,
+        lifecycleId: lifecycleIdByEmail.get(notification.recipientEmail) ?? null,
+        communicationId: notification.communicationSubject
+          ? (communicationIdBySubject.get(notification.communicationSubject) ?? null)
+          : null,
+        actionId: notification.actionTitle
+          ? (actionIdByTitle.get(notification.actionTitle) ?? null)
+          : null,
+        type: notification.type,
+        title: notification.title,
+        body: notification.body ?? null,
+        readAt: notification.readAt ? new Date(notification.readAt) : null,
+        deliveryState: "NOT_APPLICABLE" satisfies NotificationDeliveryState,
+        createdAt: notification.createdOn ? new Date(notification.createdOn) : undefined,
+      },
+    });
+    notificationCount += 1;
+  }
+
+  return {
+    lifecycles: demo.lifecycles.length,
+    actions: demo.actions.length,
+    communications: demo.communications.length,
+    documentRequests: demo.documentRequests.length,
+    decisions: demo.decisions.length,
+    notifications: notificationCount,
+  };
+}
+
+/**
+ * Replace a project's Phase-2 journey: the enquiries, site visits, reservations,
+ * allocations, and transaction documents. Staff-facing rows (a draft
+ * reservation, an unshared checklist item) are seeded alongside the shared ones
+ * so the portal's "shared only" rule is visible in the demo rather than merely
+ * asserted.
+ */
+async function seedTransactions(
+  organisationId: string,
+  projectId: string,
+  demo: DemoTransactions,
+  stakeholderIdByEmail: Map<string, string>,
+  unitIdByName: Map<string, string>,
+  userIdByEmail: Map<string, string>,
+  actorUserId: string | null,
+): Promise<{
+  enquiries: number;
+  siteVisits: number;
+  reservations: number;
+  allocations: number;
+  transactionDocuments: number;
+}> {
+  await prisma.transactionDocument.deleteMany({ where: { projectId } });
+  await prisma.allocation.deleteMany({ where: { projectId } });
+  await prisma.reservation.deleteMany({ where: { projectId } });
+  await prisma.siteVisit.deleteMany({ where: { projectId } });
+  await prisma.clientEnquiry.deleteMany({ where: { projectId } });
+
+  const linkedUserId = (email: string | undefined): string | null =>
+    email ? (userIdByEmail.get(email) ?? null) : null;
+
+  const enquiryIdByKey = new Map<string, string>();
+  const reservationIdByKey = new Map<string, string>();
+
+  for (const enquiry of demo.enquiries) {
+    const record = await prisma.clientEnquiry.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId: enquiry.stakeholderEmail
+          ? (stakeholderIdByEmail.get(enquiry.stakeholderEmail) ?? null)
+          : null,
+        source: enquiry.source,
+        referralName: enquiry.referralName ?? null,
+        clientType: enquiry.clientType,
+        intendedUse: enquiry.intendedUse,
+        profile: enquiry.profile,
+        contactName: enquiry.contactName,
+        contactEmail: enquiry.contactEmail ?? null,
+        contactPhone: enquiry.contactPhone ?? null,
+        preferredLocation: enquiry.preferredLocation ?? null,
+        preferredProperty: enquiry.preferredProperty ?? null,
+        budgetMinAmount: enquiry.budgetMinAmount ?? null,
+        budgetMaxAmount: enquiry.budgetMaxAmount ?? null,
+        currency: "NGN",
+        paymentPreference: enquiry.paymentPreference ?? null,
+        approvedMaterials: enquiry.approvedMaterials ?? null,
+        assignedToUserId: linkedUserId(enquiry.assignedToEmail),
+        followUpOwnerUserId: linkedUserId(enquiry.followUpOwnerEmail),
+        followUpDate: enquiry.followUpDate ? new Date(enquiry.followUpDate) : null,
+        nextAction: enquiry.nextAction ?? null,
+        notes: enquiry.notes ?? null,
+        status: enquiry.status,
+        createdByUserId: actorUserId,
+      },
+    });
+    enquiryIdByKey.set(enquiry.key, record.id);
+  }
+
+  for (const visit of demo.siteVisits) {
+    await prisma.siteVisit.create({
+      data: {
+        organisationId,
+        projectId,
+        enquiryId: visit.enquiryKey ? (enquiryIdByKey.get(visit.enquiryKey) ?? null) : null,
+        stakeholderId: visit.stakeholderEmail
+          ? (stakeholderIdByEmail.get(visit.stakeholderEmail) ?? null)
+          : null,
+        unitId: visit.unitName ? (unitIdByName.get(visit.unitName) ?? null) : null,
+        plotReference: visit.plotReference ?? null,
+        type: visit.type,
+        status: visit.status,
+        requestedDate: visit.requestedDate ? new Date(visit.requestedDate) : null,
+        confirmedDate: visit.confirmedDate ? new Date(visit.confirmedDate) : null,
+        attendees: visit.attendees ?? null,
+        assignedToUserId: linkedUserId(visit.assignedToEmail),
+        meetingLink: visit.meetingLink ?? null,
+        clientQuestions: visit.clientQuestions ?? null,
+        followUpAction: visit.followUpAction ?? null,
+        outcome: visit.outcome ?? null,
+        nextStage: visit.nextStage ?? null,
+        notes: visit.notes ?? null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  for (const reservation of demo.reservations) {
+    const stakeholderId = stakeholderIdByEmail.get(reservation.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const record = await prisma.reservation.create({
+      data: {
+        organisationId,
+        projectId,
+        enquiryId: reservation.enquiryKey
+          ? (enquiryIdByKey.get(reservation.enquiryKey) ?? null)
+          : null,
+        stakeholderId,
+        unitId: reservation.unitName ? (unitIdByName.get(reservation.unitName) ?? null) : null,
+        reservationDate: reservation.reservationDate ? new Date(reservation.reservationDate) : null,
+        expiresAt: reservation.expiresAt ? new Date(reservation.expiresAt) : null,
+        reservationAmount: reservation.reservationAmount ?? null,
+        approvedPrice: reservation.approvedPrice ?? null,
+        currency: "NGN",
+        paymentPlan: reservation.paymentPlan ?? null,
+        finishSpecification: reservation.finishSpecification ?? null,
+        status: reservation.status,
+        clientVisible: reservation.clientVisible ?? false,
+        cancellationReason: reservation.cancellationReason ?? null,
+        refundStatus: reservation.refundStatus ?? "NOT_APPLICABLE",
+        overrideNote: reservation.overrideNote ?? null,
+        overrideByUserId: reservation.overrideNote ? actorUserId : null,
+        createdByUserId: actorUserId,
+      },
+    });
+    reservationIdByKey.set(reservation.key, record.id);
+  }
+
+  for (const allocation of demo.allocations) {
+    const stakeholderId = stakeholderIdByEmail.get(allocation.stakeholderEmail);
+    if (!stakeholderId) {
+      continue;
+    }
+
+    const issued = allocation.status === "ISSUED" || allocation.status === "ACCEPTED";
+    const accepted = allocation.status === "ACCEPTED";
+
+    await prisma.allocation.create({
+      data: {
+        organisationId,
+        projectId,
+        enquiryId: allocation.enquiryKey
+          ? (enquiryIdByKey.get(allocation.enquiryKey) ?? null)
+          : null,
+        stakeholderId,
+        unitId: allocation.unitName ? (unitIdByName.get(allocation.unitName) ?? null) : null,
+        reservationId: allocation.reservationKey
+          ? (reservationIdByKey.get(allocation.reservationKey) ?? null)
+          : null,
+        allocatedOn: allocation.allocatedOn ? new Date(allocation.allocatedOn) : null,
+        status: allocation.status,
+        clientVisible: allocation.clientVisible ?? false,
+        notes: allocation.notes ?? null,
+        issuedAt: issued ? new Date() : null,
+        issuedByUserId: issued ? actorUserId : null,
+        acceptedAt: accepted ? new Date() : null,
+        acceptedByUserId: accepted ? linkedUserId(allocation.stakeholderEmail) : null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  for (const document of demo.documents) {
+    const received = document.status !== "OUTSTANDING" && document.status !== "REQUESTED";
+    const reviewed = document.status === "APPROVED" || document.status === "REJECTED";
+    const approved = document.status === "APPROVED";
+
+    await prisma.transactionDocument.create({
+      data: {
+        organisationId,
+        projectId,
+        stakeholderId: document.stakeholderEmail
+          ? (stakeholderIdByEmail.get(document.stakeholderEmail) ?? null)
+          : null,
+        reservationId: document.reservationKey
+          ? (reservationIdByKey.get(document.reservationKey) ?? null)
+          : null,
+        type: document.type,
+        title: document.title,
+        status: document.status,
+        clientVisible: document.clientVisible ?? false,
+        group: document.group ?? "OTHER",
+        dueDate: document.dueDate ? new Date(document.dueDate) : null,
+        requestedAt: document.requestedAt ? new Date(document.requestedAt) : null,
+        requestedByUserId: document.status === "REQUESTED" ? actorUserId : null,
+        receivedAt: received ? new Date() : null,
+        reviewedAt: reviewed ? new Date() : null,
+        reviewedByUserId: reviewed ? actorUserId : null,
+        approvedAt: approved ? new Date() : null,
+        approvedByUserId: approved ? actorUserId : null,
+        acknowledgedAt: document.acknowledgedAt ? new Date(document.acknowledgedAt) : null,
+        acknowledgedByUserId: document.acknowledgedAt
+          ? document.stakeholderEmail
+            ? (linkedUserId(document.stakeholderEmail) ?? null)
+            : null
+          : null,
+        rejectedReason: document.rejectedReason ?? null,
+        waivedReason: document.waivedReason ?? null,
+        notes: document.notes ?? null,
+        createdByUserId: actorUserId,
+      },
+    });
+  }
+
+  return {
+    enquiries: demo.enquiries.length,
+    siteVisits: demo.siteVisits.length,
+    reservations: demo.reservations.length,
+    allocations: demo.allocations.length,
+    transactionDocuments: demo.documents.length,
   };
 }
 
@@ -2337,6 +3613,21 @@ async function main(): Promise<void> {
   let inspectionCount = 0;
   let handoverCount = 0;
 
+  /* ---- Phase 1: client lifecycle, actions, communication, decisions ---- */
+  let lifecycleCount = 0;
+  let clientActionCount = 0;
+  let clientCommunicationCount = 0;
+  let documentRequestCount = 0;
+  let clientDecisionCount = 0;
+  let clientNotificationCount = 0;
+
+  /* ---- Phase 2: enquiries, site visits, reservations, allocations ---- */
+  let enquiryCount = 0;
+  let siteVisitCount = 0;
+  let reservationCount = 0;
+  let allocationCount = 0;
+  let transactionDocumentCount = 0;
+
   for (const demo of STAKEHOLDERS) {
     const projectId = projectIdBySlug.get(demo.slug);
     if (!projectId) {
@@ -2366,6 +3657,43 @@ async function main(): Promise<void> {
       clientIssueCount += result.issues;
       inspectionCount += result.inspections;
       handoverCount += result.handover;
+    }
+
+    const engagement = CLIENT_ENGAGEMENT.find((entry) => entry.slug === demo.slug);
+    if (engagement) {
+      const result = await seedClientEngagement(
+        organisation.id,
+        projectId,
+        engagement,
+        stakeholderIdByEmail,
+        unitIdByName,
+        userIdByEmail,
+        managerId,
+      );
+      lifecycleCount += result.lifecycles;
+      clientActionCount += result.actions;
+      clientCommunicationCount += result.communications;
+      documentRequestCount += result.documentRequests;
+      clientDecisionCount += result.decisions;
+      clientNotificationCount += result.notifications;
+    }
+
+    const transactions = TRANSACTIONS.find((entry) => entry.slug === demo.slug);
+    if (transactions) {
+      const result = await seedTransactions(
+        organisation.id,
+        projectId,
+        transactions,
+        stakeholderIdByEmail,
+        unitIdByName,
+        userIdByEmail,
+        managerId,
+      );
+      enquiryCount += result.enquiries;
+      siteVisitCount += result.siteVisits;
+      reservationCount += result.reservations;
+      allocationCount += result.allocations;
+      transactionDocumentCount += result.transactionDocuments;
     }
   }
 
@@ -2402,6 +3730,16 @@ async function main(): Promise<void> {
   console.log(
     `Client relations: ${stakeholderCount} stakeholders, ${clientIssueCount} issues, ` +
       `${inspectionCount} inspections, and ${handoverCount} handover steps.`,
+  );
+  console.log(
+    `Client engagement: ${lifecycleCount} lifecycles, ${clientActionCount} actions, ` +
+      `${clientCommunicationCount} communications, ${documentRequestCount} document requests, ` +
+      `${clientDecisionCount} decisions, and ${clientNotificationCount} notifications.`,
+  );
+  console.log(
+    `Transactions: ${enquiryCount} enquiries, ${siteVisitCount} site visits, ` +
+      `${reservationCount} reservations, ${allocationCount} allocations, and ` +
+      `${transactionDocumentCount} transaction documents.`,
   );
   console.log(
     `Documents: ${documentCount} documents with ${documentVersionCount} versions ` +

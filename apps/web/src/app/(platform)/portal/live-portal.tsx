@@ -1,4 +1,6 @@
+import { Fragment } from "react";
 import Link from "next/link";
+import { groupTransactionDocuments } from "@ems/domain";
 import {
   Card,
   ProgressBar,
@@ -15,6 +17,12 @@ import {
 import { AccessNotice } from "@/components/access-notice";
 import { PageHeader } from "@/components/page-header";
 import {
+  AllocationStatusBadge,
+  ClientActionStatusBadge,
+  ClientCommunicationStatusBadge,
+  ClientDecisionStatusBadge,
+  ClientStageBadge,
+  DocumentRequestStatusBadge,
   HandoverStatusBadge,
   InspectionStatusBadge,
   IssueStatusBadge,
@@ -22,19 +30,38 @@ import {
   ProjectHealthBadge,
   ProjectStatusBadge,
   ReportStatusBadge,
+  ReservationStatusBadge,
   StakeholderRelationshipBadge,
+  TransactionDocumentGroupBadge,
+  TransactionDocumentStatusBadge,
   UnitStatusBadge,
 } from "@/components/live-status";
-import { fetchPortalProject, fetchPortalProjects } from "@/lib/api";
+import { fetchPortalNotifications, fetchPortalProject, fetchPortalProjects } from "@/lib/api";
 import { formatCurrency, formatCurrencyFull, formatDate, formatNumber } from "@/lib/format";
 import {
+  CLIENT_ACTION_TYPE_LABELS,
+  CLIENT_COMMUNICATION_CATEGORY_LABELS,
+  CLIENT_DECISION_TYPE_LABELS,
   CLIENT_ISSUE_CATEGORY_LABELS,
+  DELAY_REASON_LABELS,
   DOCUMENT_CATEGORY_LABELS,
   INSPECTION_TYPE_LABELS,
+  REFUND_STATUS_LABELS,
   REPORT_KIND_LABELS,
+  TRANSACTION_DOCUMENT_TYPE_LABELS,
   UNIT_TYPE_LABELS,
 } from "@/lib/labels";
 import { hasPermission, requireLiveSession } from "@/lib/session";
+import {
+  AcknowledgeCommunicationButton,
+  AcknowledgeDecisionButton,
+  AcknowledgeTransactionDocumentButton,
+  CompletePortalActionButton,
+  MarkAllNotificationsReadButton,
+  MarkNotificationReadButton,
+  RespondToDecisionForm,
+  SubmitDocumentRequestButton,
+} from "../_live/portal-forms";
 import { PortalDocumentDownloadButton } from "../_live/document-forms";
 
 /**
@@ -71,8 +98,32 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
   }
 
   const selected = projects.find((candidate) => candidate.projectId === projectId) ?? first;
-  const view = await fetchPortalProject(session, selected.projectId);
-  const { portal, siteUpdates, reports, ledger, issues, inspections, handover, documents } = view;
+  const [view, notifications] = await Promise.all([
+    fetchPortalProject(session, selected.projectId),
+    fetchPortalNotifications(session),
+  ]);
+  const {
+    portal,
+    lifecycle,
+    actions,
+    communications,
+    documentRequests,
+    decisions,
+    siteUpdates,
+    reports,
+    ledger,
+    issues,
+    inspections,
+    handover,
+    documents,
+    reservations,
+    allocations,
+    transactionDocuments,
+    transactionChecklist,
+  } = view;
+
+  // Read the checklist as grouped stages rather than one long list.
+  const transactionSections = groupTransactionDocuments(transactionDocuments);
 
   return (
     <div className="flex flex-col gap-8">
@@ -176,6 +227,587 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
           value={portal.relationship.replace(/_/g, " ").toLowerCase()}
           hint="How you are recorded"
         />
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SectionHeading
+            eyebrow="Notifications"
+            title="Your notifications"
+            description="A record of the updates the organisation has shared with you, newest first."
+          />
+          {notifications.unreadCount > 0 ? <MarkAllNotificationsReadButton /> : null}
+        </div>
+
+        <Card className="flex flex-col gap-3">
+          {notifications.notifications.length === 0 ? (
+            <p className="text-sm text-slate-600">
+              You have no notifications yet. When the organisation shares an update with you it will
+              appear here.
+            </p>
+          ) : (
+            <>
+              {notifications.unreadCount > 0 ? (
+                <p className="text-xs text-slate-500">
+                  {formatNumber(notifications.unreadCount)} unread
+                </p>
+              ) : null}
+              <ul className="flex flex-col gap-3">
+                {notifications.notifications.map((notification) => (
+                  <li
+                    key={notification.id}
+                    className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                  >
+                    <div>
+                      <p
+                        className={cn(
+                          "text-sm",
+                          notification.readAt
+                            ? "font-medium text-slate-600"
+                            : "font-semibold text-slate-900",
+                        )}
+                      >
+                        {notification.title}
+                      </p>
+                      {notification.body ? (
+                        <p className="mt-0.5 text-xs text-slate-500">{notification.body}</p>
+                      ) : null}
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {formatDate(notification.createdAt.slice(0, 10))}
+                        {notification.project ? ` · ${notification.project.name}` : ""}
+                      </p>
+                    </div>
+                    {notification.readAt ? (
+                      <span className="whitespace-nowrap text-xs text-slate-400">Read</span>
+                    ) : (
+                      <MarkNotificationReadButton notificationId={notification.id} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Card>
+      </section>
+
+      {lifecycle ? (
+        <section className="flex flex-col gap-4">
+          <SectionHeading
+            eyebrow="Your journey"
+            title="Where things stand"
+            description="Your relationship with the organisation, and the changes it has chosen to share with you."
+          />
+
+          <Card className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <ClientStageBadge stage={lifecycle.currentStage} />
+                {lifecycle.unit ? (
+                  <span className="text-sm text-slate-600">Unit {lifecycle.unit.name}</span>
+                ) : null}
+              </div>
+              <span className="text-xs text-slate-500">
+                Last moved {formatDate(lifecycle.stageChangedAt.slice(0, 10))}
+              </span>
+            </div>
+
+            {lifecycle.stageHistory.length === 0 ? (
+              <p className="text-sm text-slate-600">
+                No stage changes have been shared with you yet.
+              </p>
+            ) : (
+              <ol className="flex flex-col gap-3">
+                {lifecycle.stageHistory.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <ClientStageBadge stage={entry.newStage} />
+                      <span className="text-xs text-slate-500">
+                        {formatDate(entry.changedAt.slice(0, 10))}
+                      </span>
+                    </div>
+                    {entry.note ? (
+                      <p className="mt-1 text-sm text-slate-600">{entry.note}</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </section>
+      ) : null}
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Your to-do"
+          title="Actions for you"
+          description="The things the organisation needs from you. Mark one as done once you have completed it."
+        />
+
+        {actions.length === 0 ? (
+          <Card className="text-sm text-slate-600">Nothing is waiting on you at the moment.</Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {actions.map((action) => (
+              <Card key={action.id} className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{action.title}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {CLIENT_ACTION_TYPE_LABELS[action.type]}
+                      {action.dueDate ? ` · due ${formatDate(action.dueDate.slice(0, 10))}` : ""}
+                    </p>
+                  </div>
+                  <ClientActionStatusBadge status={action.status} />
+                </div>
+                {action.description ? (
+                  <p className="text-sm text-slate-600">{action.description}</p>
+                ) : null}
+                {action.status === "OPEN" || action.status === "IN_PROGRESS" ? (
+                  <div className="flex justify-end">
+                    <CompletePortalActionButton
+                      projectId={portal.projectId}
+                      actionId={action.id}
+                      label="Mark as done"
+                    />
+                  </div>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Messages"
+          title="Messages from the organisation"
+          description="Only messages the organisation has approved and shared appear here. Where a date changed, you will see the original and the revised commitment together."
+        />
+
+        {communications.length === 0 ? (
+          <Card className="text-sm text-slate-600">No messages have been shared with you yet.</Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {communications.map((message) => (
+              <Card key={message.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{message.subject}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {CLIENT_COMMUNICATION_CATEGORY_LABELS[message.category]} ·{" "}
+                      {formatDate(message.createdAt.slice(0, 10))}
+                    </p>
+                  </div>
+                  <ClientCommunicationStatusBadge status={message.status} />
+                </div>
+
+                <p className="whitespace-pre-line text-sm text-slate-600">{message.body}</p>
+
+                {message.originalCommitmentDate || message.revisedCommitmentDate ? (
+                  <div className="flex flex-col gap-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    {message.originalCommitmentDate ? (
+                      <p>
+                        Originally committed:{" "}
+                        {formatDate(message.originalCommitmentDate.slice(0, 10))}
+                      </p>
+                    ) : null}
+                    {message.revisedCommitmentDate ? (
+                      <p>Revised to: {formatDate(message.revisedCommitmentDate.slice(0, 10))}</p>
+                    ) : null}
+                    {message.delayReason ? (
+                      <p>Reason: {DELAY_REASON_LABELS[message.delayReason]}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {message.requiresAcknowledgement ? (
+                  message.acknowledgedAt ? (
+                    <p className="text-xs text-emerald-700">
+                      Acknowledged {formatDate(message.acknowledgedAt.slice(0, 10))}
+                    </p>
+                  ) : (
+                    <div className="flex justify-end">
+                      <AcknowledgeCommunicationButton
+                        projectId={portal.projectId}
+                        communicationId={message.id}
+                      />
+                    </div>
+                  )
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Documents"
+          title="Documents requested from you"
+          description="Files the organisation has asked you to provide. Once you have supplied one, mark it as submitted so it can be reviewed."
+        />
+
+        <Card className="p-0">
+          {documentRequests.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No documents have been requested from you.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Request</TableHeaderCell>
+                  <TableHeaderCell>Category</TableHeaderCell>
+                  <TableHeaderCell>Due</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {documentRequests.map((documentRequest) => (
+                  <Fragment key={documentRequest.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{documentRequest.title}</p>
+                        {documentRequest.description ? (
+                          <p className="mt-1 max-w-prose text-sm text-slate-500">
+                            {documentRequest.description}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {documentRequest.category
+                          ? DOCUMENT_CATEGORY_LABELS[documentRequest.category]
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {documentRequest.dueDate
+                          ? formatDate(documentRequest.dueDate.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <DocumentRequestStatusBadge status={documentRequest.status} />
+                      </TableCell>
+                    </TableRow>
+                    {documentRequest.status === "REQUESTED" ||
+                    documentRequest.status === "REJECTED" ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={4}>
+                          <p className="text-xs text-slate-500">
+                            {documentRequest.status === "REJECTED"
+                              ? "The organisation asked you to supply this again."
+                              : "When you have supplied this, let the organisation know."}
+                          </p>
+                          <div className="mt-2 flex justify-end">
+                            <SubmitDocumentRequestButton
+                              projectId={portal.projectId}
+                              requestId={documentRequest.id}
+                            />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Decisions"
+          title="Decisions for you"
+          description="Choices the organisation has asked you to make. A decision you have answered is kept here for your records."
+        />
+
+        {decisions.length === 0 ? (
+          <Card className="text-sm text-slate-600">There are no decisions waiting for you.</Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {decisions.map((decision) => (
+              <Card key={decision.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{decision.title}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {CLIENT_DECISION_TYPE_LABELS[decision.type]}
+                      {decision.expiresAt
+                        ? ` · respond by ${formatDate(decision.expiresAt.slice(0, 10))}`
+                        : ""}
+                    </p>
+                  </div>
+                  <ClientDecisionStatusBadge status={decision.status} />
+                </div>
+
+                {decision.description ? (
+                  <p className="text-sm text-slate-600">{decision.description}</p>
+                ) : null}
+
+                {decision.costImpact || decision.scheduleImpactDays ? (
+                  <div className="flex flex-wrap gap-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    {decision.costImpact ? <span>Cost impact: {decision.costImpact}</span> : null}
+                    {decision.scheduleImpactDays ? (
+                      <span>Schedule impact: {decision.scheduleImpactDays} day(s)</span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {decision.decisionNote ? (
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <span className="font-medium text-slate-700">Your note: </span>
+                    {decision.decisionNote}
+                  </p>
+                ) : null}
+
+                {decision.status === "AWAITING_RESPONSE" ? (
+                  <RespondToDecisionForm projectId={portal.projectId} decisionId={decision.id} />
+                ) : null}
+
+                {decision.status === "APPROVED" || decision.status === "REJECTED" ? (
+                  decision.acknowledgedAt ? (
+                    <p className="text-xs text-emerald-700">
+                      Cost and schedule impact acknowledged{" "}
+                      {formatDate(decision.acknowledgedAt.slice(0, 10))}
+                    </p>
+                  ) : (
+                    <div className="flex flex-col items-end gap-1">
+                      <p className="text-xs text-slate-500">
+                        Please confirm you have seen the revised cost and schedule above.
+                      </p>
+                      <AcknowledgeDecisionButton
+                        projectId={portal.projectId}
+                        decisionId={decision.id}
+                      />
+                    </div>
+                  )
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Your reservation"
+          title="Your reserved unit"
+          description="A reservation holds a unit or plot for you until it is converted to an allocation. Only the reservations the organisation has shared with you appear here."
+        />
+
+        {reservations.length === 0 ? (
+          <Card className="text-sm text-slate-600">
+            You do not have a reservation shared with you at the moment.
+          </Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {reservations.map((reservation) => (
+              <Card key={reservation.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {reservation.unit ? reservation.unit.name : "Unit to be confirmed"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Reserved{" "}
+                      {reservation.reservationDate
+                        ? formatDate(reservation.reservationDate.slice(0, 10))
+                        : "—"}
+                      {reservation.expiresAt
+                        ? ` · expires ${formatDate(reservation.expiresAt.slice(0, 10))}`
+                        : ""}
+                    </p>
+                  </div>
+                  <ReservationStatusBadge status={reservation.status} />
+                </div>
+
+                <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs text-slate-500">Reservation amount</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {reservation.reservationAmount
+                        ? formatCurrencyFull(
+                            Number(reservation.reservationAmount),
+                            reservation.currency,
+                          )
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Approved price</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {reservation.approvedPrice
+                        ? formatCurrencyFull(
+                            Number(reservation.approvedPrice),
+                            reservation.currency,
+                          )
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Refund</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {REFUND_STATUS_LABELS[reservation.refundStatus]}
+                    </p>
+                  </div>
+                </div>
+
+                {reservation.status === "EXPIRED" ? (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    This reservation has expired. Contact the organisation if you would like to
+                    renew it.
+                  </p>
+                ) : null}
+
+                {reservation.status === "CANCELLED" && reservation.cancellationReason ? (
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <span className="font-medium text-slate-700">Cancelled: </span>
+                    {reservation.cancellationReason}
+                  </p>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Your allocation"
+          title="Your allocated unit"
+          description="An allocation is the organisation's formal assignment of a unit or plot to you, and is distinct from a reservation."
+        />
+
+        {allocations.length === 0 ? (
+          <Card className="text-sm text-slate-600">No unit has been allocated to you yet.</Card>
+        ) : (
+          <Card className="p-0">
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Allocated</TableHeaderCell>
+                  <TableHeaderCell>Issued</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {allocations.map((allocation) => (
+                  <TableRow key={allocation.id}>
+                    <TableCell>
+                      <p className="font-medium text-slate-800">
+                        {allocation.unit ? allocation.unit.name : "Unit to be confirmed"}
+                      </p>
+                      {allocation.notes ? (
+                        <p className="mt-1 max-w-prose text-sm text-slate-500">
+                          {allocation.notes}
+                        </p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {allocation.allocatedOn
+                        ? formatDate(allocation.allocatedOn.slice(0, 10))
+                        : "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                      {allocation.issuedAt ? formatDate(allocation.issuedAt.slice(0, 10)) : "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <AllocationStatusBadge status={allocation.status} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Paperwork"
+          title="Transaction checklist"
+          description="The documents that make up your purchase, and where each one stands. Rows the organisation has not shared with you are not shown."
+        />
+
+        {transactionDocuments.length === 0 ? (
+          <Card className="text-sm text-slate-600">
+            No transaction documents have been shared with you yet.
+          </Card>
+        ) : (
+          <Card className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Progress</h2>
+              <span className="text-xs text-slate-500">
+                {formatNumber(transactionChecklist.approved)} of{" "}
+                {formatNumber(transactionChecklist.total)} settled
+              </span>
+            </div>
+            {transactionChecklist.total > 0 ? (
+              <ProgressBar
+                value={Math.round(
+                  (transactionChecklist.approved / transactionChecklist.total) * 100,
+                )}
+                tone="success"
+                label="Transaction progress"
+              />
+            ) : null}
+
+            <div className="flex flex-col gap-6">
+              {transactionSections.map((section) => (
+                <div key={section.group} className="flex flex-col gap-2">
+                  <TransactionDocumentGroupBadge group={section.group} />
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeaderCell>Document</TableHeaderCell>
+                        <TableHeaderCell>Type</TableHeaderCell>
+                        <TableHeaderCell>Due</TableHeaderCell>
+                        <TableHeaderCell>Status</TableHeaderCell>
+                        <TableHeaderCell>&nbsp;</TableHeaderCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {section.documents.map((document) => (
+                        <TableRow key={document.id}>
+                          <TableCell className="text-sm font-medium text-slate-800">
+                            {document.title}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                            {TRANSACTION_DOCUMENT_TYPE_LABELS[document.type]}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                            {document.dueDate ? formatDate(document.dueDate.slice(0, 10)) : "—"}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <TransactionDocumentStatusBadge status={document.status} />
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right">
+                            {document.status === "APPROVED" ? (
+                              document.acknowledgedAt ? (
+                                <span className="text-xs text-emerald-700">
+                                  Acknowledged {formatDate(document.acknowledgedAt.slice(0, 10))}
+                                </span>
+                              ) : (
+                                <AcknowledgeTransactionDocumentButton
+                                  projectId={portal.projectId}
+                                  transactionDocumentId={document.id}
+                                />
+                              )
+                            ) : null}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
       </section>
 
       <section className="flex flex-col gap-4">

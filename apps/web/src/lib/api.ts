@@ -1,18 +1,36 @@
 import type {
+  AllocationStatus,
   ApprovalDecision,
   AssetCategory,
   AssetStatus,
   BudgetStatus,
   BuildingStatus,
+  ClientActionStatus,
+  ClientActionType,
+  ClientCommunicationCategory,
+  ClientCommunicationChannel,
+  ClientCommunicationStatus,
+  ClientDecisionStatus,
+  ClientDecisionType,
   ClientIssueCategory,
   ClientIssueStatus,
+  ClientLifecycleStage,
+  ClientNotificationType,
+  ClientVisibility,
   CostCategory,
   CostEntryType,
   DeadlineSummary,
+  DelayReasonCategory,
   DocumentApprovalStatus,
   DocumentCategory,
   DocumentRegisterSummary,
+  DocumentRequestStatus,
   DocumentStatus,
+  EnquiryClientType,
+  EnquiryIntendedUse,
+  EnquiryProfile,
+  EnquirySource,
+  EnquiryStatus,
   FinancialSummary,
   HandoverStatus,
   HandoverSummary,
@@ -32,9 +50,17 @@ import type {
   ProjectType,
   ReportKind,
   ReportStatus,
+  RefundStatus,
+  ReservationStatus,
+  SiteVisitStatus,
+  SiteVisitType,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
+  TransactionChecklistSummary,
+  TransactionDocumentGroup,
+  TransactionDocumentStatus,
+  TransactionDocumentType,
   UnitStatus,
   UnitType,
   VariationStatus,
@@ -1763,6 +1789,603 @@ export function revokeStakeholderAccess(
 }
 
 /* ------------------------------------------------------------------ */
+/* Client lifecycle, actions, and communication                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The client-engagement records.
+ *
+ * A lifecycle hangs off a stakeholder relationship, so the same person can be a
+ * prospect on one project and an owner on another. Actions are the work a
+ * client is asked to do; communications are the messages the organisation
+ * drafts and shares; decisions are the choices a client is asked to make. Staff
+ * read all of them; the portal projection (see `PortalProjectView`) exposes only
+ * the client-marked, shared rows.
+ */
+
+export interface ClientStageHistoryRecord {
+  id: string;
+  lifecycleId: string;
+  previousStage: ClientLifecycleStage | null;
+  newStage: ClientLifecycleStage;
+  reason: string | null;
+  note: string | null;
+  visibility: ClientVisibility;
+  relatedUnitId: string | null;
+  relatedContractRef: string | null;
+  actorUserId: string | null;
+  auditEventId: string | null;
+  changedAt: string;
+  createdAt: string;
+  actor: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ClientLifecycleRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  stakeholderId: string;
+  unitId: string | null;
+  currentStage: ClientLifecycleStage;
+  stageChangedAt: string;
+  summary: string | null;
+  assignedToUserId: string | null;
+  nextAction: string | null;
+  nextActionDue: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: {
+    id: string;
+    name: string;
+    email: string;
+    relationship: StakeholderRelationship;
+  };
+  unit: { id: string; name: string } | null;
+  assignedTo: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ClientLifecycleInput {
+  stakeholderId: string;
+  unitId?: string | null;
+  summary?: string | null;
+  assignedToUserId?: string | null;
+  nextAction?: string | null;
+  nextActionDue?: string | null;
+}
+
+export interface ClientStageChangeInput {
+  newStage: ClientLifecycleStage;
+  reason?: string | null;
+  note?: string | null;
+  visibility?: ClientVisibility;
+  relatedUnitId?: string | null;
+  relatedContractRef?: string | null;
+}
+
+export function fetchProjectClientLifecycles(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ lifecycles: ClientLifecycleRecord[] }> {
+  return request<{ lifecycles: ClientLifecycleRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/client-lifecycles`,
+  );
+}
+
+export function fetchClientLifecycle(
+  session: ApiSession,
+  lifecycleId: string,
+): Promise<{ lifecycle: ClientLifecycleRecord; history: ClientStageHistoryRecord[] }> {
+  return request<{ lifecycle: ClientLifecycleRecord; history: ClientStageHistoryRecord[] }>(
+    session,
+    "GET",
+    `/client-lifecycles/${lifecycleId}`,
+  );
+}
+
+export function createClientLifecycle(
+  session: ApiSession,
+  projectId: string,
+  input: ClientLifecycleInput,
+): Promise<{ lifecycle: ClientLifecycleRecord }> {
+  return request<{ lifecycle: ClientLifecycleRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/client-lifecycles`,
+    input,
+  );
+}
+
+export function changeClientLifecycleStage(
+  session: ApiSession,
+  lifecycleId: string,
+  input: ClientStageChangeInput,
+): Promise<{ lifecycle: ClientLifecycleRecord; history: ClientStageHistoryRecord }> {
+  return request<{ lifecycle: ClientLifecycleRecord; history: ClientStageHistoryRecord }>(
+    session,
+    "POST",
+    `/client-lifecycles/${lifecycleId}/stage`,
+    input,
+  );
+}
+
+export interface ClientActionRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  stakeholderId: string;
+  lifecycleId: string | null;
+  type: ClientActionType;
+  title: string;
+  description: string | null;
+  dueDate: string | null;
+  status: ClientActionStatus;
+  visibility: ClientVisibility;
+  relatedEntityType: string | null;
+  relatedEntityId: string | null;
+  completedAt: string | null;
+  completedByUserId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string };
+  completedBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ClientActionInput {
+  stakeholderId: string;
+  lifecycleId?: string | null;
+  type?: ClientActionType;
+  title: string;
+  description?: string | null;
+  dueDate?: string | null;
+  visibility?: ClientVisibility;
+  relatedEntityType?: string | null;
+  relatedEntityId?: string | null;
+}
+
+export function fetchProjectClientActions(
+  session: ApiSession,
+  projectId: string,
+  filters: { stakeholderId?: string; status?: ClientActionStatus } = {},
+): Promise<{ actions: ClientActionRecord[] }> {
+  const params = new URLSearchParams();
+  if (filters.stakeholderId) params.set("stakeholderId", filters.stakeholderId);
+  if (filters.status) params.set("status", filters.status);
+  const query = params.toString();
+  return request<{ actions: ClientActionRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/client-actions${query ? `?${query}` : ""}`,
+  );
+}
+
+export function createClientAction(
+  session: ApiSession,
+  projectId: string,
+  input: ClientActionInput,
+): Promise<{ action: ClientActionRecord }> {
+  return request<{ action: ClientActionRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/client-actions`,
+    input,
+  );
+}
+
+export function updateClientAction(
+  session: ApiSession,
+  actionId: string,
+  input: Partial<ClientActionInput>,
+): Promise<{ action: ClientActionRecord }> {
+  return request<{ action: ClientActionRecord }>(
+    session,
+    "PATCH",
+    `/client-actions/${actionId}`,
+    input,
+  );
+}
+
+export function completeClientAction(
+  session: ApiSession,
+  actionId: string,
+): Promise<{ action: ClientActionRecord }> {
+  return request<{ action: ClientActionRecord }>(
+    session,
+    "POST",
+    `/client-actions/${actionId}/complete`,
+  );
+}
+
+export function setClientActionStatus(
+  session: ApiSession,
+  actionId: string,
+  status: ClientActionStatus,
+): Promise<{ action: ClientActionRecord }> {
+  return request<{ action: ClientActionRecord }>(
+    session,
+    "POST",
+    `/client-actions/${actionId}/status`,
+    { status },
+  );
+}
+
+export function deleteClientAction(session: ApiSession, actionId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/client-actions/${actionId}`);
+}
+
+export interface ClientCommunicationRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  stakeholderId: string;
+  lifecycleId: string | null;
+  category: ClientCommunicationCategory;
+  channel: ClientCommunicationChannel;
+  subject: string;
+  body: string;
+  status: ClientCommunicationStatus;
+  visibility: ClientVisibility;
+  requiresAcknowledgement: boolean;
+  acknowledgedAt: string | null;
+  acknowledgedByUserId: string | null;
+  supersedesCommunicationId: string | null;
+  originalCommitmentDate: string | null;
+  revisedCommitmentDate: string | null;
+  delayReason: DelayReasonCategory | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  sharedByUserId: string | null;
+  sharedAt: string | null;
+  revokedByUserId: string | null;
+  revokedAt: string | null;
+  externalRef: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string };
+  approvedBy: { id: string; name: string | null; email: string } | null;
+  sharedBy: { id: string; name: string | null; email: string } | null;
+  acknowledgedBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ClientCommunicationInput {
+  stakeholderId: string;
+  lifecycleId?: string | null;
+  category?: ClientCommunicationCategory;
+  channel?: ClientCommunicationChannel;
+  subject: string;
+  body: string;
+  visibility?: ClientVisibility;
+  requiresAcknowledgement?: boolean;
+  supersedesCommunicationId?: string | null;
+  originalCommitmentDate?: string | null;
+  revisedCommitmentDate?: string | null;
+  delayReason?: DelayReasonCategory | null;
+  externalRef?: string | null;
+}
+
+export function fetchProjectClientCommunications(
+  session: ApiSession,
+  projectId: string,
+  filters: {
+    stakeholderId?: string;
+    status?: ClientCommunicationStatus;
+    category?: ClientCommunicationCategory;
+  } = {},
+): Promise<{ communications: ClientCommunicationRecord[] }> {
+  const params = new URLSearchParams();
+  if (filters.stakeholderId) params.set("stakeholderId", filters.stakeholderId);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.category) params.set("category", filters.category);
+  const query = params.toString();
+  return request<{ communications: ClientCommunicationRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/client-communications${query ? `?${query}` : ""}`,
+  );
+}
+
+export function createClientCommunication(
+  session: ApiSession,
+  projectId: string,
+  input: ClientCommunicationInput,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/client-communications`,
+    input,
+  );
+}
+
+export function updateClientCommunication(
+  session: ApiSession,
+  communicationId: string,
+  input: Partial<ClientCommunicationInput>,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "PATCH",
+    `/client-communications/${communicationId}`,
+    input,
+  );
+}
+
+export function submitClientCommunication(
+  session: ApiSession,
+  communicationId: string,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "POST",
+    `/client-communications/${communicationId}/submit`,
+  );
+}
+
+export function approveClientCommunication(
+  session: ApiSession,
+  communicationId: string,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "POST",
+    `/client-communications/${communicationId}/approve`,
+  );
+}
+
+export function shareClientCommunication(
+  session: ApiSession,
+  communicationId: string,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "POST",
+    `/client-communications/${communicationId}/share`,
+  );
+}
+
+export function revokeClientCommunication(
+  session: ApiSession,
+  communicationId: string,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "POST",
+    `/client-communications/${communicationId}/revoke`,
+  );
+}
+
+export function deleteClientCommunication(
+  session: ApiSession,
+  communicationId: string,
+): Promise<void> {
+  return request<void>(session, "DELETE", `/client-communications/${communicationId}`);
+}
+
+export interface DocumentRequestRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  stakeholderId: string;
+  lifecycleId: string | null;
+  documentId: string | null;
+  title: string;
+  description: string | null;
+  category: DocumentCategory | null;
+  status: DocumentRequestStatus;
+  dueDate: string | null;
+  requestedByUserId: string | null;
+  respondedByUserId: string | null;
+  respondedAt: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string };
+  document: {
+    id: string;
+    title: string;
+    category: DocumentCategory;
+    status: DocumentStatus;
+  } | null;
+}
+
+export interface DocumentRequestInput {
+  stakeholderId: string;
+  lifecycleId?: string | null;
+  title: string;
+  description?: string | null;
+  category?: DocumentCategory | null;
+  dueDate?: string | null;
+}
+
+export function fetchProjectDocumentRequests(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ requests: DocumentRequestRecord[] }> {
+  return request<{ requests: DocumentRequestRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/document-requests`,
+  );
+}
+
+export function createDocumentRequest(
+  session: ApiSession,
+  projectId: string,
+  input: DocumentRequestInput,
+): Promise<{ request: DocumentRequestRecord }> {
+  return request<{ request: DocumentRequestRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/document-requests`,
+    input,
+  );
+}
+
+export function updateDocumentRequest(
+  session: ApiSession,
+  requestId: string,
+  input: Partial<DocumentRequestInput>,
+): Promise<{ request: DocumentRequestRecord }> {
+  return request<{ request: DocumentRequestRecord }>(
+    session,
+    "PATCH",
+    `/document-requests/${requestId}`,
+    input,
+  );
+}
+
+export function reviewDocumentRequest(
+  session: ApiSession,
+  requestId: string,
+  input: {
+    status: Extract<DocumentRequestStatus, "UNDER_REVIEW" | "ACCEPTED" | "REJECTED" | "CANCELLED">;
+    reviewNote?: string | null;
+  },
+): Promise<{ request: DocumentRequestRecord }> {
+  return request<{ request: DocumentRequestRecord }>(
+    session,
+    "POST",
+    `/document-requests/${requestId}/review`,
+    input,
+  );
+}
+
+export function deleteDocumentRequest(session: ApiSession, requestId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/document-requests/${requestId}`);
+}
+
+export interface ClientDecisionRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  stakeholderId: string;
+  lifecycleId: string | null;
+  variationId: string | null;
+  title: string;
+  description: string | null;
+  type: ClientDecisionType;
+  status: ClientDecisionStatus;
+  visibility: ClientVisibility;
+  costImpact: string | null;
+  scheduleImpactDays: number | null;
+  expiresAt: string | null;
+  respondedAt: string | null;
+  respondedByUserId: string | null;
+  decisionNote: string | null;
+  acknowledgedAt: string | null;
+  acknowledgedByUserId: string | null;
+  approvedByUserId: string | null;
+  approvedAt: string | null;
+  sharedAt: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string };
+  variation: { id: string; title: string; status: VariationStatus } | null;
+}
+
+export interface ClientDecisionInput {
+  stakeholderId: string;
+  lifecycleId?: string | null;
+  title: string;
+  description?: string | null;
+  type?: ClientDecisionType;
+  variationId?: string | null;
+  costImpact?: number | null;
+  scheduleImpactDays?: number | null;
+  expiresAt?: string | null;
+}
+
+export function fetchProjectClientDecisions(
+  session: ApiSession,
+  projectId: string,
+  filters: { stakeholderId?: string; status?: ClientDecisionStatus } = {},
+): Promise<{ decisions: ClientDecisionRecord[] }> {
+  const params = new URLSearchParams();
+  if (filters.stakeholderId) params.set("stakeholderId", filters.stakeholderId);
+  if (filters.status) params.set("status", filters.status);
+  const query = params.toString();
+  return request<{ decisions: ClientDecisionRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/client-decisions${query ? `?${query}` : ""}`,
+  );
+}
+
+export function createClientDecision(
+  session: ApiSession,
+  projectId: string,
+  input: ClientDecisionInput,
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/client-decisions`,
+    input,
+  );
+}
+
+export function updateClientDecision(
+  session: ApiSession,
+  decisionId: string,
+  input: Partial<ClientDecisionInput>,
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "PATCH",
+    `/client-decisions/${decisionId}`,
+    input,
+  );
+}
+
+export function publishClientDecision(
+  session: ApiSession,
+  decisionId: string,
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "POST",
+    `/client-decisions/${decisionId}/publish`,
+    {},
+  );
+}
+
+export function withdrawClientDecision(
+  session: ApiSession,
+  decisionId: string,
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "POST",
+    `/client-decisions/${decisionId}/withdraw`,
+  );
+}
+
+export function approveClientDecision(
+  session: ApiSession,
+  decisionId: string,
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "POST",
+    `/client-decisions/${decisionId}/approve`,
+  );
+}
+
+export function deleteClientDecision(session: ApiSession, decisionId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/client-decisions/${decisionId}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Client issues                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -1964,6 +2587,550 @@ export function deleteHandoverItem(session: ApiSession, handoverItemId: string):
 }
 
 /* ------------------------------------------------------------------ */
+/* Enquiries, site visits, reservations, allocations, checklist        */
+/* ------------------------------------------------------------------ */
+
+/** A prospect, before they are a purchaser. */
+export interface ClientEnquiryRecord {
+  id: string;
+  organisationId: string;
+  projectId: string | null;
+  stakeholderId: string | null;
+  source: EnquirySource;
+  referralName: string | null;
+  clientType: EnquiryClientType;
+  intendedUse: EnquiryIntendedUse;
+  profile: EnquiryProfile;
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  preferredLocation: string | null;
+  preferredProperty: string | null;
+  budgetMinAmount: string | null;
+  budgetMaxAmount: string | null;
+  currency: string;
+  paymentPreference: string | null;
+  approvedMaterials: string | null;
+  assignedToUserId: string | null;
+  followUpOwnerUserId: string | null;
+  followUpDate: string | null;
+  nextAction: string | null;
+  notes: string | null;
+  status: EnquiryStatus;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null } | null;
+  stakeholder: { id: string; name: string; email: string } | null;
+  assignedTo: { id: string; name: string | null; email: string } | null;
+  followUpOwner: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ClientEnquiryInput {
+  projectId?: string | null;
+  stakeholderId?: string | null;
+  source?: EnquirySource;
+  referralName?: string | null;
+  clientType?: EnquiryClientType;
+  intendedUse?: EnquiryIntendedUse;
+  profile?: EnquiryProfile;
+  contactName?: string;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  preferredLocation?: string | null;
+  preferredProperty?: string | null;
+  budgetMinAmount?: number | null;
+  budgetMaxAmount?: number | null;
+  currency?: string;
+  paymentPreference?: string | null;
+  approvedMaterials?: string | null;
+  assignedToUserId?: string | null;
+  followUpOwnerUserId?: string | null;
+  followUpDate?: string | null;
+  nextAction?: string | null;
+  notes?: string | null;
+  status?: EnquiryStatus;
+}
+
+export function fetchProjectClientEnquiries(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ enquiries: ClientEnquiryRecord[] }> {
+  return request<{ enquiries: ClientEnquiryRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/client-enquiries`,
+  );
+}
+
+export function createClientEnquiry(
+  session: ApiSession,
+  input: ClientEnquiryInput & { contactName: string },
+): Promise<{ enquiry: ClientEnquiryRecord }> {
+  return request<{ enquiry: ClientEnquiryRecord }>(session, "POST", "/client-enquiries", input);
+}
+
+export function updateClientEnquiry(
+  session: ApiSession,
+  enquiryId: string,
+  input: ClientEnquiryInput,
+): Promise<{ enquiry: ClientEnquiryRecord }> {
+  return request<{ enquiry: ClientEnquiryRecord }>(
+    session,
+    "PATCH",
+    `/client-enquiries/${enquiryId}`,
+    input,
+  );
+}
+
+export function setClientEnquiryStatus(
+  session: ApiSession,
+  enquiryId: string,
+  input: { status: EnquiryStatus; stakeholderId?: string | null },
+): Promise<{ enquiry: ClientEnquiryRecord }> {
+  return request<{ enquiry: ClientEnquiryRecord }>(
+    session,
+    "POST",
+    `/client-enquiries/${enquiryId}/status`,
+    input,
+  );
+}
+
+export function deleteClientEnquiry(session: ApiSession, enquiryId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/client-enquiries/${enquiryId}`);
+}
+
+/** An in-person or remote viewing of a project, unit, or plot. */
+export interface SiteVisitRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  enquiryId: string | null;
+  stakeholderId: string | null;
+  lifecycleId: string | null;
+  unitId: string | null;
+  buildingId: string | null;
+  projectPhaseId: string | null;
+  plotReference: string | null;
+  type: SiteVisitType;
+  status: SiteVisitStatus;
+  requestedDate: string | null;
+  confirmedDate: string | null;
+  attendees: string | null;
+  assignedToUserId: string | null;
+  meetingLink: string | null;
+  clientQuestions: string | null;
+  followUpAction: string | null;
+  outcome: string | null;
+  nextStage: ClientLifecycleStage | null;
+  notes: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string } | null;
+  unit: { id: string; name: string; unitType: UnitType } | null;
+  building: { id: string; name: string; code: string | null } | null;
+  phase: { id: string; name: string; code: string | null } | null;
+  assignedTo: { id: string; name: string | null; email: string } | null;
+}
+
+export interface SiteVisitInput {
+  stakeholderId?: string | null;
+  enquiryId?: string | null;
+  lifecycleId?: string | null;
+  unitId?: string | null;
+  buildingId?: string | null;
+  projectPhaseId?: string | null;
+  plotReference?: string | null;
+  type?: SiteVisitType;
+  requestedDate?: string | null;
+  confirmedDate?: string | null;
+  attendees?: string | null;
+  assignedToUserId?: string | null;
+  meetingLink?: string | null;
+  clientQuestions?: string | null;
+  followUpAction?: string | null;
+  outcome?: string | null;
+  nextStage?: ClientLifecycleStage | null;
+  notes?: string | null;
+}
+
+export function fetchProjectSiteVisits(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ siteVisits: SiteVisitRecord[] }> {
+  return request<{ siteVisits: SiteVisitRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/site-visits`,
+  );
+}
+
+export function createSiteVisit(
+  session: ApiSession,
+  projectId: string,
+  input: SiteVisitInput,
+): Promise<{ siteVisit: SiteVisitRecord }> {
+  return request<{ siteVisit: SiteVisitRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/site-visits`,
+    input,
+  );
+}
+
+export function updateSiteVisit(
+  session: ApiSession,
+  visitId: string,
+  input: SiteVisitInput,
+): Promise<{ siteVisit: SiteVisitRecord }> {
+  return request<{ siteVisit: SiteVisitRecord }>(
+    session,
+    "PATCH",
+    `/site-visits/${visitId}`,
+    input,
+  );
+}
+
+export function setSiteVisitStatus(
+  session: ApiSession,
+  visitId: string,
+  input: {
+    status: SiteVisitStatus;
+    confirmedDate?: string | null;
+    meetingLink?: string | null;
+    outcome?: string | null;
+    clientQuestions?: string | null;
+    followUpAction?: string | null;
+    nextStage?: ClientLifecycleStage | null;
+  },
+): Promise<{ siteVisit: SiteVisitRecord }> {
+  return request<{ siteVisit: SiteVisitRecord }>(
+    session,
+    "POST",
+    `/site-visits/${visitId}/status`,
+    input,
+  );
+}
+
+export function deleteSiteVisit(session: ApiSession, visitId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/site-visits/${visitId}`);
+}
+
+/** A time-limited hold on a unit or plot, ahead of an allocation. */
+export interface ReservationRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  enquiryId: string | null;
+  stakeholderId: string;
+  lifecycleId: string | null;
+  unitId: string | null;
+  reservationDate: string | null;
+  expiresAt: string | null;
+  reservationAmount: string | null;
+  approvedPrice: string | null;
+  currency: string;
+  paymentPlan: string | null;
+  finishSpecification: string | null;
+  status: ReservationStatus;
+  clientVisible: boolean;
+  cancellationReason: string | null;
+  refundStatus: RefundStatus;
+  overrideNote: string | null;
+  overrideByUserId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string };
+  unit: { id: string; name: string; unitType: UnitType } | null;
+  overrideBy: { id: string; name: string | null; email: string } | null;
+}
+
+export interface ReservationInput {
+  stakeholderId?: string;
+  enquiryId?: string | null;
+  lifecycleId?: string | null;
+  unitId?: string | null;
+  reservationDate?: string | null;
+  expiresAt?: string | null;
+  reservationAmount?: number | null;
+  approvedPrice?: number | null;
+  currency?: string;
+  paymentPlan?: string | null;
+  finishSpecification?: string | null;
+  clientVisible?: boolean;
+}
+
+export function fetchProjectReservations(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ reservations: ReservationRecord[] }> {
+  return request<{ reservations: ReservationRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/reservations`,
+  );
+}
+
+export function createReservation(
+  session: ApiSession,
+  projectId: string,
+  input: ReservationInput & { stakeholderId: string },
+): Promise<{ reservation: ReservationRecord }> {
+  return request<{ reservation: ReservationRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/reservations`,
+    input,
+  );
+}
+
+export function updateReservation(
+  session: ApiSession,
+  reservationId: string,
+  input: ReservationInput,
+): Promise<{ reservation: ReservationRecord }> {
+  return request<{ reservation: ReservationRecord }>(
+    session,
+    "PATCH",
+    `/reservations/${reservationId}`,
+    input,
+  );
+}
+
+export function setReservationStatus(
+  session: ApiSession,
+  reservationId: string,
+  input: {
+    status: ReservationStatus;
+    cancellationReason?: string | null;
+    refundStatus?: RefundStatus;
+    override?: boolean;
+    overrideNote?: string | null;
+  },
+): Promise<{ reservation: ReservationRecord }> {
+  return request<{ reservation: ReservationRecord }>(
+    session,
+    "POST",
+    `/reservations/${reservationId}/status`,
+    input,
+  );
+}
+
+export function deleteReservation(session: ApiSession, reservationId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/reservations/${reservationId}`);
+}
+
+/** The organisation's formal assignment of a unit or plot to a client. */
+export interface AllocationRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  enquiryId: string | null;
+  stakeholderId: string;
+  lifecycleId: string | null;
+  unitId: string | null;
+  reservationId: string | null;
+  allocationLetterDocumentId: string | null;
+  allocatedOn: string | null;
+  status: AllocationStatus;
+  clientVisible: boolean;
+  notes: string | null;
+  issuedAt: string | null;
+  issuedByUserId: string | null;
+  acceptedAt: string | null;
+  acceptedByUserId: string | null;
+  cancelledAt: string | null;
+  cancelledByUserId: string | null;
+  cancellationReason: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string };
+  unit: { id: string; name: string; unitType: UnitType } | null;
+  reservation: { id: string; status: ReservationStatus } | null;
+}
+
+export interface AllocationInput {
+  stakeholderId?: string;
+  enquiryId?: string | null;
+  lifecycleId?: string | null;
+  unitId?: string | null;
+  reservationId?: string | null;
+  allocationLetterDocumentId?: string | null;
+  allocatedOn?: string | null;
+  clientVisible?: boolean;
+  notes?: string | null;
+}
+
+export function fetchProjectAllocations(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ allocations: AllocationRecord[] }> {
+  return request<{ allocations: AllocationRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/allocations`,
+  );
+}
+
+export function createAllocation(
+  session: ApiSession,
+  projectId: string,
+  input: AllocationInput & { stakeholderId: string },
+): Promise<{ allocation: AllocationRecord }> {
+  return request<{ allocation: AllocationRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/allocations`,
+    input,
+  );
+}
+
+export function updateAllocation(
+  session: ApiSession,
+  allocationId: string,
+  input: AllocationInput,
+): Promise<{ allocation: AllocationRecord }> {
+  return request<{ allocation: AllocationRecord }>(
+    session,
+    "PATCH",
+    `/allocations/${allocationId}`,
+    input,
+  );
+}
+
+export function setAllocationStatus(
+  session: ApiSession,
+  allocationId: string,
+  input: { status: AllocationStatus; cancellationReason?: string | null },
+): Promise<{ allocation: AllocationRecord }> {
+  return request<{ allocation: AllocationRecord }>(
+    session,
+    "POST",
+    `/allocations/${allocationId}/status`,
+    input,
+  );
+}
+
+export function deleteAllocation(session: ApiSession, allocationId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/allocations/${allocationId}`);
+}
+
+/** A checklist row over the document register: what is still outstanding. */
+export interface TransactionDocumentRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  stakeholderId: string | null;
+  lifecycleId: string | null;
+  reservationId: string | null;
+  allocationId: string | null;
+  documentId: string | null;
+  type: TransactionDocumentType;
+  group: TransactionDocumentGroup;
+  title: string;
+  status: TransactionDocumentStatus;
+  clientVisible: boolean;
+  dueDate: string | null;
+  requestedAt: string | null;
+  requestedByUserId: string | null;
+  receivedAt: string | null;
+  reviewedAt: string | null;
+  reviewedByUserId: string | null;
+  approvedAt: string | null;
+  approvedByUserId: string | null;
+  acknowledgedAt: string | null;
+  acknowledgedByUserId: string | null;
+  rejectedReason: string | null;
+  waivedReason: string | null;
+  notes: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  project: { id: string; name: string; code: string | null };
+  stakeholder: { id: string; name: string; email: string } | null;
+  reservation: { id: string; status: ReservationStatus } | null;
+  allocation: { id: string; status: AllocationStatus } | null;
+  document: { id: string; title: string; status: DocumentStatus } | null;
+}
+
+export interface TransactionDocumentInput {
+  stakeholderId?: string | null;
+  lifecycleId?: string | null;
+  reservationId?: string | null;
+  allocationId?: string | null;
+  documentId?: string | null;
+  type?: TransactionDocumentType;
+  group?: TransactionDocumentGroup;
+  title?: string;
+  clientVisible?: boolean;
+  dueDate?: string | null;
+  notes?: string | null;
+}
+
+export function fetchProjectTransactionDocuments(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ documents: TransactionDocumentRecord[] }> {
+  return request<{ documents: TransactionDocumentRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/transaction-documents`,
+  );
+}
+
+export function createTransactionDocument(
+  session: ApiSession,
+  projectId: string,
+  input: TransactionDocumentInput & { title: string },
+): Promise<{ transactionDocument: TransactionDocumentRecord }> {
+  return request<{ transactionDocument: TransactionDocumentRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/transaction-documents`,
+    input,
+  );
+}
+
+export function updateTransactionDocument(
+  session: ApiSession,
+  transactionDocumentId: string,
+  input: TransactionDocumentInput,
+): Promise<{ transactionDocument: TransactionDocumentRecord }> {
+  return request<{ transactionDocument: TransactionDocumentRecord }>(
+    session,
+    "PATCH",
+    `/transaction-documents/${transactionDocumentId}`,
+    input,
+  );
+}
+
+export function setTransactionDocumentStatus(
+  session: ApiSession,
+  transactionDocumentId: string,
+  input: { status: TransactionDocumentStatus; reason?: string | null },
+): Promise<{ transactionDocument: TransactionDocumentRecord }> {
+  return request<{ transactionDocument: TransactionDocumentRecord }>(
+    session,
+    "POST",
+    `/transaction-documents/${transactionDocumentId}/status`,
+    input,
+  );
+}
+
+export function deleteTransactionDocument(
+  session: ApiSession,
+  transactionDocumentId: string,
+): Promise<void> {
+  return request<void>(session, "DELETE", `/transaction-documents/${transactionDocumentId}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Client portal                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -2022,6 +3189,22 @@ export interface PortalDocumentRecord {
 /** A project as the client sees it: their relationship plus the shared records. */
 export interface PortalProjectView {
   portal: PortalProjectRecord;
+  /**
+   * Where the relationship stands, from the client's side: the current stage,
+   * when it last moved, their unit, and the stage changes the organisation
+   * chose to share. `null` until a lifecycle has been opened for the
+   * relationship.
+   */
+  lifecycle: {
+    currentStage: ClientLifecycleStage;
+    stageChangedAt: string;
+    unit: { id: string; name: string } | null;
+    stageHistory: ClientStageHistoryRecord[];
+  } | null;
+  actions: ClientActionRecord[];
+  communications: ClientCommunicationRecord[];
+  documentRequests: DocumentRequestRecord[];
+  decisions: ClientDecisionRecord[];
   siteUpdates: SiteUpdateRecord[];
   reports: ReportRecord[];
   ledger: PortalLedger;
@@ -2029,6 +3212,16 @@ export interface PortalProjectView {
   inspections: InspectionRecord[];
   handover: HandoverResponse;
   documents: PortalDocumentRecord[];
+  /**
+   * The commercial position from the client's side: their own reservations and
+   * allocations (a draft or an unshared row never appears) and the checklist
+   * rows the organisation chose to share, with a small outstanding/approved
+   * summary.
+   */
+  reservations: ReservationRecord[];
+  allocations: AllocationRecord[];
+  transactionDocuments: TransactionDocumentRecord[];
+  transactionChecklist: TransactionChecklistSummary;
 }
 
 export function fetchPortalProjects(
@@ -2042,6 +3235,130 @@ export function fetchPortalProject(
   projectId: string,
 ): Promise<PortalProjectView> {
   return request<PortalProjectView>(session, "GET", `/portal/projects/${projectId}`);
+}
+
+/** A notification record for the signed-in client: the source of truth, read or not. */
+export interface ClientNotificationRecord {
+  id: string;
+  organisationId: string;
+  recipientUserId: string;
+  projectId: string | null;
+  unitId: string | null;
+  lifecycleId: string | null;
+  communicationId: string | null;
+  actionId: string | null;
+  type: ClientNotificationType;
+  title: string;
+  body: string | null;
+  readAt: string | null;
+  deliveryState: string;
+  createdAt: string;
+  project: { id: string; name: string } | null;
+}
+
+export function fetchPortalNotifications(
+  session: ApiSession,
+  options: { unreadOnly?: boolean } = {},
+): Promise<{ notifications: ClientNotificationRecord[]; unreadCount: number }> {
+  const query = options.unreadOnly ? "?unreadOnly=true" : "";
+  return request<{ notifications: ClientNotificationRecord[]; unreadCount: number }>(
+    session,
+    "GET",
+    `/portal/notifications${query}`,
+  );
+}
+
+export function markPortalNotificationRead(
+  session: ApiSession,
+  notificationId: string,
+): Promise<{ notification: ClientNotificationRecord }> {
+  return request<{ notification: ClientNotificationRecord }>(
+    session,
+    "POST",
+    `/portal/notifications/${notificationId}/read`,
+  );
+}
+
+export function markAllPortalNotificationsRead(session: ApiSession): Promise<{ updated: number }> {
+  return request<{ updated: number }>(session, "POST", "/portal/notifications/read-all");
+}
+
+/* The actions a client may take on their own records, through the portal. */
+
+export function completePortalAction(
+  session: ApiSession,
+  projectId: string,
+  actionId: string,
+): Promise<{ action: ClientActionRecord }> {
+  return request<{ action: ClientActionRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/actions/${actionId}/complete`,
+  );
+}
+
+export function acknowledgePortalCommunication(
+  session: ApiSession,
+  projectId: string,
+  communicationId: string,
+): Promise<{ communication: ClientCommunicationRecord }> {
+  return request<{ communication: ClientCommunicationRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/communications/${communicationId}/acknowledge`,
+  );
+}
+
+export function respondToPortalDecision(
+  session: ApiSession,
+  projectId: string,
+  decisionId: string,
+  input: { response: Extract<ClientDecisionStatus, "APPROVED" | "REJECTED">; note?: string | null },
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/decisions/${decisionId}/respond`,
+    input,
+  );
+}
+
+export function submitPortalDocumentRequest(
+  session: ApiSession,
+  projectId: string,
+  requestId: string,
+): Promise<{ request: DocumentRequestRecord }> {
+  return request<{ request: DocumentRequestRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/document-requests/${requestId}/submit`,
+  );
+}
+
+/** The client acknowledges the revised cost and schedule of a decision they answered. */
+export function acknowledgePortalDecision(
+  session: ApiSession,
+  projectId: string,
+  decisionId: string,
+): Promise<{ decision: ClientDecisionRecord }> {
+  return request<{ decision: ClientDecisionRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/decisions/${decisionId}/acknowledge`,
+  );
+}
+
+/** The client acknowledges an approved, shared transaction-checklist row. */
+export function acknowledgePortalTransactionDocument(
+  session: ApiSession,
+  projectId: string,
+  transactionDocumentId: string,
+): Promise<{ transactionDocument: TransactionDocumentRecord }> {
+  return request<{ transactionDocument: TransactionDocumentRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/transaction-documents/${transactionDocumentId}/acknowledge`,
+  );
 }
 
 export function fetchPortalDocumentDownloadUrl(

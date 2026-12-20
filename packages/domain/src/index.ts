@@ -252,3 +252,198 @@ export type {
 
 export { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "./audit";
 export type { AuditAction, AuditEntityType } from "./audit";
+
+export { CLIENT_VISIBILITIES, isClientVisibility } from "./client-visibility";
+export type { ClientVisibility } from "./client-visibility";
+
+export {
+  CLIENT_LIFECYCLE_STAGES,
+  TERMINAL_CLIENT_LIFECYCLE_STAGES,
+  isClientLifecycleStage,
+  isTerminalClientLifecycleStage,
+  canTransitionClientStage,
+  assertClientStageTransition,
+} from "./client-lifecycle";
+export type { ClientLifecycleStage } from "./client-lifecycle";
+
+export {
+  CLIENT_ACTION_TYPES,
+  CLIENT_ACTION_STATUSES,
+  isClientActionType,
+  isClientActionStatus,
+  isClientActionOpen,
+  assertClientActionCompletable,
+  assertClientActionCancellable,
+  clientVisibleActions,
+  openClientActions,
+} from "./client-action";
+export type { ClientActionType, ClientActionStatus } from "./client-action";
+
+export {
+  CLIENT_COMMUNICATION_CATEGORIES,
+  CLIENT_COMMUNICATION_CHANNELS,
+  CLIENT_COMMUNICATION_STATUSES,
+  DELAY_REASON_CATEGORIES,
+  isClientCommunicationCategory,
+  isClientCommunicationChannel,
+  isClientCommunicationStatus,
+  isDelayReasonCategory,
+  assertClientCommunicationEditable,
+  assertClientCommunicationSubmittable,
+  assertClientCommunicationApprovable,
+  assertClientCommunicationShareable,
+  assertClientCommunicationRevocable,
+  assertClientCommunicationAcknowledgeable,
+  assertDelayNoticeDetails,
+  clientVisibleCommunications,
+} from "./client-communication";
+export type {
+  ClientCommunicationCategory,
+  ClientCommunicationChannel,
+  ClientCommunicationStatus,
+  DelayReasonCategory,
+  DelayNoticeDetails,
+} from "./client-communication";
+
+export {
+  CLIENT_NOTIFICATION_TYPES,
+  NOTIFICATION_DELIVERY_STATES,
+  isClientNotificationType,
+  isNotificationDeliveryState,
+  isNotificationUnread,
+  countUnreadNotifications,
+} from "./client-notification";
+export type { ClientNotificationType, NotificationDeliveryState } from "./client-notification";
+
+export {
+  DOCUMENT_REQUEST_STATUSES,
+  isDocumentRequestStatus,
+  canTransitionDocumentRequest,
+  assertDocumentRequestTransition,
+  isDocumentRequestOpen,
+} from "./document-request";
+export type { DocumentRequestStatus } from "./document-request";
+
+export {
+  CLIENT_DECISION_TYPES,
+  CLIENT_DECISION_STATUSES,
+  isClientDecisionType,
+  isClientDecisionStatus,
+  assertClientDecisionEditable,
+  assertClientDecisionPublishable,
+  assertClientDecisionWithdrawable,
+  assertClientDecisionRespondable,
+  assertClientDecisionAcknowledgeable,
+  isClientDecisionExpired,
+  clientVisibleDecisions,
+} from "./client-decision";
+export type { ClientDecisionType, ClientDecisionStatus } from "./client-decision";
+
+export {
+  ENQUIRY_SOURCES,
+  ENQUIRY_CLIENT_TYPES,
+  ENQUIRY_INTENDED_USES,
+  ENQUIRY_PROFILES,
+  ENQUIRY_STATUSES,
+  OPEN_ENQUIRY_STATUSES,
+  TERMINAL_ENQUIRY_STATUSES,
+  isEnquirySource,
+  isEnquiryClientType,
+  isEnquiryIntendedUse,
+  isEnquiryProfile,
+  isEnquiryStatus,
+  isEnquiryOpen,
+  isTerminalEnquiryStatus,
+  canTransitionEnquiryStatus,
+  assertEnquiryStatusTransition,
+  assertEnquiryDetails,
+  assertEnquiryConvertible,
+} from "./enquiry";
+export type {
+  EnquirySource,
+  EnquiryClientType,
+  EnquiryIntendedUse,
+  EnquiryProfile,
+  EnquiryStatus,
+  EnquiryDetails,
+} from "./enquiry";
+
+export {
+  SITE_VISIT_TYPES,
+  SITE_VISIT_STATUSES,
+  SETTLED_SITE_VISIT_STATUSES,
+  isSiteVisitType,
+  isSiteVisitStatus,
+  isSiteVisitSettled,
+  canTransitionSiteVisitStatus,
+  assertSiteVisitStatusTransition,
+  assertSiteVisitSchedulable,
+  assertSiteVisitCompletable,
+  assertSiteVisitCancellable,
+  assertSiteVisitDetails,
+} from "./site-visit";
+export type { SiteVisitType, SiteVisitStatus, SiteVisitDetails } from "./site-visit";
+
+export {
+  RESERVATION_STATUSES,
+  REFUND_STATUSES,
+  TERMINAL_RESERVATION_STATUSES,
+  isReservationStatus,
+  isRefundStatus,
+  isReservationActive,
+  isTerminalReservationStatus,
+  canTransitionReservationStatus,
+  assertReservationStatusTransition,
+  assertReservationActivatable,
+  assertReservationCancellable,
+  assertReservationConvertible,
+  assertReservationDetails,
+  isReservationExpired,
+  assertNoConflictingReservation,
+  clientVisibleReservations,
+} from "./reservation";
+export type {
+  ReservationStatus,
+  RefundStatus,
+  ReservationDetails,
+  ReservationConflictCandidate,
+  ExistingReservationLike,
+} from "./reservation";
+
+export {
+  ALLOCATION_STATUSES,
+  TERMINAL_ALLOCATION_STATUSES,
+  isAllocationStatus,
+  isTerminalAllocationStatus,
+  canTransitionAllocationStatus,
+  assertAllocationStatusTransition,
+  assertAllocationIssuable,
+  assertAllocationAcceptable,
+  assertAllocationCancellable,
+  allocationBasis,
+} from "./allocation";
+export type { AllocationStatus, AllocationBasis } from "./allocation";
+
+export {
+  TRANSACTION_DOCUMENT_TYPES,
+  TRANSACTION_DOCUMENT_STATUSES,
+  TRANSACTION_DOCUMENT_GROUPS,
+  isTransactionDocumentType,
+  isTransactionDocumentStatus,
+  isTransactionDocumentGroup,
+  isTransactionDocumentSettled,
+  isTransactionDocumentOutstanding,
+  canTransitionTransactionDocumentStatus,
+  assertTransactionDocumentStatusTransition,
+  assertTransactionDocumentAcknowledgeable,
+  clientVisibleTransactionDocuments,
+  groupTransactionDocuments,
+  summariseTransactionChecklist,
+} from "./transaction-document";
+export type {
+  TransactionDocumentType,
+  TransactionDocumentStatus,
+  TransactionDocumentGroup,
+  TransactionDocumentSection,
+  TransactionChecklistSummary,
+} from "./transaction-document";

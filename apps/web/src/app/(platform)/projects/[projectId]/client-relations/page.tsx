@@ -16,33 +16,94 @@ import {
 import { AccessNotice } from "@/components/access-notice";
 import { PageHeader } from "@/components/page-header";
 import {
+  AllocationStatusBadge,
+  ClientActionStatusBadge,
+  ClientCommunicationStatusBadge,
+  ClientDecisionStatusBadge,
+  ClientStageBadge,
+  DocumentRequestStatusBadge,
+  EnquiryStatusBadge,
   HandoverStatusBadge,
   InspectionStatusBadge,
   IssueStatusBadge,
+  ReservationStatusBadge,
+  SiteVisitStatusBadge,
+  TransactionDocumentGroupBadge,
+  TransactionDocumentStatusBadge,
 } from "@/components/live-status";
 import {
   fetchProject,
+  fetchProjectAllocations,
+  fetchProjectClientActions,
+  fetchProjectClientCommunications,
+  fetchProjectClientDecisions,
+  fetchProjectClientEnquiries,
+  fetchProjectClientLifecycles,
+  fetchProjectDocumentRequests,
   fetchProjectHandover,
   fetchProjectInspections,
   fetchProjectIssues,
+  fetchProjectReservations,
+  fetchProjectSiteVisits,
   fetchProjectStructure,
+  fetchProjectTransactionDocuments,
   fetchStakeholders,
   isApiError,
 } from "@/lib/api";
 import { webEnv } from "@/lib/env";
-import { formatDate, formatNumber } from "@/lib/format";
-import { CLIENT_ISSUE_CATEGORY_LABELS, INSPECTION_TYPE_LABELS } from "@/lib/labels";
+import { formatCurrencyFull, formatDate, formatNumber } from "@/lib/format";
+import {
+  CLIENT_ACTION_TYPE_LABELS,
+  CLIENT_COMMUNICATION_CATEGORY_LABELS,
+  CLIENT_DECISION_TYPE_LABELS,
+  CLIENT_ISSUE_CATEGORY_LABELS,
+  DELAY_REASON_LABELS,
+  ENQUIRY_CLIENT_TYPE_LABELS,
+  ENQUIRY_PROFILE_LABELS,
+  ENQUIRY_SOURCE_LABELS,
+  INSPECTION_TYPE_LABELS,
+  RESERVATION_STATUS_LABELS,
+  SITE_VISIT_TYPE_LABELS,
+  TRANSACTION_DOCUMENT_TYPE_LABELS,
+} from "@/lib/labels";
 import { hasPermission, requireLiveSession } from "@/lib/session";
 import {
+  CreateClientActionForm,
+  ClientActionControls,
+  CreateClientDecisionForm,
+  CreateDocumentRequestForm,
+  ChangeStageForm,
+  CommunicationWorkflow,
+  DecisionWorkflow,
+  DraftCommunicationForm,
+  OpenLifecycleForm,
+  ReviewDocumentRequestForm,
+} from "../../../_live/client-engagement-forms";
+import {
   AddHandoverStepForm,
+  AddTransactionDocumentForm,
+  CreateAllocationForm,
+  CreateReservationForm,
+  DeleteAllocationButton,
+  DeleteEnquiryButton,
   DeleteHandoverStepButton,
   DeleteInspectionButton,
   DeleteIssueButton,
+  DeleteReservationButton,
+  DeleteSiteVisitButton,
+  DeleteTransactionDocumentButton,
   RaiseIssueForm,
+  RecordEnquiryForm,
+  RecordSiteVisitForm,
   RespondToIssueForm,
   ScheduleInspectionForm,
+  UpdateAllocationStatusForm,
+  UpdateEnquiryStatusForm,
   UpdateHandoverStepForm,
   UpdateInspectionForm,
+  UpdateReservationStatusForm,
+  UpdateSiteVisitForm,
+  UpdateTransactionDocumentStatusForm,
 } from "../../../_live/client-relations-forms";
 import type { UnitOption } from "../../../_live/client-relations-forms";
 
@@ -88,11 +149,36 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
     throw error;
   });
 
-  const [{ stakeholders }, { issues }, { inspections }, handover] = await Promise.all([
+  const [
+    { stakeholders },
+    { issues },
+    { inspections },
+    handover,
+    { lifecycles },
+    { actions },
+    { communications },
+    { requests: documentRequests },
+    { decisions },
+    { enquiries },
+    { siteVisits },
+    { reservations },
+    { allocations },
+    { documents: transactionDocuments },
+  ] = await Promise.all([
     fetchStakeholders(session, projectId),
     fetchProjectIssues(session, projectId),
     fetchProjectInspections(session, projectId),
     fetchProjectHandover(session, projectId),
+    fetchProjectClientLifecycles(session, projectId),
+    fetchProjectClientActions(session, projectId),
+    fetchProjectClientCommunications(session, projectId),
+    fetchProjectDocumentRequests(session, projectId),
+    fetchProjectClientDecisions(session, projectId),
+    fetchProjectClientEnquiries(session, projectId),
+    fetchProjectSiteVisits(session, projectId),
+    fetchProjectReservations(session, projectId),
+    fetchProjectAllocations(session, projectId),
+    fetchProjectTransactionDocuments(session, projectId),
   ]);
 
   const structure = canManage ? await fetchProjectStructure(session, projectId) : null;
@@ -114,6 +200,13 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
   const scheduledInspections = inspections.filter(
     (inspection) => inspection.status === "SCHEDULED" || inspection.status === "IN_PROGRESS",
   );
+  const openEnquiries = enquiries.filter(
+    (enquiry) => enquiry.status === "NEW" || enquiry.status === "QUALIFYING",
+  );
+  const activeReservations = reservations.filter((reservation) => reservation.status === "ACTIVE");
+  const checklistApproved = transactionDocuments.filter(
+    (transactionDocument) => transactionDocument.status === "APPROVED",
+  ).length;
 
   return (
     <div className="flex flex-col gap-8">
@@ -152,6 +245,24 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
           label="Clients"
           value={formatNumber(stakeholders.length)}
           hint="On this project"
+        />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Prospects"
+          value={formatNumber(openEnquiries.length)}
+          hint={`${formatNumber(enquiries.length)} enquiries in total`}
+        />
+        <StatCard
+          label="Active reservations"
+          value={formatNumber(activeReservations.length)}
+          hint={`${formatNumber(reservations.length)} holds recorded`}
+        />
+        <StatCard
+          label="Allocations"
+          value={formatNumber(allocations.length)}
+          hint={`${formatNumber(checklistApproved)} of ${formatNumber(transactionDocuments.length)} checklist items approved`}
         />
       </section>
 
@@ -427,6 +538,867 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
                 {canManage ? <UpdateHandoverStepForm projectId={project.id} item={item} /> : null}
               </div>
             ))
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Client lifecycle"
+          title="Where each relationship stands"
+          description="A lifecycle is per relationship, so the same person can be a prospect on one project and an owner on another. Each move is validated and written to an append-only history."
+        />
+
+        {canManage ? (
+          <Card>
+            <OpenLifecycleForm projectId={project.id} stakeholders={stakeholders} units={units} />
+          </Card>
+        ) : null}
+
+        {lifecycles.length === 0 ? (
+          <Card className="text-sm text-slate-500">No client lifecycles have been opened yet.</Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {lifecycles.map((lifecycle) => (
+              <Card key={lifecycle.id} className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {lifecycle.stakeholder.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {lifecycle.unit ? lifecycle.unit.name : "No unit linked"} · stage changed{" "}
+                      {formatDate(lifecycle.stageChangedAt.slice(0, 10))}
+                    </p>
+                    {lifecycle.nextAction ? (
+                      <p className="mt-1 text-sm text-slate-600">
+                        Next: {lifecycle.nextAction}
+                        {lifecycle.nextActionDue
+                          ? ` · due ${formatDate(lifecycle.nextActionDue.slice(0, 10))}`
+                          : ""}
+                      </p>
+                    ) : null}
+                  </div>
+                  <ClientStageBadge stage={lifecycle.currentStage} />
+                </div>
+
+                {canManage ? (
+                  <details>
+                    <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                      Change stage
+                    </summary>
+                    <div className="mt-3">
+                      <ChangeStageForm projectId={project.id} lifecycle={lifecycle} />
+                    </div>
+                  </details>
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Client actions"
+          title="Work the client is asked to do"
+          description="Only actions marked visible to the client appear in their portal; everything else stays internal."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateClientActionForm
+              projectId={project.id}
+              stakeholders={stakeholders}
+              lifecycles={lifecycles}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {actions.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No client actions have been created yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Action</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Type</TableHeaderCell>
+                  <TableHeaderCell>Due</TableHeaderCell>
+                  <TableHeaderCell>Visibility</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {actions.map((action) => (
+                  <Fragment key={action.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{action.title}</p>
+                        {action.description ? (
+                          <p className="mt-1 max-w-prose text-sm text-slate-500">
+                            {action.description}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {action.stakeholder.name}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {CLIENT_ACTION_TYPE_LABELS[action.type]}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {action.dueDate ? formatDate(action.dueDate.slice(0, 10)) : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {action.visibility === "CLIENT" ? "Client" : "Internal"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <ClientActionStatusBadge status={action.status} />
+                      </TableCell>
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={6}>
+                          <ClientActionControls projectId={project.id} action={action} />
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Communication"
+          title="Messages to the client"
+          description="A message is a draft until it is approved and shared. Drafts never reach the client's portal, whoever authored them, and every transition is audited."
+        />
+
+        {canManage ? (
+          <Card>
+            <DraftCommunicationForm
+              projectId={project.id}
+              stakeholders={stakeholders}
+              lifecycles={lifecycles}
+            />
+          </Card>
+        ) : null}
+
+        {communications.length === 0 ? (
+          <Card className="text-sm text-slate-500">No messages have been drafted yet.</Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {communications.map((communication) => (
+              <Card key={communication.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{communication.subject}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {communication.stakeholder.name} ·{" "}
+                      {CLIENT_COMMUNICATION_CATEGORY_LABELS[communication.category]} ·{" "}
+                      {communication.visibility === "CLIENT"
+                        ? "Visible to client"
+                        : "Internal only"}
+                    </p>
+                  </div>
+                  <ClientCommunicationStatusBadge status={communication.status} />
+                </div>
+
+                <p className="max-w-prose whitespace-pre-line text-sm text-slate-600">
+                  {communication.body}
+                </p>
+
+                {communication.revisedCommitmentDate ? (
+                  <p className="text-xs text-slate-500">
+                    Commitment{" "}
+                    {communication.originalCommitmentDate
+                      ? formatDate(communication.originalCommitmentDate.slice(0, 10))
+                      : "—"}{" "}
+                    → {formatDate(communication.revisedCommitmentDate.slice(0, 10))}
+                    {communication.delayReason
+                      ? ` · ${DELAY_REASON_LABELS[communication.delayReason]}`
+                      : ""}
+                  </p>
+                ) : null}
+
+                {communication.requiresAcknowledgement ? (
+                  <p className="text-xs text-slate-500">
+                    Acknowledgement{" "}
+                    {communication.acknowledgedAt
+                      ? `received ${formatDate(communication.acknowledgedAt.slice(0, 10))}`
+                      : "requested"}
+                  </p>
+                ) : null}
+
+                {canManage ? (
+                  <CommunicationWorkflow projectId={project.id} communication={communication} />
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Document requests"
+          title="Documents requested from the client"
+          description="A request is issued to the client and reviewed here. A client sees only their own requests, through their own relationship."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateDocumentRequestForm
+              projectId={project.id}
+              stakeholders={stakeholders}
+              lifecycles={lifecycles}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {documentRequests.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No documents have been requested yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Request</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Due</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {documentRequests.map((request) => (
+                  <Fragment key={request.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{request.title}</p>
+                        {request.description ? (
+                          <p className="mt-1 max-w-prose text-sm text-slate-500">
+                            {request.description}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {request.stakeholder.name}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {request.dueDate ? formatDate(request.dueDate.slice(0, 10)) : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <DocumentRequestStatusBadge status={request.status} />
+                      </TableCell>
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={4}>
+                          <ReviewDocumentRequestForm projectId={project.id} request={request} />
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Decisions"
+          title="Choices put to the client"
+          description="A decision is drafted internally and published to the client only when the organisation is ready to ask."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateClientDecisionForm
+              projectId={project.id}
+              stakeholders={stakeholders}
+              lifecycles={lifecycles}
+            />
+          </Card>
+        ) : null}
+
+        {decisions.length === 0 ? (
+          <Card className="text-sm text-slate-500">No decisions have been recorded yet.</Card>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {decisions.map((decision) => (
+              <Card key={decision.id} className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{decision.title}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {decision.stakeholder.name} · {CLIENT_DECISION_TYPE_LABELS[decision.type]}
+                      {decision.costImpact ? ` · cost ${decision.costImpact}` : ""}
+                      {decision.scheduleImpactDays
+                        ? ` · ${decision.scheduleImpactDays} day(s)`
+                        : ""}
+                    </p>
+                  </div>
+                  <ClientDecisionStatusBadge status={decision.status} />
+                </div>
+
+                {decision.description ? (
+                  <p className="max-w-prose text-sm text-slate-600">{decision.description}</p>
+                ) : null}
+
+                {decision.decisionNote ? (
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                    <span className="font-medium text-slate-700">Client note: </span>
+                    {decision.decisionNote}
+                  </p>
+                ) : null}
+
+                {canManage ? <DecisionWorkflow projectId={project.id} decision={decision} /> : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Prospects"
+          title="Enquiries before they are clients"
+          description="An enquiry is a prospect you are still qualifying, with a next action and a follow-up date. Converting one links it to a client relationship; nothing here is ownership."
+        />
+
+        {canManage ? (
+          <Card>
+            <RecordEnquiryForm
+              projectId={project.id}
+              currency={project.currency}
+              stakeholders={stakeholders}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {enquiries.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">No enquiries have been recorded yet.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Prospect</TableHeaderCell>
+                  <TableHeaderCell>Source</TableHeaderCell>
+                  <TableHeaderCell>Budget</TableHeaderCell>
+                  <TableHeaderCell>Next action</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {enquiries.map((enquiry) => (
+                  <Fragment key={enquiry.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{enquiry.contactName}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {ENQUIRY_CLIENT_TYPE_LABELS[enquiry.clientType]} ·{" "}
+                          {ENQUIRY_PROFILE_LABELS[enquiry.profile]}
+                          {enquiry.contactEmail ? ` · ${enquiry.contactEmail}` : ""}
+                        </p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {ENQUIRY_SOURCE_LABELS[enquiry.source]}
+                        {enquiry.referralName ? (
+                          <span className="block text-xs text-slate-400">
+                            {enquiry.referralName}
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {enquiry.budgetMinAmount || enquiry.budgetMaxAmount
+                          ? `${enquiry.budgetMinAmount ? formatCurrencyFull(Number(enquiry.budgetMinAmount), enquiry.currency) : "—"} – ${enquiry.budgetMaxAmount ? formatCurrencyFull(Number(enquiry.budgetMaxAmount), enquiry.currency) : "—"}`
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-600">
+                        {enquiry.nextAction ? (
+                          <p className="max-w-prose">{enquiry.nextAction}</p>
+                        ) : (
+                          <p className="text-slate-400">No next action recorded</p>
+                        )}
+                        {enquiry.followUpDate ? (
+                          <p className="mt-1 text-xs text-slate-400">
+                            Follow up {formatDate(enquiry.followUpDate.slice(0, 10))}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <EnquiryStatusBadge status={enquiry.status} />
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteEnquiryButton
+                            projectId={project.id}
+                            enquiryId={enquiry.id}
+                            label={enquiry.contactName}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={6}>
+                          <details>
+                            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                              Qualify {enquiry.contactName}
+                            </summary>
+                            <div className="mt-3">
+                              <UpdateEnquiryStatusForm
+                                projectId={project.id}
+                                enquiry={enquiry}
+                                stakeholders={stakeholders}
+                              />
+                            </div>
+                          </details>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Site visits"
+          title="Viewings, in person or virtual"
+          description="A visit can be physical or a remote walkthrough, tied to a unit and optionally to the client. A virtual buyer keeps the same record as one who walked the site."
+        />
+
+        {canManage ? (
+          <Card>
+            <RecordSiteVisitForm projectId={project.id} units={units} stakeholders={stakeholders} />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {siteVisits.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No site visits have been recorded yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Visit</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Schedule</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {siteVisits.map((visit) => (
+                  <Fragment key={visit.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">
+                          {SITE_VISIT_TYPE_LABELS[visit.type]}
+                        </p>
+                        {visit.plotReference ? (
+                          <p className="mt-1 text-xs text-slate-500">{visit.plotReference}</p>
+                        ) : null}
+                        {visit.meetingLink ? (
+                          <a
+                            href={visit.meetingLink}
+                            className="mt-1 block text-xs font-medium text-brand-700 hover:underline"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Join remotely
+                          </a>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {visit.stakeholder ? visit.stakeholder.name : "Unassigned"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {visit.unit ? visit.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {visit.confirmedDate
+                          ? `Confirmed ${formatDate(visit.confirmedDate.slice(0, 10))}`
+                          : visit.requestedDate
+                            ? `Requested ${formatDate(visit.requestedDate.slice(0, 10))}`
+                            : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <SiteVisitStatusBadge status={visit.status} />
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteSiteVisitButton
+                            projectId={project.id}
+                            visitId={visit.id}
+                            label={SITE_VISIT_TYPE_LABELS[visit.type]}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={6}>
+                          <details>
+                            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                              Update this visit
+                            </summary>
+                            <div className="mt-3">
+                              <UpdateSiteVisitForm projectId={project.id} visit={visit} />
+                            </div>
+                          </details>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Reservations"
+          title="Time-limited holds on a unit"
+          description="A reservation is a hold, not ownership: it records an amount, an agreed price, an expiry, and a refund trail. Two active holds on the same unit are refused unless an authorised override is recorded."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateReservationForm
+              projectId={project.id}
+              currency={project.currency}
+              stakeholders={stakeholders}
+              units={units}
+              enquiries={enquiries}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {reservations.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No reservations have been created yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Amount</TableHeaderCell>
+                  <TableHeaderCell>Expires</TableHeaderCell>
+                  <TableHeaderCell>Visibility</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {reservations.map((reservation) => (
+                  <Fragment key={reservation.id}>
+                    <TableRow>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {reservation.stakeholder.name}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {reservation.unit ? reservation.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {reservation.reservationAmount
+                          ? formatCurrencyFull(
+                              Number(reservation.reservationAmount),
+                              reservation.currency,
+                            )
+                          : "—"}
+                        {reservation.approvedPrice ? (
+                          <span className="block text-xs text-slate-400">
+                            Price{" "}
+                            {formatCurrencyFull(
+                              Number(reservation.approvedPrice),
+                              reservation.currency,
+                            )}
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {reservation.expiresAt
+                          ? formatDate(reservation.expiresAt.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {reservation.clientVisible ? "Client" : "Internal"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <ReservationStatusBadge status={reservation.status} />
+                        {reservation.overrideByUserId ? (
+                          <span className="mt-1 block text-xs text-amber-700">
+                            Override applied
+                          </span>
+                        ) : null}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteReservationButton
+                            projectId={project.id}
+                            reservationId={reservation.id}
+                            label={
+                              reservation.unit
+                                ? reservation.unit.name
+                                : reservation.stakeholder.name
+                            }
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={7}>
+                          <details>
+                            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                              Activate, expire, cancel, or convert this reservation
+                            </summary>
+                            <div className="mt-3">
+                              <UpdateReservationStatusForm
+                                projectId={project.id}
+                                reservation={reservation}
+                              />
+                            </div>
+                          </details>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Allocations"
+          title="Formal assignment of a unit"
+          description="An allocation is the organisation's decision to assign a unit or plot to a client — distinct from a reservation, which is only a hold. Issuing and acceptance are recorded with their own timestamps."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateAllocationForm
+              projectId={project.id}
+              stakeholders={stakeholders}
+              units={units}
+              reservations={reservations}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {allocations.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">
+              No allocations have been recorded yet.
+            </p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Reservation</TableHeaderCell>
+                  <TableHeaderCell>Allocated</TableHeaderCell>
+                  <TableHeaderCell>Visibility</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {allocations.map((allocation) => (
+                  <Fragment key={allocation.id}>
+                    <TableRow>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {allocation.stakeholder.name}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {allocation.unit ? allocation.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {allocation.reservation
+                          ? RESERVATION_STATUS_LABELS[allocation.reservation.status]
+                          : "Direct"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {allocation.allocatedOn
+                          ? formatDate(allocation.allocatedOn.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {allocation.clientVisible ? "Client" : "Internal"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <AllocationStatusBadge status={allocation.status} />
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteAllocationButton
+                            projectId={project.id}
+                            allocationId={allocation.id}
+                            label={
+                              allocation.unit ? allocation.unit.name : allocation.stakeholder.name
+                            }
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={7}>
+                          <details>
+                            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                              Issue, accept, or cancel this allocation
+                            </summary>
+                            <div className="mt-3">
+                              <UpdateAllocationStatusForm
+                                projectId={project.id}
+                                allocation={allocation}
+                              />
+                            </div>
+                          </details>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Transaction checklist"
+          title="Documents the transaction still needs"
+          description="A checklist row tracks a document through review: outstanding, received, approved, or waived. Items marked visible appear in the client's portal with their status."
+        />
+
+        {canManage ? (
+          <Card>
+            <AddTransactionDocumentForm projectId={project.id} stakeholders={stakeholders} />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {transactionDocuments.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">The transaction checklist is empty.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Item</TableHeaderCell>
+                  <TableHeaderCell>Stage</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Due</TableHeaderCell>
+                  <TableHeaderCell>Visibility</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Acknowledged</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {transactionDocuments.map((transactionDocument) => (
+                  <Fragment key={transactionDocument.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{transactionDocument.title}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {TRANSACTION_DOCUMENT_TYPE_LABELS[transactionDocument.type]}
+                        </p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <TransactionDocumentGroupBadge group={transactionDocument.group} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {transactionDocument.stakeholder
+                          ? transactionDocument.stakeholder.name
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {transactionDocument.dueDate
+                          ? formatDate(transactionDocument.dueDate.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {transactionDocument.clientVisible ? "Client" : "Internal"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <TransactionDocumentStatusBadge status={transactionDocument.status} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {transactionDocument.acknowledgedAt
+                          ? formatDate(transactionDocument.acknowledgedAt.slice(0, 10))
+                          : "—"}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteTransactionDocumentButton
+                            projectId={project.id}
+                            transactionDocumentId={transactionDocument.id}
+                            label={transactionDocument.title}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={8}>
+                          <details>
+                            <summary className="cursor-pointer text-xs font-medium text-slate-600">
+                              Move {transactionDocument.title} along
+                            </summary>
+                            <div className="mt-3">
+                              <UpdateTransactionDocumentStatusForm
+                                projectId={project.id}
+                                transactionDocument={transactionDocument}
+                              />
+                            </div>
+                          </details>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </Card>
       </section>

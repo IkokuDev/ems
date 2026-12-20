@@ -1,14 +1,28 @@
 import {
+  ALLOCATION_STATUSES,
   APPROVAL_DECISIONS,
   ASSET_CATEGORIES,
   ASSET_STATUSES,
   BUILDING_STATUSES,
+  CLIENT_ACTION_STATUSES,
+  CLIENT_ACTION_TYPES,
+  CLIENT_COMMUNICATION_CATEGORIES,
+  CLIENT_COMMUNICATION_CHANNELS,
+  CLIENT_DECISION_TYPES,
   CLIENT_ISSUE_CATEGORIES,
   CLIENT_ISSUE_STATUSES,
+  CLIENT_LIFECYCLE_STAGES,
+  CLIENT_VISIBILITIES,
   COST_CATEGORIES,
   COST_ENTRY_TYPES,
+  DELAY_REASON_CATEGORIES,
   DOCUMENT_CATEGORIES,
   DOCUMENT_STATUSES,
+  ENQUIRY_CLIENT_TYPES,
+  ENQUIRY_INTENDED_USES,
+  ENQUIRY_PROFILES,
+  ENQUIRY_SOURCES,
+  ENQUIRY_STATUSES,
   HANDOVER_STATUSES,
   INSPECTION_STATUSES,
   INSPECTION_TYPES,
@@ -20,26 +34,41 @@ import {
   PROJECT_ROLES,
   PROJECT_STATUSES,
   PROJECT_TYPES,
+  REFUND_STATUSES,
   REPORT_KINDS,
+  RESERVATION_STATUSES,
+  SITE_VISIT_STATUSES,
+  SITE_VISIT_TYPES,
   STAKEHOLDER_RELATIONSHIPS,
   TASK_PRIORITIES,
   TASK_STATUSES,
+  TRANSACTION_DOCUMENT_GROUPS,
+  TRANSACTION_DOCUMENT_STATUSES,
+  TRANSACTION_DOCUMENT_TYPES,
   UNIT_STATUSES,
   UNIT_TYPES,
   VARIATION_TYPES,
   WEATHER_CONDITIONS,
 } from "@ems/domain";
 import type {
+  AllocationInput,
   AssetInput,
   BudgetInput,
   BudgetLineInput,
   BuildingInput,
+  ClientActionInput,
+  ClientCommunicationInput,
+  ClientDecisionInput,
+  ClientEnquiryInput,
+  ClientLifecycleInput,
+  ClientStageChangeInput,
   CostEntryInput,
   CreateClientIssueInput,
   CreateHandoverItemInput,
   CreateInspectionInput,
   DocumentDecisionInput,
   DocumentInput,
+  DocumentRequestInput,
   DocumentUpdateInput,
   MilestoneInput,
   PaymentInput,
@@ -48,9 +77,12 @@ import type {
   ProjectInput,
   ReportInput,
   ReportTemplateInput,
+  ReservationInput,
   SiteUpdateInput,
+  SiteVisitInput,
   StakeholderInput,
   TaskInput,
+  TransactionDocumentInput,
   UnitInput,
   VariationInput,
 } from "@/lib/api";
@@ -475,6 +507,126 @@ export function readHandoverItemUpdateInput(formData: FormData) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Client lifecycle, actions, and communication                        */
+/* ------------------------------------------------------------------ */
+
+/** Read one of a fixed set of enum values, or `null` when left blank. */
+function optionalEnumValue<T extends string>(
+  formData: FormData,
+  name: string,
+  allowed: readonly T[],
+): T | null {
+  const value = requiredText(formData, name);
+  return (allowed as readonly string[]).includes(value) ? (value as T) : null;
+}
+
+export function readClientLifecycleInput(formData: FormData): ClientLifecycleInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    unitId: optionalText(formData, "unitId"),
+    summary: optionalText(formData, "summary"),
+    assignedToUserId: optionalText(formData, "assignedToUserId"),
+    nextAction: optionalText(formData, "nextAction"),
+    nextActionDue: optionalDate(formData, "nextActionDue"),
+  };
+}
+
+export function readClientStageChangeInput(formData: FormData): ClientStageChangeInput {
+  return {
+    newStage: enumValue(formData, "newStage", CLIENT_LIFECYCLE_STAGES, "QUALIFIED"),
+    reason: optionalText(formData, "reason"),
+    note: optionalText(formData, "note"),
+    visibility: enumValue(formData, "visibility", CLIENT_VISIBILITIES, "INTERNAL"),
+    relatedUnitId: optionalText(formData, "relatedUnitId"),
+    relatedContractRef: optionalText(formData, "relatedContractRef"),
+  };
+}
+
+export function readClientActionInput(formData: FormData): ClientActionInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    type: enumValue(formData, "type", CLIENT_ACTION_TYPES, "OTHER"),
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    dueDate: optionalDate(formData, "dueDate"),
+    visibility: enumValue(formData, "visibility", CLIENT_VISIBILITIES, "CLIENT"),
+    relatedEntityType: optionalText(formData, "relatedEntityType"),
+    relatedEntityId: optionalText(formData, "relatedEntityId"),
+  };
+}
+
+/** The status a member sets on a client action from the staff screen. */
+export function readClientActionStatusInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", CLIENT_ACTION_STATUSES, "COMPLETE"),
+  };
+}
+
+export function readClientCommunicationInput(formData: FormData): ClientCommunicationInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    category: enumValue(formData, "category", CLIENT_COMMUNICATION_CATEGORIES, "GENERAL"),
+    channel: enumValue(formData, "channel", CLIENT_COMMUNICATION_CHANNELS, "PORTAL"),
+    subject: requiredText(formData, "subject"),
+    body: requiredText(formData, "body"),
+    visibility: enumValue(formData, "visibility", CLIENT_VISIBILITIES, "INTERNAL"),
+    requiresAcknowledgement: checkboxValue(formData, "requiresAcknowledgement"),
+    originalCommitmentDate: optionalDate(formData, "originalCommitmentDate"),
+    revisedCommitmentDate: optionalDate(formData, "revisedCommitmentDate"),
+    delayReason: optionalEnumValue(formData, "delayReason", DELAY_REASON_CATEGORIES),
+    externalRef: optionalText(formData, "externalRef"),
+  };
+}
+
+export function readDocumentRequestInput(formData: FormData): DocumentRequestInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    category: optionalEnumValue(formData, "category", DOCUMENT_CATEGORIES),
+    dueDate: optionalDate(formData, "dueDate"),
+  };
+}
+
+/** The review outcome a member records against a document request. */
+export function readDocumentRequestReviewInput(formData: FormData) {
+  return {
+    status: enumValue(
+      formData,
+      "status",
+      ["UNDER_REVIEW", "ACCEPTED", "REJECTED", "CANCELLED"] as const,
+      "ACCEPTED",
+    ),
+    reviewNote: optionalText(formData, "reviewNote"),
+  };
+}
+
+export function readClientDecisionInput(formData: FormData): ClientDecisionInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    type: enumValue(formData, "type", CLIENT_DECISION_TYPES, "OTHER"),
+    variationId: optionalText(formData, "variationId"),
+    costImpact: optionalNumber(formData, "costImpact"),
+    scheduleImpactDays: optionalNumber(formData, "scheduleImpactDays"),
+    expiresAt: optionalDate(formData, "expiresAt"),
+  };
+}
+
+/** The choice a client makes on a decision from the portal. */
+export function readPortalDecisionResponseInput(formData: FormData) {
+  return {
+    response: enumValue(formData, "response", ["APPROVED", "REJECTED"] as const, "APPROVED"),
+    note: optionalText(formData, "note"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Documents                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -507,5 +659,173 @@ export function readDocumentDecisionInput(formData: FormData): DocumentDecisionI
     decision: enumValue(formData, "decision", APPROVAL_DECISIONS, "APPROVED"),
     note: optionalText(formData, "note"),
     documentVersionId: optionalText(formData, "documentVersionId"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Enquiries                                                           */
+/* ------------------------------------------------------------------ */
+
+export function readClientEnquiryInput(
+  formData: FormData,
+): ClientEnquiryInput & { contactName: string } {
+  return {
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    source: enumValue(formData, "source", ENQUIRY_SOURCES, "OTHER"),
+    referralName: optionalText(formData, "referralName"),
+    clientType: enumValue(formData, "clientType", ENQUIRY_CLIENT_TYPES, "INDIVIDUAL"),
+    intendedUse: enumValue(formData, "intendedUse", ENQUIRY_INTENDED_USES, "HOME"),
+    profile: enumValue(formData, "profile", ENQUIRY_PROFILES, "LOCAL"),
+    contactName: requiredText(formData, "contactName"),
+    contactEmail: optionalText(formData, "contactEmail"),
+    contactPhone: optionalText(formData, "contactPhone"),
+    preferredLocation: optionalText(formData, "preferredLocation"),
+    preferredProperty: optionalText(formData, "preferredProperty"),
+    budgetMinAmount: optionalNumber(formData, "budgetMinAmount"),
+    budgetMaxAmount: optionalNumber(formData, "budgetMaxAmount"),
+    currency: optionalCurrency(formData),
+    paymentPreference: optionalText(formData, "paymentPreference"),
+    approvedMaterials: optionalText(formData, "approvedMaterials"),
+    assignedToUserId: optionalText(formData, "assignedToUserId"),
+    followUpOwnerUserId: optionalText(formData, "followUpOwnerUserId"),
+    followUpDate: optionalDate(formData, "followUpDate"),
+    nextAction: optionalText(formData, "nextAction"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** The move a member makes on an enquiry, and the relationship a conversion links. */
+export function readClientEnquiryStatusInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", ENQUIRY_STATUSES, "QUALIFYING"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Site visits                                                         */
+/* ------------------------------------------------------------------ */
+
+export function readSiteVisitInput(formData: FormData): SiteVisitInput {
+  return {
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    enquiryId: optionalText(formData, "enquiryId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    unitId: optionalText(formData, "unitId"),
+    buildingId: optionalText(formData, "buildingId"),
+    projectPhaseId: optionalText(formData, "projectPhaseId"),
+    plotReference: optionalText(formData, "plotReference"),
+    type: enumValue(formData, "type", SITE_VISIT_TYPES, "PHYSICAL"),
+    requestedDate: optionalDate(formData, "requestedDate"),
+    confirmedDate: optionalDate(formData, "confirmedDate"),
+    attendees: optionalText(formData, "attendees"),
+    assignedToUserId: optionalText(formData, "assignedToUserId"),
+    meetingLink: optionalText(formData, "meetingLink"),
+    clientQuestions: optionalText(formData, "clientQuestions"),
+    followUpAction: optionalText(formData, "followUpAction"),
+    outcome: optionalText(formData, "outcome"),
+    nextStage: optionalEnumValue(formData, "nextStage", CLIENT_LIFECYCLE_STAGES),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** Schedule, complete, cancel, or mark a visit as a no-show, with its details. */
+export function readSiteVisitStatusInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", SITE_VISIT_STATUSES, "SCHEDULED"),
+    confirmedDate: optionalDate(formData, "confirmedDate"),
+    meetingLink: optionalText(formData, "meetingLink"),
+    outcome: optionalText(formData, "outcome"),
+    clientQuestions: optionalText(formData, "clientQuestions"),
+    followUpAction: optionalText(formData, "followUpAction"),
+    nextStage: optionalEnumValue(formData, "nextStage", CLIENT_LIFECYCLE_STAGES),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Reservations                                                        */
+/* ------------------------------------------------------------------ */
+
+export function readReservationInput(formData: FormData): ReservationInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    enquiryId: optionalText(formData, "enquiryId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    unitId: optionalText(formData, "unitId"),
+    reservationDate: optionalDate(formData, "reservationDate"),
+    expiresAt: optionalDate(formData, "expiresAt"),
+    reservationAmount: optionalNumber(formData, "reservationAmount"),
+    approvedPrice: optionalNumber(formData, "approvedPrice"),
+    currency: optionalCurrency(formData),
+    paymentPlan: optionalText(formData, "paymentPlan"),
+    finishSpecification: optionalText(formData, "finishSpecification"),
+    clientVisible: checkboxValue(formData, "clientVisible"),
+  };
+}
+
+/** Activate (with an optional override), expire, cancel, or convert a hold. */
+export function readReservationStatusInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", RESERVATION_STATUSES, "ACTIVE"),
+    cancellationReason: optionalText(formData, "cancellationReason"),
+    refundStatus: optionalEnumValue(formData, "refundStatus", REFUND_STATUSES),
+    override: checkboxValue(formData, "override"),
+    overrideNote: optionalText(formData, "overrideNote"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Allocations                                                         */
+/* ------------------------------------------------------------------ */
+
+export function readAllocationInput(formData: FormData): AllocationInput {
+  return {
+    stakeholderId: requiredText(formData, "stakeholderId"),
+    enquiryId: optionalText(formData, "enquiryId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    unitId: optionalText(formData, "unitId"),
+    reservationId: optionalText(formData, "reservationId"),
+    allocationLetterDocumentId: optionalText(formData, "allocationLetterDocumentId"),
+    allocatedOn: optionalDate(formData, "allocatedOn"),
+    clientVisible: checkboxValue(formData, "clientVisible"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** Issue, accept, or cancel an allocation. */
+export function readAllocationStatusInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", ALLOCATION_STATUSES, "ISSUED"),
+    cancellationReason: optionalText(formData, "cancellationReason"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Transaction documents                                               */
+/* ------------------------------------------------------------------ */
+
+export function readTransactionDocumentInput(
+  formData: FormData,
+): TransactionDocumentInput & { title: string } {
+  return {
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    lifecycleId: optionalText(formData, "lifecycleId"),
+    reservationId: optionalText(formData, "reservationId"),
+    allocationId: optionalText(formData, "allocationId"),
+    documentId: optionalText(formData, "documentId"),
+    type: enumValue(formData, "type", TRANSACTION_DOCUMENT_TYPES, "OTHER"),
+    group: enumValue(formData, "group", TRANSACTION_DOCUMENT_GROUPS, "OTHER"),
+    title: requiredText(formData, "title"),
+    clientVisible: checkboxValue(formData, "clientVisible"),
+    dueDate: optionalDate(formData, "dueDate"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** Move a checklist row along its review, with the reason it needs. */
+export function readTransactionDocumentStatusInput(formData: FormData) {
+  return {
+    status: enumValue(formData, "status", TRANSACTION_DOCUMENT_STATUSES, "OUTSTANDING"),
+    reason: optionalText(formData, "reason"),
   };
 }

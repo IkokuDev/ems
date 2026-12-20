@@ -1,18 +1,35 @@
 import type {
+  AllocationStatus,
   AssetCategory,
   AssetStatus,
   AuditAction,
   AuditEntityType,
   BudgetStatus,
   BuildingStatus,
+  ClientActionStatus,
+  ClientActionType,
+  ClientCommunicationCategory,
+  ClientCommunicationChannel,
+  ClientCommunicationStatus,
+  ClientDecisionStatus,
+  ClientDecisionType,
   ClientIssueCategory,
   ClientIssueStatus,
+  ClientLifecycleStage,
+  ClientNotificationType,
   CostCategory,
   CostEntryType,
   DeadlineState,
+  DelayReasonCategory,
+  DocumentRequestStatus,
   DocumentApprovalStatus,
   DocumentCategory,
   DocumentStatus,
+  EnquiryClientType,
+  EnquiryIntendedUse,
+  EnquiryProfile,
+  EnquirySource,
+  EnquiryStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
@@ -26,11 +43,18 @@ import type {
   ProjectRole,
   ProjectStatus,
   ProjectType,
+  RefundStatus,
   ReportKind,
   ReportStatus,
+  ReservationStatus,
+  SiteVisitStatus,
+  SiteVisitType,
   StakeholderRelationship,
   TaskPriority,
   TaskStatus,
+  TransactionDocumentGroup,
+  TransactionDocumentStatus,
+  TransactionDocumentType,
   UnitStatus,
   UnitType,
   VariationStatus,
@@ -311,6 +335,132 @@ export const HANDOVER_STATUS_LABELS: Record<HandoverStatus, string> = {
   NOT_APPLICABLE: "Not applicable",
 };
 
+export const CLIENT_LIFECYCLE_STAGE_LABELS: Record<ClientLifecycleStage, string> = {
+  LEAD: "Lead",
+  QUALIFIED: "Qualified",
+  SITE_VISIT_PLANNED: "Site visit planned",
+  SITE_VISITED: "Site visited",
+  PROPOSAL_SENT: "Proposal sent",
+  RESERVED: "Reserved",
+  ALLOCATED: "Allocated",
+  CONTRACT_PENDING: "Contract pending",
+  CONTRACTED: "Contracted",
+  IN_PROGRESS: "In progress",
+  READY_FOR_INSPECTION: "Ready for inspection",
+  INSPECTION_IN_PROGRESS: "Inspection in progress",
+  READY_FOR_HANDOVER: "Ready for handover",
+  HANDED_OVER: "Handed over",
+  DEFECTS_PERIOD: "Defects period",
+  ACTIVE_OWNER: "Active owner",
+  RESIDENT: "Resident",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+};
+
+export const CLIENT_ACTION_TYPE_LABELS: Record<ClientActionType, string> = {
+  DOCUMENT_UPLOAD: "Upload a document",
+  DOCUMENT_ACKNOWLEDGE: "Acknowledge a document",
+  PAYMENT_DUE: "Payment due",
+  DECISION_RESPONSE: "Respond to a decision",
+  INSPECTION_SCHEDULE: "Schedule an inspection",
+  SNAG_CONFIRM: "Confirm snag work",
+  HANDOVER_STEP: "Complete a handover step",
+  QUESTION_RESPONSE: "Answer a question",
+  OTHER: "Other",
+};
+
+export const CLIENT_ACTION_STATUS_LABELS: Record<ClientActionStatus, string> = {
+  OPEN: "Open",
+  IN_PROGRESS: "In progress",
+  COMPLETE: "Complete",
+  CANCELLED: "Cancelled",
+};
+
+export const CLIENT_COMMUNICATION_CATEGORY_LABELS: Record<ClientCommunicationCategory, string> = {
+  MILESTONE: "Milestone",
+  PROGRESS: "Progress",
+  DELAY: "Delay notice",
+  RESERVATION: "Reservation",
+  PAYMENT: "Payment",
+  DOCUMENT: "Document",
+  INSPECTION: "Inspection",
+  HANDOVER: "Handover",
+  DECISION: "Decision",
+  ANNOUNCEMENT: "Announcement",
+  ISSUE: "Issue",
+  GENERAL: "General",
+};
+
+export const CLIENT_COMMUNICATION_CHANNEL_LABELS: Record<ClientCommunicationChannel, string> = {
+  PORTAL: "Portal",
+  EMAIL: "Email",
+  SMS: "SMS",
+  WHATSAPP: "WhatsApp",
+  PHONE: "Phone",
+  MEETING: "Meeting",
+  OTHER: "Other",
+};
+
+export const CLIENT_COMMUNICATION_STATUS_LABELS: Record<ClientCommunicationStatus, string> = {
+  DRAFT: "Draft",
+  IN_REVIEW: "In review",
+  APPROVED: "Approved",
+  SHARED: "Shared with client",
+  REVOKED: "Revoked",
+};
+
+export const DELAY_REASON_LABELS: Record<DelayReasonCategory, string> = {
+  WEATHER: "Weather",
+  MATERIALS: "Materials",
+  LABOUR: "Labour",
+  APPROVALS: "Approvals",
+  FUNDING: "Funding",
+  DESIGN: "Design",
+  CLIENT_REQUEST: "Client request",
+  CONTRACTOR: "Contractor",
+  SITE: "Site conditions",
+  OTHER: "Other",
+};
+
+export const CLIENT_NOTIFICATION_TYPE_LABELS: Record<ClientNotificationType, string> = {
+  ACTION_ASSIGNED: "Action assigned",
+  ACTION_DUE: "Action due",
+  COMMUNICATION_SHARED: "Communication shared",
+  STAGE_CHANGED: "Stage changed",
+  DOCUMENT_REQUESTED: "Document requested",
+  DECISION_REQUESTED: "Decision requested",
+  ISSUE_RESPONDED: "Issue responded to",
+  OTHER: "Other",
+};
+
+export const DOCUMENT_REQUEST_STATUS_LABELS: Record<DocumentRequestStatus, string> = {
+  REQUESTED: "Requested",
+  SUBMITTED: "Submitted",
+  UNDER_REVIEW: "Under review",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+};
+
+export const CLIENT_DECISION_TYPE_LABELS: Record<ClientDecisionType, string> = {
+  FINISH_SELECTION: "Finish selection",
+  SPECIFICATION: "Specification",
+  UPGRADE: "Upgrade",
+  LAYOUT: "Layout",
+  CLIENT_VARIATION: "Client variation",
+  DEVELOPER_NOTICE: "Developer notice",
+  OTHER: "Other",
+};
+
+export const CLIENT_DECISION_STATUS_LABELS: Record<ClientDecisionStatus, string> = {
+  DRAFT: "Draft",
+  AWAITING_RESPONSE: "Awaiting response",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  EXPIRED: "Expired",
+  WITHDRAWN: "Withdrawn",
+};
+
 export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
   CONTRACT: "Contract",
   DRAWING: "Drawing",
@@ -337,6 +487,127 @@ export const DOCUMENT_APPROVAL_STATUS_LABELS: Record<DocumentApprovalStatus, str
   PENDING: "Pending",
   APPROVED: "Approved",
   REJECTED: "Rejected",
+};
+
+export const ENQUIRY_SOURCE_LABELS: Record<EnquirySource, string> = {
+  WALK_IN: "Walk-in",
+  REFERRAL: "Referral",
+  WEBSITE: "Website",
+  SOCIAL_MEDIA: "Social media",
+  ADVERTISEMENT: "Advertisement",
+  EVENT: "Event",
+  AGENT: "Agent",
+  RETURNING_CLIENT: "Returning client",
+  CORPORATE: "Corporate",
+  OTHER: "Other",
+};
+
+export const ENQUIRY_CLIENT_TYPE_LABELS: Record<EnquiryClientType, string> = {
+  INDIVIDUAL: "Individual",
+  COUPLE: "Couple",
+  CORPORATE: "Corporate",
+  INSTITUTIONAL: "Institutional",
+  GOVERNMENT: "Government",
+  OTHER: "Other",
+};
+
+export const ENQUIRY_INTENDED_USE_LABELS: Record<EnquiryIntendedUse, string> = {
+  HOME: "Home",
+  INVESTMENT: "Investment",
+  LAND: "Land",
+  BUSINESS: "Business",
+  CORPORATE: "Corporate",
+  CUSTOM_BUILD: "Custom build",
+  OTHER: "Other",
+};
+
+export const ENQUIRY_PROFILE_LABELS: Record<EnquiryProfile, string> = {
+  LOCAL: "Local",
+  DIASPORA: "Diaspora",
+  CORPORATE: "Corporate",
+  INSTITUTIONAL: "Institutional",
+  OTHER: "Other",
+};
+
+export const ENQUIRY_STATUS_LABELS: Record<EnquiryStatus, string> = {
+  NEW: "New",
+  QUALIFYING: "Qualifying",
+  QUALIFIED: "Qualified",
+  CONVERTED: "Converted",
+  LOST: "Lost",
+  ARCHIVED: "Archived",
+};
+
+export const SITE_VISIT_TYPE_LABELS: Record<SiteVisitType, string> = {
+  PHYSICAL: "Physical",
+  VIRTUAL: "Virtual",
+};
+
+export const SITE_VISIT_STATUS_LABELS: Record<SiteVisitStatus, string> = {
+  REQUESTED: "Requested",
+  SCHEDULED: "Scheduled",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+  NO_SHOW: "No show",
+};
+
+export const RESERVATION_STATUS_LABELS: Record<ReservationStatus, string> = {
+  DRAFT: "Draft",
+  ACTIVE: "Active",
+  EXPIRED: "Expired",
+  CANCELLED: "Cancelled",
+  CONVERTED: "Converted",
+};
+
+export const REFUND_STATUS_LABELS: Record<RefundStatus, string> = {
+  NOT_APPLICABLE: "Not applicable",
+  PENDING: "Pending",
+  PARTIAL: "Partially refunded",
+  REFUNDED: "Refunded",
+};
+
+export const ALLOCATION_STATUS_LABELS: Record<AllocationStatus, string> = {
+  DRAFT: "Draft",
+  ISSUED: "Issued",
+  ACCEPTED: "Accepted",
+  CANCELLED: "Cancelled",
+};
+
+export const TRANSACTION_DOCUMENT_TYPE_LABELS: Record<TransactionDocumentType, string> = {
+  RESERVATION_FORM: "Reservation form",
+  RESERVATION_RECEIPT: "Reservation receipt",
+  ALLOCATION_LETTER: "Allocation letter",
+  OFFER: "Offer",
+  SALE_AGREEMENT: "Sale agreement",
+  OFF_PLAN_AGREEMENT: "Off-plan agreement",
+  LEASE: "Lease",
+  PAYMENT_SCHEDULE: "Payment schedule",
+  IDENTITY: "Identity document",
+  TITLE: "Title",
+  SPECIFICATION: "Specification",
+  DEED: "Deed",
+  OTHER: "Other",
+};
+
+export const TRANSACTION_DOCUMENT_STATUS_LABELS: Record<TransactionDocumentStatus, string> = {
+  OUTSTANDING: "Outstanding",
+  REQUESTED: "Requested",
+  RECEIVED: "Received",
+  UNDER_REVIEW: "Under review",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  WAIVED: "Waived",
+};
+
+export const TRANSACTION_DOCUMENT_GROUP_LABELS: Record<TransactionDocumentGroup, string> = {
+  PRE_SALE: "Before the sale",
+  AGREEMENT: "Agreement",
+  PAYMENT: "Payment",
+  IDENTITY: "Identity",
+  TITLE: "Title",
+  COMPLIANCE: "Compliance",
+  HANDOVER: "Handover",
+  OTHER: "Other paperwork",
 };
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -430,6 +701,52 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "document.shared": "Document shared with client",
   "document.unshared": "Document sharing withdrawn",
   "document.deleted": "Document removed",
+  "client_lifecycle.created": "Client lifecycle opened",
+  "client_lifecycle.updated": "Client lifecycle updated",
+  "client_stage.changed": "Client stage changed",
+  "client_action.created": "Client action raised",
+  "client_action.updated": "Client action updated",
+  "client_action.completed": "Client action completed",
+  "client_communication.created": "Communication drafted",
+  "client_communication.updated": "Communication updated",
+  "client_communication.approved": "Communication approved",
+  "client_communication.shared": "Communication shared with client",
+  "client_communication.revoked": "Communication withdrawn",
+  "client_communication.acknowledged": "Communication acknowledged",
+  "client_notification.created": "Notification recorded",
+  "client_notification.read": "Notification read",
+  "document_request.created": "Document requested",
+  "document_request.updated": "Document request updated",
+  "document_request.submitted": "Document request submitted",
+  "document_request.reviewed": "Document request reviewed",
+  "client_decision.created": "Client decision raised",
+  "client_decision.updated": "Client decision updated",
+  "client_decision.responded": "Client decision answered",
+  "client_decision.acknowledged": "Client decision cost & schedule acknowledged",
+  "enquiry.created": "Enquiry logged",
+  "enquiry.updated": "Enquiry updated",
+  "enquiry.converted": "Enquiry converted",
+  "site_visit.created": "Site visit recorded",
+  "site_visit.updated": "Site visit updated",
+  "site_visit.scheduled": "Site visit scheduled",
+  "site_visit.completed": "Site visit completed",
+  "site_visit.cancelled": "Site visit cancelled",
+  "reservation.created": "Reservation created",
+  "reservation.updated": "Reservation updated",
+  "reservation.activated": "Reservation activated",
+  "reservation.cancelled": "Reservation cancelled",
+  "reservation.converted": "Reservation converted",
+  "reservation.override_applied": "Reservation override applied",
+  "allocation.created": "Allocation created",
+  "allocation.updated": "Allocation updated",
+  "allocation.issued": "Allocation issued",
+  "allocation.accepted": "Allocation accepted",
+  "allocation.cancelled": "Allocation cancelled",
+  "transaction_document.created": "Transaction document added",
+  "transaction_document.updated": "Transaction document updated",
+  "transaction_document.status_changed": "Transaction document status changed",
+  "transaction_document.acknowledged": "Transaction document acknowledged",
+  "transaction_document.deleted": "Transaction document removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -460,4 +777,16 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   document: "Document",
   document_version: "Document version",
   approval: "Approval",
+  client_lifecycle: "Client lifecycle",
+  client_stage_history: "Client stage history",
+  client_action: "Client action",
+  client_communication: "Client communication",
+  client_notification: "Client notification",
+  document_request: "Document request",
+  client_decision: "Client decision",
+  client_enquiry: "Enquiry",
+  site_visit: "Site visit",
+  reservation: "Reservation",
+  allocation: "Allocation",
+  transaction_document: "Transaction document",
 };
