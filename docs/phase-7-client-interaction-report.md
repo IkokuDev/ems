@@ -92,7 +92,7 @@ Presentation-mode routes also gained an entry point: `/projects/[projectId]` now
 ## 11. Tests added
 
 - **Domain (Vitest): none required, none added.** Phase 7 adds no domain behaviour. The existing suite remains **41 files / 447 tests, all passing.**
-- **API (Vitest integration): none required, none added.** Phase 7 adds no API route. The API suite remains **23 files** and passes.
+- **API (Vitest integration): none required, none added.** Phase 7 adds no API route. The API suite remains **23 files / 448 tests, all passing.**
 - **Web tests and end-to-end tests: NOT added — outstanding.** The §17 web-test list (client overview loads; action centre displays actions; acknowledge a document; see an approved update; do not see a draft update; respond to a decision; confirm an inspection; report a defect; cannot access another client's unit; demo data renders in presentation mode) and the §17 end-to-end list (prospect→site visit; site visit→reservation; reservation→document checklist; payment/receipt visibility; progress update and delay notice; client variation decision; inspection and snagging; handover; post-handover defect; cross-tenant isolation) remain **unimplemented**. The `apps/web` package has **no test runner configured**, so this is a real outstanding item and the expansion cannot be described as *fully* test-complete. It is recorded as a known limitation (item 13).
 
 The demo-data correctness that a web test would assert was instead verified manually against a running presentation-mode server (item 12).
@@ -104,9 +104,9 @@ The demo-data correctness that a web test would assert was instead verified manu
 | `pnpm format:check` | ✅ "All matched files use Prettier code style!" |
 | `pnpm lint` (root `eslint .`) | ✅ pass |
 | `pnpm typecheck` | ✅ pass — 7 packages, incl. `@ems/web` |
-| `pnpm test` | ✅ domain **41 files / 447 tests**; API suite pass |
-| `pnpm build` | ✅ `@ems/api` tsup success; `@ems/web` `next build` success (route table incl. `/portal` and `/projects/[projectId]/client-relations`) |
-| `pnpm verify` (full gate) | ✅ exit 0 (lint → format:check → typecheck → test → build) |
+| `pnpm test` | ✅ domain **41 files / 447 tests**; API **23 files / 448 tests** — all passing |
+| `pnpm build` | ✅ `@ems/api` tsup success; `@ems/web` `next build` "✓ Compiled successfully" (route table incl. `/portal` 3.39 kB and `/projects/[projectId]/client-relations` 13.5 kB) |
+| `pnpm verify` (full gate) | ✅ **exit 0** (lint → format:check → typecheck → test → build) |
 
 **Security review (§18).** A focused review of every presentation surface added in Phase 7, then a route/content check against a presentation-mode server on port 3200:
 
