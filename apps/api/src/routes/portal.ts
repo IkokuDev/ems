@@ -6,20 +6,27 @@ import {
   acknowledgeClientCommunication,
   acknowledgeClientDecision,
   acknowledgeTransactionDocument,
+  cancelServiceRequest,
   completePortalClientAction,
   confirmPortalHandoverAppointment,
   confirmPortalInspection,
+  confirmDefect,
   confirmSnag,
+  createDefect,
+  createServiceRequest,
   createSnag,
+  escalateDefect,
   findClientLifecycleForStakeholder,
   findPortalClientAction,
   findPortalClientCommunication,
   findPortalClientDecision,
+  findPortalDefect,
   findPortalDocumentRequest,
   findPortalDocumentVersionForDownload,
   findPortalHandoverAppointment,
   findPortalInspection,
   findPortalSnag,
+  findPortalServiceRequest,
   findPortalStakeholderForUser,
   findPortalTransactionDocument,
   listAccessDevicesForPortal,
@@ -31,6 +38,9 @@ import {
   listClientVisibleStageHistory,
   listDocumentRequestsForPortal,
   listDocumentsForPortal,
+  listDefectsForPortal,
+  listEstateAnnouncementsForPortal,
+  listEstateAssetsForPortal,
   listHandoverAppointmentsForPortal,
   listHandoverItemsForPortal,
   listInspectionsForPortal,
@@ -40,10 +50,14 @@ import {
   listPortalStakeholdersForUser,
   listReportsForProject,
   listReservationsForPortal,
+  listServiceChargesForPortal,
+  listServiceRequestsForPortal,
   listSiteUpdates,
   listSnagsForPortal,
   listTransactionDocumentsForPortal,
+  listWarrantiesForPortal,
   recordAuditEvent,
+  reopenDefect,
   reopenSnag,
   requestPortalReinspection,
   respondToClientDecision,
@@ -52,10 +66,16 @@ import {
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTITY_TYPES,
+  SERVICE_REQUEST_CATEGORIES,
+  SERVICE_REQUEST_PRIORITIES,
   assertClientActionCompletable,
   assertClientCommunicationAcknowledgeable,
   assertClientDecisionAcknowledgeable,
   assertClientDecisionRespondable,
+  assertDefectConfirmable,
+  assertDefectDetails,
+  assertDefectEscalatable,
+  assertDefectReopenable,
   assertDocumentRequestTransition,
   assertHandoverAppointmentAcceptable,
   assertHandoverAppointmentConfirmable,
@@ -64,6 +84,8 @@ import {
   assertSnagConfirmable,
   assertSnagDetails,
   assertSnagReopenable,
+  assertServiceRequestCancellable,
+  assertServiceRequestTarget,
   assertTransactionDocumentAcknowledgeable,
   clientPaymentLedger,
   clientVisibleCommunications,
@@ -75,9 +97,13 @@ import {
   clientVisibleSiteUpdates,
   clientVisibleTransactionDocuments,
   milestoneDelay,
+  summariseDefects,
   summariseHandover,
+  summariseServiceCharges,
+  summariseServiceRequests,
   summariseSnags,
   summariseTransactionChecklist,
+  warrantyStatus,
 } from "@ems/domain";
 import { createPresignedDownload } from "@ems/storage";
 import type { ServerEnv } from "@ems/config";
@@ -156,6 +182,37 @@ const portalReopenSnagSchema = z.object({
 const portalAcceptHandoverSchema = z.object({
   exceptionNote: z.string().trim().max(4000).nullish(),
 });
+const portalDefectSchema = z.object({
+  projectId: z.string().min(1),
+  defectId: z.string().min(1),
+});
+const portalCreateDefectSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(4000).nullish(),
+  location: z.string().trim().max(200).nullish(),
+});
+const portalReopenDefectSchema = z.object({
+  reopenNote: z.string().trim().min(1).max(4000),
+});
+const portalEscalateDefectSchema = z.object({
+  escalationNote: z.string().trim().min(1).max(4000),
+});
+const portalServiceRequestSchema = z.object({
+  projectId: z.string().min(1),
+  serviceRequestId: z.string().min(1),
+});
+const portalCreateServiceRequestSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(4000).nullish(),
+  category: z.enum(SERVICE_REQUEST_CATEGORIES),
+  priority: z.enum(SERVICE_REQUEST_PRIORITIES),
+  estateAssetId: z
+    .preprocess((value) => (value === "" ? null : value), z.string().trim().min(1).nullable())
+    .optional(),
+});
+const portalCancelServiceRequestSchema = z.object({
+  cancellationReason: z.string().trim().max(2000).nullish(),
+});
 
 export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = async (
   app,
@@ -210,6 +267,12 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       snags,
       handoverAppointments,
       accessDevices,
+      defects,
+      warranties,
+      estateAssets,
+      serviceRequests,
+      estateAnnouncements,
+      serviceCharges,
     ] = await Promise.all([
       listSiteUpdates(prisma, context.organisationId, projectId),
       listReportsForProject(prisma, context.organisationId, projectId),
@@ -231,6 +294,12 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       listSnagsForPortal(prisma, portal.id, projectId),
       listHandoverAppointmentsForPortal(prisma, portal.id, projectId),
       listAccessDevicesForPortal(prisma, portal.id, projectId),
+      listDefectsForPortal(prisma, portal.id, projectId),
+      listWarrantiesForPortal(prisma, portal.id, projectId),
+      listEstateAssetsForPortal(prisma, projectId),
+      listServiceRequestsForPortal(prisma, portal.id, projectId),
+      listEstateAnnouncementsForPortal(prisma, projectId),
+      listServiceChargesForPortal(prisma, portal.id, projectId),
     ]);
 
     // Only the stage changes the organisation marked CLIENT are shown; the
@@ -304,6 +373,16 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       },
       handoverAppointments,
       accessDevices,
+      // After-sales: the client's own warranty cover, and the defect cases they
+      // reported (or that were raised about their unit).
+      warranties: warranties.map((warranty) => ({
+        ...warranty,
+        status: warrantyStatus(warranty, new Date()),
+      })),
+      defects: {
+        items: defects,
+        summary: summariseDefects(defects.map((defect) => ({ status: defect.status }))),
+      },
       documents: clientVisibleDocuments(documents),
       reservations: clientReservations,
       allocations,
@@ -311,6 +390,23 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       transactionChecklist: summariseTransactionChecklist(
         clientTransactionDocuments.map((document) => ({ status: document.status })),
       ),
+      // Estate operations: the shared assets held in common, the client's own
+      // service requests, the notices the estate published, and the statements
+      // tied to their own relationship.
+      estateAssets,
+      serviceRequests: {
+        items: serviceRequests,
+        summary: summariseServiceRequests(
+          serviceRequests.map((request) => ({ status: request.status })),
+        ),
+      },
+      estateAnnouncements,
+      serviceCharges: {
+        items: serviceCharges,
+        summary: summariseServiceCharges(
+          serviceCharges.map((statement) => ({ status: statement.status })),
+        ),
+      },
     });
   });
 
@@ -898,6 +994,252 @@ export const registerPortalRoutes: FastifyPluginAsync<PortalRoutesOptions> = asy
       });
 
       return reply.send({ appointment });
+    },
+  );
+
+  /**
+   * The client reports a defect against their own authorised unit. It is
+   * attached to their own relationship and unit, recorded as client-raised, and
+   * opened for the organisation to triage.
+   */
+  app.post("/portal/projects/:projectId/defects", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId } = projectIdSchema.parse(request.params);
+    const input = portalCreateDefectSchema.parse(request.body);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    assertDefectDetails({ title: input.title });
+
+    const defect = await createDefect(prisma, {
+      projectId,
+      stakeholderId: portal.id,
+      unitId: portal.unitId ?? null,
+      title: input.title,
+      description: input.description ?? null,
+      location: input.location ?? null,
+      category: "OTHER",
+      severity: "MEDIUM",
+      status: "REPORTED",
+      raisedByClient: true,
+      raisedByUserId: context.userId,
+      createdByUserId: context.userId,
+    });
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.defectCreated,
+      entityType: AUDIT_ENTITY_TYPES.defect,
+      entityId: defect.id,
+      metadata: { projectId, title: defect.title, via: "portal" },
+    });
+
+    return reply.status(201).send({ defect });
+  });
+
+  /** The client confirms the organisation's fix. */
+  app.post("/portal/projects/:projectId/defects/:defectId/confirm", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId, defectId } = portalDefectSchema.parse(request.params);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    const existing = await findPortalDefect(prisma, portal.id, defectId);
+    if (!existing) {
+      throw notFound("Defect");
+    }
+    assertDefectConfirmable(existing.status);
+
+    const defect = await confirmDefect(prisma, portal.id, defectId, {
+      confirmedByUserId: context.userId,
+      at: new Date(),
+    });
+    if (!defect) {
+      throw notFound("Defect");
+    }
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.defectConfirmed,
+      entityType: AUDIT_ENTITY_TYPES.defect,
+      entityId: defect.id,
+      metadata: { projectId, via: "portal" },
+    });
+
+    return reply.send({ defect });
+  });
+
+  /** The client reopens a case whose fix is not good enough. */
+  app.post("/portal/projects/:projectId/defects/:defectId/reopen", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId, defectId } = portalDefectSchema.parse(request.params);
+    const input = portalReopenDefectSchema.parse(request.body);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    const existing = await findPortalDefect(prisma, portal.id, defectId);
+    if (!existing) {
+      throw notFound("Defect");
+    }
+    assertDefectReopenable(existing.status);
+
+    const defect = await reopenDefect(prisma, portal.id, defectId, {
+      reopenNote: input.reopenNote,
+      at: new Date(),
+    });
+    if (!defect) {
+      throw notFound("Defect");
+    }
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.defectReopened,
+      entityType: AUDIT_ENTITY_TYPES.defect,
+      entityId: defect.id,
+      metadata: { projectId, via: "portal" },
+    });
+
+    return reply.send({ defect });
+  });
+
+  /** The client escalates their own case. */
+  app.post("/portal/projects/:projectId/defects/:defectId/escalate", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId, defectId } = portalDefectSchema.parse(request.params);
+    const input = portalEscalateDefectSchema.parse(request.body);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    const existing = await findPortalDefect(prisma, portal.id, defectId);
+    if (!existing) {
+      throw notFound("Defect");
+    }
+    assertDefectEscalatable(existing.status);
+
+    const defect = await escalateDefect(prisma, portal.id, defectId, {
+      escalationNote: input.escalationNote,
+      at: new Date(),
+    });
+    if (!defect) {
+      throw notFound("Defect");
+    }
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.defectEscalated,
+      entityType: AUDIT_ENTITY_TYPES.defect,
+      entityId: defect.id,
+      metadata: { projectId, via: "portal" },
+    });
+
+    return reply.send({ defect });
+  });
+
+  /**
+   * The client raises a service request of their own. It is attached to their
+   * own relationship and targets either their own unit or a shared estate asset
+   * — never both, never neither. The target rule lives in `@ems/domain` and is
+   * applied here, so the client cannot point a request at nothing.
+   */
+  app.post("/portal/projects/:projectId/service-requests", async (request, reply) => {
+    const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+    const { projectId } = projectIdSchema.parse(request.params);
+    const input = portalCreateServiceRequestSchema.parse(request.body);
+
+    const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+    if (!portal) {
+      throw notFound("Project");
+    }
+
+    const unitId = input.estateAssetId ? null : (portal.unitId ?? null);
+    assertServiceRequestTarget({ unitId, estateAssetId: input.estateAssetId ?? null });
+
+    const serviceRequest = await createServiceRequest(prisma, {
+      projectId,
+      unitId,
+      estateAssetId: input.estateAssetId ?? null,
+      stakeholderId: portal.id,
+      title: input.title,
+      description: input.description ?? null,
+      category: input.category,
+      priority: input.priority,
+      status: "SUBMITTED",
+      raisedByUserId: context.userId,
+      createdByUserId: context.userId,
+    });
+
+    await recordAuditEvent(prisma, {
+      organisationId: context.organisationId,
+      actorUserId: context.userId,
+      action: AUDIT_ACTIONS.serviceRequestCreated,
+      entityType: AUDIT_ENTITY_TYPES.serviceRequest,
+      entityId: serviceRequest.id,
+      metadata: {
+        projectId,
+        title: serviceRequest.title,
+        target: serviceRequest.unitId ? "unit" : "estate_asset",
+        via: "portal",
+      },
+    });
+
+    return reply.status(201).send({ serviceRequest });
+  });
+
+  /** The client cancels their own outstanding service request. */
+  app.post(
+    "/portal/projects/:projectId/service-requests/:serviceRequestId/cancel",
+    async (request, reply) => {
+      const context = await requireOrganisation(request, env.AUTH_SECRET, "portal:read");
+      const { projectId, serviceRequestId } = portalServiceRequestSchema.parse(request.params);
+      const input = portalCancelServiceRequestSchema.parse(request.body ?? {});
+
+      const portal = await findPortalStakeholderForUser(prisma, context.userId, projectId);
+      if (!portal) {
+        throw notFound("Project");
+      }
+
+      const existing = await findPortalServiceRequest(prisma, portal.id, serviceRequestId);
+      if (!existing) {
+        throw notFound("Service request");
+      }
+      assertServiceRequestCancellable(existing.status);
+
+      const serviceRequest = await cancelServiceRequest(
+        prisma,
+        { stakeholderId: portal.id },
+        serviceRequestId,
+        { cancellationReason: input.cancellationReason ?? null, at: new Date() },
+      );
+      if (!serviceRequest) {
+        throw notFound("Service request");
+      }
+
+      await recordAuditEvent(prisma, {
+        organisationId: context.organisationId,
+        actorUserId: context.userId,
+        action: AUDIT_ACTIONS.serviceRequestCancelled,
+        entityType: AUDIT_ENTITY_TYPES.serviceRequest,
+        entityId: serviceRequest.id,
+        metadata: { projectId, via: "portal" },
+      });
+
+      return reply.send({ serviceRequest });
     },
   );
 };

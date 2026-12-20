@@ -32,6 +32,9 @@ import type {
   ClientVisibility,
   CostCategory,
   CostEntryType,
+  DefectCategory,
+  DefectSeverity,
+  DefectStatus,
   DelayReasonCategory,
   DocumentApprovalStatus,
   DocumentCategory,
@@ -70,6 +73,7 @@ import type {
   UnitType,
   VariationStatus,
   VariationType,
+  WarrantyKind,
   WeatherCondition,
 } from "@prisma/client";
 import { hashPassword } from "../../../apps/api/src/auth/password";
@@ -1472,6 +1476,44 @@ interface DemoAccessDevice {
   notes?: string;
 }
 
+interface DemoWarranty {
+  /** Matches a demo defect by this key so a case can point at its cover. */
+  key: string;
+  unitName?: string;
+  stakeholderEmail?: string;
+  label: string;
+  kind: WarrantyKind;
+  startDate?: string;
+  endDate?: string;
+  notes?: string;
+}
+
+interface DemoDefect {
+  unitName?: string;
+  stakeholderEmail?: string;
+  /** The `key` of the warranty cover this case is raised against. */
+  warrantyKey?: string;
+  reference?: string;
+  title: string;
+  description?: string;
+  location?: string;
+  category: DefectCategory;
+  severity: DefectSeverity;
+  status: DefectStatus;
+  raisedByClient?: boolean;
+  assignedToEmail?: string;
+  responseNote?: string;
+  respondedAt?: string;
+  resolutionNote?: string;
+  resolvedAt?: string;
+  confirmedAt?: string;
+  reopenedAt?: string;
+  reopenNote?: string;
+  escalatedAt?: string;
+  escalationNote?: string;
+  closedAt?: string;
+}
+
 interface DemoClientRelations {
   slug: string;
   issues: DemoClientIssue[];
@@ -1480,6 +1522,8 @@ interface DemoClientRelations {
   handover: DemoHandoverItem[];
   handoverAppointments: DemoHandoverAppointment[];
   accessDevices: DemoAccessDevice[];
+  warranties: DemoWarranty[];
+  defects: DemoDefect[];
 }
 
 const CLIENT_RELATIONS: DemoClientRelations[] = [
@@ -1636,6 +1680,78 @@ const CLIENT_RELATIONS: DemoClientRelations[] = [
         issuedAt: "2026-01-28T15:05:00.000Z",
       },
     ],
+    warranties: [
+      {
+        key: "a01-defects",
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        label: "12-month defects liability period",
+        kind: "COMPREHENSIVE",
+        startDate: "2026-03-15",
+        endDate: "2027-03-14",
+        notes:
+          "Covers all finishes and MEP installations in the unit and its allocated parking bay.",
+      },
+      {
+        key: "b02-structural",
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        label: "10-year structural warranty",
+        kind: "STRUCTURAL",
+        startDate: "2026-01-28",
+        endDate: "2036-01-27",
+        notes: "Structural frame and load-bearing elements only.",
+      },
+    ],
+    defects: [
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        warrantyKey: "b02-structural",
+        reference: "DC-0007",
+        title: "Extractor fan in en-suite not working",
+        description: "The extractor fan switches on with the light but does not turn.",
+        location: "En-suite bathroom",
+        category: "MEP",
+        severity: "MEDIUM",
+        status: "RESOLVED",
+        raisedByClient: true,
+        assignedToEmail: "manager@example.com",
+        responseNote: "Electrician booked to attend on site; a replacement unit has been ordered.",
+        respondedAt: "2026-02-08T09:00:00.000Z",
+        resolutionNote: "Extractor fan motor replaced and the run-on timer re-set.",
+        resolvedAt: "2026-02-12T14:00:00.000Z",
+      },
+      {
+        unitName: "B-02",
+        stakeholderEmail: "emeka.obi@example.com",
+        warrantyKey: "b02-structural",
+        reference: "DC-0008",
+        title: "Water tracking in along the kitchen window",
+        description: "Water tracks in along the lower edge of the kitchen window in heavy rain.",
+        location: "Kitchen",
+        category: "WATERPROOFING",
+        severity: "HIGH",
+        status: "IN_PROGRESS",
+        raisedByClient: true,
+        assignedToEmail: "manager@example.com",
+        responseNote: "Silicone seal stripped back and the reveal is being re-sealed.",
+        respondedAt: "2026-02-10T11:00:00.000Z",
+      },
+      {
+        unitName: "A-01",
+        stakeholderEmail: "client@example.com",
+        warrantyKey: "a01-defects",
+        reference: "DC-0011",
+        title: "Front door closer too fast",
+        description: "The front door slams; the closer needs adjusting.",
+        location: "Entrance",
+        category: "DOORS_WINDOWS",
+        severity: "LOW",
+        status: "REPORTED",
+        raisedByClient: true,
+      },
+    ],
   },
   {
     slug: "aberdeen-heights",
@@ -1671,6 +1787,8 @@ const CLIENT_RELATIONS: DemoClientRelations[] = [
     snags: [],
     handoverAppointments: [],
     accessDevices: [],
+    warranties: [],
+    defects: [],
   },
 ];
 
@@ -2757,12 +2875,13 @@ async function seedStakeholders(
 
 /**
  * Replace a project's client issues, inspections, snags, handover checklist,
- * handover appointments, and access devices. The Phase 4 records are seeded
- * with their full two-sided history — a resolved snag awaiting confirmation,
- * an open snag, a client-raised one that was reopened, a scheduled handover
- * appointment, and a key recorded but not yet issued — so the portal and the
- * staff screen show the construction and handover journey rather than an empty
- * list.
+ * handover appointments, access devices, warranty cover, and defect cases. The
+ * Phase 4/5 records are seeded with their full two-sided history — a resolved
+ * snag awaiting confirmation, an open snag, a client-raised one that was
+ * reopened, a scheduled handover appointment, a key recorded but not yet
+ * issued, and after-sales defect cases spanning reported, in-progress, and
+ * resolved states — so the portal and the staff screen show the construction,
+ * handover, and after-sales journey rather than an empty list.
  */
 async function seedClientRelations(
   projectId: string,
@@ -2778,10 +2897,14 @@ async function seedClientRelations(
   handover: number;
   handoverAppointments: number;
   accessDevices: number;
+  warranties: number;
+  defects: number;
 }> {
   await prisma.snag.deleteMany({ where: { projectId } });
   await prisma.handoverAppointment.deleteMany({ where: { projectId } });
   await prisma.accessDeviceRecord.deleteMany({ where: { projectId } });
+  await prisma.defectCase.deleteMany({ where: { projectId } });
+  await prisma.warrantyPeriod.deleteMany({ where: { projectId } });
   await prisma.clientIssue.deleteMany({ where: { projectId } });
   await prisma.inspection.deleteMany({ where: { projectId } });
   await prisma.handoverItem.deleteMany({ where: { projectId } });
@@ -2918,6 +3041,69 @@ async function seedClientRelations(
     });
   }
 
+  // A defect case can point at the warranty cover it sits under, so remember
+  // which warranty was created for each demo key.
+  const warrantyIdByKey = new Map<string, string>();
+
+  for (const warranty of demo.warranties) {
+    const record = await prisma.warrantyPeriod.create({
+      data: {
+        projectId,
+        unitId: warranty.unitName ? (unitIdByName.get(warranty.unitName) ?? null) : null,
+        stakeholderId: warranty.stakeholderEmail
+          ? (stakeholderIdByEmail.get(warranty.stakeholderEmail) ?? null)
+          : null,
+        label: warranty.label,
+        kind: warranty.kind,
+        startDate: warranty.startDate ? new Date(warranty.startDate) : null,
+        endDate: warranty.endDate ? new Date(warranty.endDate) : null,
+        notes: warranty.notes ?? null,
+        createdByUserId: respondedByUserId,
+      },
+    });
+
+    warrantyIdByKey.set(warranty.key, record.id);
+  }
+
+  for (const defect of demo.defects) {
+    await prisma.defectCase.create({
+      data: {
+        projectId,
+        unitId: defect.unitName ? (unitIdByName.get(defect.unitName) ?? null) : null,
+        stakeholderId: defect.stakeholderEmail
+          ? (stakeholderIdByEmail.get(defect.stakeholderEmail) ?? null)
+          : null,
+        warrantyId: defect.warrantyKey ? (warrantyIdByKey.get(defect.warrantyKey) ?? null) : null,
+        reference: defect.reference ?? null,
+        title: defect.title,
+        description: defect.description ?? null,
+        location: defect.location ?? null,
+        category: defect.category,
+        severity: defect.severity,
+        status: defect.status,
+        raisedByClient: defect.raisedByClient ?? false,
+        raisedByUserId: defect.raisedByClient ? null : respondedByUserId,
+        assignedToUserId: defect.assignedToEmail
+          ? (userIdByEmail.get(defect.assignedToEmail) ?? null)
+          : null,
+        respondedByUserId: defect.respondedAt ? respondedByUserId : null,
+        responseNote: defect.responseNote ?? null,
+        respondedAt: defect.respondedAt ? new Date(defect.respondedAt) : null,
+        resolvedByUserId: defect.resolvedAt ? respondedByUserId : null,
+        resolutionNote: defect.resolutionNote ?? null,
+        resolvedAt: defect.resolvedAt ? new Date(defect.resolvedAt) : null,
+        confirmedByUserId: defect.confirmedAt ? respondedByUserId : null,
+        confirmedAt: defect.confirmedAt ? new Date(defect.confirmedAt) : null,
+        reopenedAt: defect.reopenedAt ? new Date(defect.reopenedAt) : null,
+        reopenNote: defect.reopenNote ?? null,
+        escalatedAt: defect.escalatedAt ? new Date(defect.escalatedAt) : null,
+        escalationNote: defect.escalationNote ?? null,
+        closedAt: defect.closedAt ? new Date(defect.closedAt) : null,
+        createdByUserId: respondedByUserId,
+      },
+    });
+  }
+
   return {
     issues: demo.issues.length,
     inspections: demo.inspections.length,
@@ -2925,6 +3111,8 @@ async function seedClientRelations(
     handover: demo.handover.length,
     handoverAppointments: demo.handoverAppointments.length,
     accessDevices: demo.accessDevices.length,
+    warranties: demo.warranties.length,
+    defects: demo.defects.length,
   };
 }
 
@@ -3841,6 +4029,8 @@ async function main(): Promise<void> {
   let handoverCount = 0;
   let handoverAppointmentCount = 0;
   let accessDeviceCount = 0;
+  let warrantyCount = 0;
+  let defectCount = 0;
 
   /* ---- Phase 1: client lifecycle, actions, communication, decisions ---- */
   let lifecycleCount = 0;
@@ -3890,6 +4080,8 @@ async function main(): Promise<void> {
       handoverCount += result.handover;
       handoverAppointmentCount += result.handoverAppointments;
       accessDeviceCount += result.accessDevices;
+      warrantyCount += result.warranties;
+      defectCount += result.defects;
     }
 
     const engagement = CLIENT_ENGAGEMENT.find((entry) => entry.slug === demo.slug);
@@ -3965,6 +4157,7 @@ async function main(): Promise<void> {
       `${inspectionCount} inspections, ${snagCount} snags, and ${handoverCount} handover steps ` +
       `with ${handoverAppointmentCount} handover appointments and ${accessDeviceCount} access devices.`,
   );
+  console.log(`After-sales: ${warrantyCount} warranty periods and ${defectCount} defect cases.`);
   console.log(
     `Client engagement: ${lifecycleCount} lifecycles, ${clientActionCount} actions, ` +
       `${clientCommunicationCount} communications, ${documentRequestCount} document requests, ` +

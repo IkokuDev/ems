@@ -21,6 +21,9 @@ import type {
   CostCategory,
   CostEntryType,
   DeadlineState,
+  DefectCategory,
+  DefectSeverity,
+  DefectStatus,
   DelayReasonCategory,
   DocumentRequestStatus,
   DocumentApprovalStatus,
@@ -31,13 +34,21 @@ import type {
   EnquiryProfile,
   EnquirySource,
   EnquiryStatus,
+  EstateAnnouncementCategory,
+  EstateAnnouncementStatus,
+  EstateAssetCategory,
+  EstateAssetStatus,
   HandoverAppointmentStatus,
   HandoverStatus,
   InspectionStatus,
   InspectionType,
   InvitationStatus,
+  ManagementTransferItemStatus,
+  ManagementTransferStatus,
+  ManagementTransferType,
   MembershipRole,
   MilestoneStatus,
+  OccupancyStatus,
   PaymentMethod,
   PaymentState,
   PhaseStatus,
@@ -49,6 +60,10 @@ import type {
   ReportKind,
   ReportStatus,
   ReservationStatus,
+  ServiceChargeStatus,
+  ServiceRequestCategory,
+  ServiceRequestPriority,
+  ServiceRequestStatus,
   SiteVisitStatus,
   SiteVisitType,
   SnagStatus,
@@ -62,6 +77,8 @@ import type {
   UnitType,
   VariationStatus,
   VariationType,
+  WarrantyKind,
+  WarrantyStatus,
   WeatherCondition,
 } from "@ems/domain";
 
@@ -361,6 +378,50 @@ export const ACCESS_DEVICE_KIND_LABELS: Record<AccessDeviceKind, string> = {
   OTHER: "Other",
 };
 
+export const DEFECT_STATUS_LABELS: Record<DefectStatus, string> = {
+  REPORTED: "Reported",
+  ACKNOWLEDGED: "Acknowledged",
+  IN_PROGRESS: "In progress",
+  RESOLVED: "Resolved",
+  CONFIRMED: "Confirmed",
+  REOPENED: "Reopened",
+  ESCALATED: "Escalated",
+  CLOSED: "Closed",
+};
+
+export const DEFECT_CATEGORY_LABELS: Record<DefectCategory, string> = {
+  STRUCTURAL: "Structural",
+  MEP: "Mechanical, electrical & plumbing",
+  FINISHING: "Finishing",
+  WATERPROOFING: "Waterproofing",
+  DOORS_WINDOWS: "Doors & windows",
+  ELECTRICAL: "Electrical",
+  PLUMBING: "Plumbing",
+  EXTERNAL: "External works",
+  OTHER: "Other",
+};
+
+export const DEFECT_SEVERITY_LABELS: Record<DefectSeverity, string> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  URGENT: "Urgent",
+};
+
+export const WARRANTY_KIND_LABELS: Record<WarrantyKind, string> = {
+  STRUCTURAL: "Structural",
+  MEP: "Mechanical, electrical & plumbing",
+  FINISHING: "Finishing",
+  COMPREHENSIVE: "Comprehensive",
+  OTHER: "Other",
+};
+
+export const WARRANTY_STATUS_LABELS: Record<WarrantyStatus, string> = {
+  SCHEDULED: "Scheduled",
+  ACTIVE: "Active",
+  EXPIRED: "Expired",
+};
+
 export const CLIENT_LIFECYCLE_STAGE_LABELS: Record<ClientLifecycleStage, string> = {
   LEAD: "Lead",
   QUALIFIED: "Qualified",
@@ -636,6 +697,105 @@ export const TRANSACTION_DOCUMENT_GROUP_LABELS: Record<TransactionDocumentGroup,
   OTHER: "Other paperwork",
 };
 
+export const ESTATE_ASSET_CATEGORY_LABELS: Record<EstateAssetCategory, string> = {
+  AMENITY: "Amenity",
+  UTILITY: "Utility",
+  ROAD: "Road",
+  LANDSCAPE: "Landscape",
+  SECURITY: "Security",
+  COMMUNAL_BUILDING: "Communal building",
+  DRAINAGE: "Drainage",
+  OTHER: "Other",
+};
+
+export const ESTATE_ASSET_STATUS_LABELS: Record<EstateAssetStatus, string> = {
+  PLANNED: "Planned",
+  ACTIVE: "Active",
+  MAINTENANCE: "In maintenance",
+  RETIRED: "Retired",
+};
+
+export const OCCUPANCY_STATUS_LABELS: Record<OccupancyStatus, string> = {
+  OWNER_OCCUPIER: "Owner-occupier",
+  TENANT: "Tenant",
+  VACANT: "Vacant",
+  ABSENTEE_OWNER: "Absentee owner",
+  OTHER: "Other",
+};
+
+export const SERVICE_REQUEST_CATEGORY_LABELS: Record<ServiceRequestCategory, string> = {
+  PLUMBING: "Plumbing",
+  ELECTRICAL: "Electrical",
+  CLEANING: "Cleaning",
+  SECURITY: "Security",
+  LANDSCAPING: "Landscaping",
+  WASTE: "Waste",
+  COMMON_AREA_REPAIR: "Common-area repair",
+  UTILITIES: "Utilities",
+  OTHER: "Other",
+};
+
+export const SERVICE_REQUEST_PRIORITY_LABELS: Record<ServiceRequestPriority, string> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  URGENT: "Urgent",
+};
+
+export const SERVICE_REQUEST_STATUS_LABELS: Record<ServiceRequestStatus, string> = {
+  SUBMITTED: "Submitted",
+  ACKNOWLEDGED: "Acknowledged",
+  IN_PROGRESS: "In progress",
+  RESOLVED: "Resolved",
+  CLOSED: "Closed",
+  CANCELLED: "Cancelled",
+};
+
+export const ESTATE_ANNOUNCEMENT_CATEGORY_LABELS: Record<EstateAnnouncementCategory, string> = {
+  GENERAL: "General",
+  MAINTENANCE: "Maintenance",
+  UTILITY_OUTAGE: "Utility outage",
+  SECURITY: "Security",
+  EVENT: "Event",
+  FEE: "Fee",
+  OTHER: "Other",
+};
+
+export const ESTATE_ANNOUNCEMENT_STATUS_LABELS: Record<EstateAnnouncementStatus, string> = {
+  DRAFT: "Draft",
+  PUBLISHED: "Published",
+  ARCHIVED: "Archived",
+};
+
+export const SERVICE_CHARGE_STATUS_LABELS: Record<ServiceChargeStatus, string> = {
+  DRAFT: "Draft",
+  ISSUED: "Issued",
+  PAID: "Paid",
+  VOID: "Void",
+};
+
+export const MANAGEMENT_TRANSFER_TYPE_LABELS: Record<ManagementTransferType, string> = {
+  DEVELOPER_TO_ASSOCIATION: "Developer to association",
+  DEVELOPER_TO_MANAGER: "Developer to manager",
+  ASSOCIATION_TO_MANAGER: "Association to manager",
+  MANAGER_TO_MANAGER: "Manager to manager",
+  OTHER: "Other",
+};
+
+export const MANAGEMENT_TRANSFER_STATUS_LABELS: Record<ManagementTransferStatus, string> = {
+  DRAFT: "Draft",
+  IN_PROGRESS: "In progress",
+  COMPLETED: "Completed",
+  CANCELLED: "Cancelled",
+};
+
+export const MANAGEMENT_TRANSFER_ITEM_STATUS_LABELS: Record<ManagementTransferItemStatus, string> = {
+  PENDING: "Pending",
+  IN_PROGRESS: "In progress",
+  COMPLETE: "Complete",
+  NOT_APPLICABLE: "Not applicable",
+};
+
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "organisation.registered": "Organisation registered",
   "organisation.updated": "Organisation updated",
@@ -739,6 +899,20 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "access_device.issued": "Access device issued",
   "access_device.returned": "Access device returned",
   "access_device.deleted": "Access device removed",
+  "defect.created": "Defect reported",
+  "defect.updated": "Defect updated",
+  "defect.acknowledged": "Defect acknowledged",
+  "defect.assigned": "Defect assigned",
+  "defect.responded": "Defect responded to",
+  "defect.resolved": "Defect resolved",
+  "defect.confirmed": "Defect confirmed by client",
+  "defect.reopened": "Defect reopened",
+  "defect.escalated": "Defect escalated",
+  "defect.closed": "Defect closed",
+  "defect.deleted": "Defect removed",
+  "warranty.created": "Warranty period recorded",
+  "warranty.updated": "Warranty period updated",
+  "warranty.deleted": "Warranty period removed",
   "document.created": "Document registered",
   "document.updated": "Document updated",
   "document.version_added": "Document version uploaded",
@@ -793,6 +967,34 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "transaction_document.status_changed": "Transaction document status changed",
   "transaction_document.acknowledged": "Transaction document acknowledged",
   "transaction_document.deleted": "Transaction document removed",
+  "estate_asset.created": "Estate asset added",
+  "estate_asset.updated": "Estate asset updated",
+  "estate_asset.deleted": "Estate asset removed",
+  "service_request.created": "Service request raised",
+  "service_request.updated": "Service request updated",
+  "service_request.assigned": "Service request assigned",
+  "service_request.acknowledged": "Service request acknowledged",
+  "service_request.resolved": "Service request resolved",
+  "service_request.closed": "Service request closed",
+  "service_request.cancelled": "Service request cancelled",
+  "service_request.deleted": "Service request removed",
+  "estate_announcement.created": "Announcement drafted",
+  "estate_announcement.updated": "Announcement updated",
+  "estate_announcement.published": "Announcement published",
+  "estate_announcement.archived": "Announcement archived",
+  "estate_announcement.deleted": "Announcement removed",
+  "service_charge.created": "Service charge recorded",
+  "service_charge.updated": "Service charge updated",
+  "service_charge.issued": "Service charge issued",
+  "service_charge.paid": "Service charge paid",
+  "service_charge.voided": "Service charge voided",
+  "service_charge.deleted": "Service charge removed",
+  "management_transfer.created": "Management transfer created",
+  "management_transfer.updated": "Management transfer updated",
+  "management_transfer.item_updated": "Management transfer step updated",
+  "management_transfer.completed": "Management transfer completed",
+  "management_transfer.cancelled": "Management transfer cancelled",
+  "management_transfer.deleted": "Management transfer removed",
 };
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
@@ -823,6 +1025,8 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   handover_item: "Handover step",
   handover_appointment: "Handover appointment",
   access_device: "Access device",
+  defect: "Defect",
+  warranty: "Warranty",
   document: "Document",
   document_version: "Document version",
   approval: "Approval",
@@ -838,4 +1042,9 @@ export const AUDIT_ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   reservation: "Reservation",
   allocation: "Allocation",
   transaction_document: "Transaction document",
+  estate_asset: "Estate asset",
+  service_request: "Service request",
+  estate_announcement: "Announcement",
+  service_charge: "Service charge",
+  management_transfer: "Management transfer",
 };

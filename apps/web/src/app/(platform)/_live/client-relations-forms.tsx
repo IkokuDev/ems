@@ -8,6 +8,9 @@ import {
   CLIENT_ISSUE_CATEGORIES,
   CLIENT_ISSUE_STATUSES,
   CLIENT_LIFECYCLE_STAGES,
+  DEFECT_CATEGORIES,
+  DEFECT_SEVERITIES,
+  DEFECT_STATUSES,
   ENQUIRY_CLIENT_TYPES,
   ENQUIRY_INTENDED_USES,
   ENQUIRY_PROFILES,
@@ -24,12 +27,14 @@ import {
   TRANSACTION_DOCUMENT_GROUPS,
   TRANSACTION_DOCUMENT_STATUSES,
   TRANSACTION_DOCUMENT_TYPES,
+  WARRANTY_KINDS,
 } from "@ems/domain";
 import type {
   AccessDeviceRecord,
   AllocationRecord,
   ClientEnquiryRecord,
   ClientIssueRecord,
+  DefectRecord,
   HandoverAppointmentRecord,
   HandoverItemRecord,
   InspectionRecord,
@@ -38,6 +43,7 @@ import type {
   SnagRecord,
   StakeholderRecord,
   TransactionDocumentRecord,
+  WarrantyPeriodRecord,
 } from "@/lib/api";
 import { Field, FormMessage, inputClass, selectClass } from "@/components/form";
 import {
@@ -46,6 +52,9 @@ import {
   CLIENT_ISSUE_CATEGORY_LABELS,
   CLIENT_ISSUE_STATUS_LABELS,
   CLIENT_LIFECYCLE_STAGE_LABELS,
+  DEFECT_CATEGORY_LABELS,
+  DEFECT_SEVERITY_LABELS,
+  DEFECT_STATUS_LABELS,
   ENQUIRY_CLIENT_TYPE_LABELS,
   ENQUIRY_INTENDED_USE_LABELS,
   ENQUIRY_PROFILE_LABELS,
@@ -62,16 +71,22 @@ import {
   TRANSACTION_DOCUMENT_GROUP_LABELS,
   TRANSACTION_DOCUMENT_STATUS_LABELS,
   TRANSACTION_DOCUMENT_TYPE_LABELS,
+  WARRANTY_KIND_LABELS,
 } from "@/lib/labels";
 import { EMPTY_ACTION_STATE } from "./action-state";
 import {
+  acknowledgeDefectAction,
+  assignDefectAction,
   assignSnagAction,
   cancelHandoverAppointmentAction,
+  classifyDefectAction,
+  closeDefectAction,
   completeHandoverAppointmentAction,
   createAccessDeviceAction,
   createAllocationAction,
   createClientEnquiryAction,
   createClientIssueAction,
+  createDefectAction,
   createHandoverAppointmentAction,
   createHandoverItemAction,
   createInspectionAction,
@@ -79,10 +94,12 @@ import {
   createSiteVisitAction,
   createSnagAction,
   createTransactionDocumentAction,
+  createWarrantyAction,
   deleteAccessDeviceAction,
   deleteAllocationAction,
   deleteClientEnquiryAction,
   deleteClientIssueAction,
+  deleteDefectAction,
   deleteHandoverAppointmentAction,
   deleteHandoverItemAction,
   deleteInspectionAction,
@@ -90,8 +107,12 @@ import {
   deleteSiteVisitAction,
   deleteSnagAction,
   deleteTransactionDocumentAction,
+  deleteWarrantyAction,
+  escalateDefectAction,
   issueAccessDeviceAction,
+  respondDefectAction,
   respondToClientIssueAction,
+  resolveDefectAction,
   resolveSnagAction,
   returnAccessDeviceAction,
   setAllocationStatusAction,
@@ -100,10 +121,12 @@ import {
   setSiteVisitStatusAction,
   setTransactionDocumentStatusAction,
   updateAccessDeviceAction,
+  updateDefectAction,
   updateHandoverAppointmentAction,
   updateHandoverItemAction,
   updateInspectionAction,
   updateSnagAction,
+  updateWarrantyAction,
 } from "./actions";
 
 /**
@@ -2622,6 +2645,743 @@ export function DeleteAccessDeviceButton({
     <form action={formAction} className="inline-flex flex-col items-end gap-1">
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="accessDeviceId" value={accessDeviceId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="text-xs font-medium text-rose-700 hover:underline disabled:text-slate-400"
+      >
+        {pending ? "Removing…" : `Remove ${label}`}
+      </button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Warranty periods                                                    */
+/* ------------------------------------------------------------------ */
+
+/** A warranty cover a defect case can be raised against. */
+export interface WarrantyOption {
+  id: string;
+  label: string;
+}
+
+function WarrantyOptions({ warranties }: { warranties: WarrantyOption[] }) {
+  return (
+    <>
+      <option value="">Not linked to a warranty</option>
+      {warranties.map((warranty) => (
+        <option key={warranty.id} value={warranty.id}>
+          {warranty.label}
+        </option>
+      ))}
+    </>
+  );
+}
+
+export function CreateWarrantyForm({
+  projectId,
+  units,
+  stakeholders,
+}: {
+  projectId: string;
+  units: UnitOption[];
+  stakeholders: StakeholderRecord[];
+}) {
+  const [state, formAction, pending] = useActionState(createWarrantyAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Warranty" htmlFor="warranty-label" className="sm:col-span-2 lg:col-span-2">
+          <input
+            id="warranty-label"
+            name="label"
+            required
+            maxLength={200}
+            className={inputClass}
+            placeholder="12-month defects liability period"
+          />
+        </Field>
+
+        <Field label="Kind" htmlFor="warranty-kind">
+          <select
+            id="warranty-kind"
+            name="kind"
+            defaultValue="COMPREHENSIVE"
+            className={selectClass}
+          >
+            {WARRANTY_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {WARRANTY_KIND_LABELS[kind]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Unit" htmlFor="warranty-unit" hint="Optional">
+          <select id="warranty-unit" name="unitId" className={selectClass}>
+            <option value="">Whole project</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Client" htmlFor="warranty-stakeholder" hint="Optional">
+          <select id="warranty-stakeholder" name="stakeholderId" className={selectClass}>
+            <OptionalClientOptions stakeholders={stakeholders} />
+          </select>
+        </Field>
+
+        <Field label="Starts" htmlFor="warranty-start" hint="Optional">
+          <input id="warranty-start" name="startDate" type="date" className={inputClass} />
+        </Field>
+
+        <Field label="Ends" htmlFor="warranty-end" hint="Optional">
+          <input id="warranty-end" name="endDate" type="date" className={inputClass} />
+        </Field>
+
+        <Field
+          label="Notes"
+          htmlFor="warranty-notes"
+          hint="Optional"
+          className="sm:col-span-2 lg:col-span-3"
+        >
+          <textarea
+            id="warranty-notes"
+            name="notes"
+            rows={2}
+            maxLength={4000}
+            className={inputClass}
+            placeholder="What the cover includes, and any exclusions"
+          />
+        </Field>
+      </div>
+
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record warranty period"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function UpdateWarrantyForm({
+  projectId,
+  warranty,
+}: {
+  projectId: string;
+  warranty: WarrantyPeriodRecord;
+}) {
+  const [state, formAction, pending] = useActionState(updateWarrantyAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="warrantyId" value={warranty.id} />
+
+      <Field label="Warranty" htmlFor={`warranty-label-${warranty.id}`} className="min-w-56 flex-1">
+        <input
+          id={`warranty-label-${warranty.id}`}
+          name="label"
+          required
+          maxLength={200}
+          defaultValue={warranty.label}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Kind" htmlFor={`warranty-kind-${warranty.id}`} className="w-44">
+        <select
+          id={`warranty-kind-${warranty.id}`}
+          name="kind"
+          defaultValue={warranty.kind}
+          className={selectClass}
+        >
+          {WARRANTY_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {WARRANTY_KIND_LABELS[kind]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Starts" htmlFor={`warranty-start-${warranty.id}`} className="w-44">
+        <input
+          id={`warranty-start-${warranty.id}`}
+          name="startDate"
+          type="date"
+          defaultValue={warranty.startDate ? warranty.startDate.slice(0, 10) : ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Ends" htmlFor={`warranty-end-${warranty.id}`} className="w-44">
+        <input
+          id={`warranty-end-${warranty.id}`}
+          name="endDate"
+          type="date"
+          defaultValue={warranty.endDate ? warranty.endDate.slice(0, 10) : ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function DeleteWarrantyButton({
+  projectId,
+  warrantyId,
+  label,
+}: {
+  projectId: string;
+  warrantyId: string;
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(deleteWarrantyAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="warrantyId" value={warrantyId} />
+      <button
+        type="submit"
+        disabled={pending}
+        className="text-xs font-medium text-rose-700 hover:underline disabled:text-slate-400"
+      >
+        {pending ? "Removing…" : `Remove ${label}`}
+      </button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Defect cases                                                        */
+/* ------------------------------------------------------------------ */
+
+export function CreateDefectForm({
+  projectId,
+  units,
+  stakeholders,
+  warranties,
+}: {
+  projectId: string;
+  units: UnitOption[];
+  stakeholders: StakeholderRecord[];
+  warranties: WarrantyOption[];
+}) {
+  const [state, formAction, pending] = useActionState(createDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Defect" htmlFor="defect-title" className="sm:col-span-2 lg:col-span-2">
+          <input
+            id="defect-title"
+            name="title"
+            required
+            maxLength={200}
+            className={inputClass}
+            placeholder="Bathroom extractor fan not working"
+          />
+        </Field>
+
+        <Field label="Reference" htmlFor="defect-reference" hint="Optional">
+          <input
+            id="defect-reference"
+            name="reference"
+            maxLength={200}
+            className={inputClass}
+            placeholder="DC-0042"
+          />
+        </Field>
+
+        <Field label="Location" htmlFor="defect-location" hint="Optional">
+          <input
+            id="defect-location"
+            name="location"
+            maxLength={200}
+            className={inputClass}
+            placeholder="En-suite bathroom"
+          />
+        </Field>
+
+        <Field label="Unit" htmlFor="defect-unit" hint="Optional">
+          <select id="defect-unit" name="unitId" className={selectClass}>
+            <option value="">Whole project</option>
+            {units.map((unit) => (
+              <option key={unit.id} value={unit.id}>
+                {unit.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Client" htmlFor="defect-stakeholder" hint="Optional">
+          <select id="defect-stakeholder" name="stakeholderId" className={selectClass}>
+            <OptionalClientOptions stakeholders={stakeholders} />
+          </select>
+        </Field>
+
+        <Field label="Warranty" htmlFor="defect-warranty" hint="Optional">
+          <select id="defect-warranty" name="warrantyId" className={selectClass}>
+            <WarrantyOptions warranties={warranties} />
+          </select>
+        </Field>
+
+        <Field label="Category" htmlFor="defect-category">
+          <select id="defect-category" name="category" defaultValue="OTHER" className={selectClass}>
+            {DEFECT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {DEFECT_CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Severity" htmlFor="defect-severity">
+          <select
+            id="defect-severity"
+            name="severity"
+            defaultValue="MEDIUM"
+            className={selectClass}
+          >
+            {DEFECT_SEVERITIES.map((severity) => (
+              <option key={severity} value={severity}>
+                {DEFECT_SEVERITY_LABELS[severity]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Status" htmlFor="defect-status">
+          <select id="defect-status" name="status" defaultValue="REPORTED" className={selectClass}>
+            {DEFECT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {DEFECT_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field
+          label="Details"
+          htmlFor="defect-description"
+          hint="Optional"
+          className="sm:col-span-2"
+        >
+          <textarea
+            id="defect-description"
+            name="description"
+            rows={2}
+            maxLength={4000}
+            className={inputClass}
+            placeholder="What is wrong, and anything that helps locate it"
+          />
+        </Field>
+      </div>
+
+      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          name="raisedByClient"
+          className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+        />
+        Raised by the client
+      </label>
+
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record defect"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function UpdateDefectForm({
+  projectId,
+  defect,
+}: {
+  projectId: string;
+  defect: DefectRecord;
+}) {
+  const [state, formAction, pending] = useActionState(updateDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defect.id} />
+
+      <Field label="Defect" htmlFor={`defect-title-${defect.id}`} className="min-w-56 flex-1">
+        <input
+          id={`defect-title-${defect.id}`}
+          name="title"
+          required
+          maxLength={200}
+          defaultValue={defect.title}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Location" htmlFor={`defect-location-${defect.id}`} className="w-40">
+        <input
+          id={`defect-location-${defect.id}`}
+          name="location"
+          maxLength={200}
+          defaultValue={defect.location ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field
+        label="Details"
+        htmlFor={`defect-description-${defect.id}`}
+        className="min-w-56 flex-1"
+      >
+        <input
+          id={`defect-description-${defect.id}`}
+          name="description"
+          maxLength={4000}
+          defaultValue={defect.description ?? ""}
+          className={inputClass}
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function ClassifyDefectForm({
+  projectId,
+  defect,
+}: {
+  projectId: string;
+  defect: DefectRecord;
+}) {
+  const [state, formAction, pending] = useActionState(classifyDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defect.id} />
+
+      <Field label="Category" htmlFor={`defect-category-${defect.id}`} className="w-52">
+        <select
+          id={`defect-category-${defect.id}`}
+          name="category"
+          defaultValue={defect.category}
+          className={selectClass}
+        >
+          {DEFECT_CATEGORIES.map((category) => (
+            <option key={category} value={category}>
+              {DEFECT_CATEGORY_LABELS[category]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Severity" htmlFor={`defect-severity-${defect.id}`} className="w-44">
+        <select
+          id={`defect-severity-${defect.id}`}
+          name="severity"
+          defaultValue={defect.severity}
+          className={selectClass}
+        >
+          {DEFECT_SEVERITIES.map((severity) => (
+            <option key={severity} value={severity}>
+              {DEFECT_SEVERITY_LABELS[severity]}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Classify"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function AssignDefectForm({
+  projectId,
+  defect,
+  assignees,
+}: {
+  projectId: string;
+  defect: DefectRecord;
+  assignees: UnitOption[];
+}) {
+  const [state, formAction, pending] = useActionState(assignDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defect.id} />
+
+      <Field label="Assigned to" htmlFor={`defect-assignee-${defect.id}`} className="w-56">
+        <select
+          id={`defect-assignee-${defect.id}`}
+          name="assignedToUserId"
+          defaultValue={defect.assignedToUserId ?? ""}
+          className={selectClass}
+        >
+          <option value="">Unassigned</option>
+          {assignees.map((assignee) => (
+            <option key={assignee.id} value={assignee.id}>
+              {assignee.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Save assignment"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function AcknowledgeDefectButton({
+  projectId,
+  defectId,
+}: {
+  projectId: string;
+  defectId: string;
+}) {
+  const [state, formAction, pending] = useActionState(acknowledgeDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defectId} />
+      <Button type="submit" variant="secondary" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Saving…" : "Acknowledge"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function RespondDefectForm({
+  projectId,
+  defect,
+}: {
+  projectId: string;
+  defect: DefectRecord;
+}) {
+  const [state, formAction, pending] = useActionState(respondDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defect.id} />
+
+      <Field
+        label="Response to the client"
+        htmlFor={`defect-response-${defect.id}`}
+        className="min-w-56 flex-1"
+      >
+        <input
+          id={`defect-response-${defect.id}`}
+          name="responseNote"
+          required
+          maxLength={4000}
+          defaultValue={defect.responseNote ?? ""}
+          className={inputClass}
+          placeholder="Surveyor booked for Thursday"
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record response"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function ResolveDefectForm({
+  projectId,
+  defect,
+  evidence,
+}: {
+  projectId: string;
+  defect: DefectRecord;
+  evidence: EvidenceOption[];
+}) {
+  const [state, formAction, pending] = useActionState(resolveDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defect.id} />
+
+      <Field
+        label="What was done"
+        htmlFor={`defect-resolution-${defect.id}`}
+        className="min-w-56 flex-1"
+      >
+        <input
+          id={`defect-resolution-${defect.id}`}
+          name="resolutionNote"
+          required
+          maxLength={4000}
+          defaultValue={defect.resolutionNote ?? ""}
+          className={inputClass}
+          placeholder="Replaced the extractor fan motor"
+        />
+      </Field>
+
+      <Field
+        label="Evidence"
+        htmlFor={`defect-evidence-${defect.id}`}
+        hint="Optional"
+        className="w-56"
+      >
+        <select
+          id={`defect-evidence-${defect.id}`}
+          name="evidenceDocumentId"
+          defaultValue={defect.evidenceDocumentId ?? ""}
+          className={selectClass}
+        >
+          <option value="">No evidence attached</option>
+          {evidence.map((document) => (
+            <option key={document.id} value={document.id}>
+              {document.title}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Recording…" : "Record the fix"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function EscalateDefectForm({
+  projectId,
+  defect,
+}: {
+  projectId: string;
+  defect: DefectRecord;
+}) {
+  const [state, formAction, pending] = useActionState(escalateDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defect.id} />
+
+      <Field
+        label="Why this is being escalated"
+        htmlFor={`defect-escalation-${defect.id}`}
+        className="min-w-56 flex-1"
+      >
+        <input
+          id={`defect-escalation-${defect.id}`}
+          name="escalationNote"
+          required
+          maxLength={4000}
+          defaultValue={defect.escalationNote ?? ""}
+          className={inputClass}
+          placeholder="Specialist contractor required"
+        />
+      </Field>
+
+      <div className="pb-1">
+        <Button type="submit" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Escalate"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function CloseDefectButton({
+  projectId,
+  defectId,
+}: {
+  projectId: string;
+  defectId: string;
+}) {
+  const [state, formAction, pending] = useActionState(closeDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defectId} />
+      <Button type="submit" variant="secondary" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Closing…" : "Close case"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function DeleteDefectButton({
+  projectId,
+  defectId,
+  label,
+}: {
+  projectId: string;
+  defectId: string;
+  label: string;
+}) {
+  const [state, formAction, pending] = useActionState(deleteDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defectId} />
       <button
         type="submit"
         disabled={pending}

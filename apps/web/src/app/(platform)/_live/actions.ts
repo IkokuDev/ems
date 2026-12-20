@@ -3,23 +3,37 @@
 import { revalidatePath } from "next/cache";
 import {
   acceptPortalHandoverAppointment,
+  acknowledgeDefect,
   acknowledgePortalCommunication,
   acknowledgePortalDecision,
   acknowledgePortalTransactionDocument,
+  acknowledgeServiceRequest,
   addBudgetLine,
+  addManagementTransferItem,
   addTaskDependency,
   approveBudget,
   approveClientCommunication,
   approveClientDecision,
   approveReport,
   approveVariation,
+  archiveEstateAnnouncement,
   archiveProject,
+  assignDefect,
   assignProjectMember,
+  assignServiceRequest,
   assignSnag,
   cancelHandoverAppointment,
+  cancelManagementTransfer,
+  cancelPortalServiceRequest,
+  cancelServiceRequest,
   changeClientLifecycleStage,
+  classifyDefect,
+  closeDefect,
+  closeServiceRequest,
   completeHandoverAppointment,
+  completeManagementTransfer,
   completePortalAction,
+  confirmPortalDefect,
   confirmPortalHandoverAppointment,
   confirmPortalInspection,
   confirmPortalSnag,
@@ -35,12 +49,16 @@ import {
   createClientIssue,
   createClientLifecycle,
   createCostEntry,
+  createDefect,
   createDocument,
   createDocumentRequest,
+  createEstateAnnouncement,
+  createEstateAsset,
   createHandoverAppointment,
   createHandoverItem,
   createInspection,
   createInvitation,
+  createManagementTransfer,
   createMilestone,
   createPaymentMilestone,
   createPhase,
@@ -48,6 +66,8 @@ import {
   createReport,
   createReportTemplate,
   createReservation,
+  createServiceCharge,
+  createServiceRequest,
   createSiteUpdate,
   createSiteVisit,
   createSnag,
@@ -56,6 +76,7 @@ import {
   createTransactionDocument,
   createUnit,
   createVariation,
+  createWarranty,
   decideDocument,
   deleteAccessDevice,
   deleteAllocation,
@@ -69,11 +90,15 @@ import {
   deleteClientEnquiry,
   deleteClientIssue,
   deleteCostEntry,
+  deleteDefect,
   deleteDocument,
   deleteDocumentRequest,
+  deleteEstateAnnouncement,
+  deleteEstateAsset,
   deleteHandoverAppointment,
   deleteHandoverItem,
   deleteInspection,
+  deleteManagementTransfer,
   deleteMilestone,
   deletePayment,
   deletePaymentMilestone,
@@ -81,6 +106,8 @@ import {
   deleteReport,
   deleteReportTemplate,
   deleteReservation,
+  deleteServiceCharge,
+  deleteServiceRequest,
   deleteSiteUpdate,
   deleteSiteVisit,
   deleteSnag,
@@ -89,24 +116,34 @@ import {
   deleteTransactionDocument,
   deleteUnit,
   deleteVariation,
+  deleteWarranty,
+  escalateDefect,
+  escalatePortalDefect,
   fetchDocumentDownloadUrl,
   fetchPortalDocumentDownloadUrl,
   grantStakeholderAccess,
   isApiError,
   issueAccessDevice,
+  issueServiceCharge,
   markAllPortalNotificationsRead,
   markPortalNotificationRead,
+  payServiceCharge,
   publishClientDecision,
+  publishEstateAnnouncement,
   recordPayment,
   rejectVariation,
   removeMember,
   removeProjectMember,
   removeTaskDependency,
+  reopenPortalDefect,
   reopenPortalSnag,
   requestDocumentVersionUpload,
   requestPortalReinspection,
+  resolveDefect,
+  resolveServiceRequest,
   resolveSnag,
   respondToClientIssue,
+  respondToDefect,
   respondToPortalDecision,
   returnAccessDevice,
   reviewDocumentRequest,
@@ -123,8 +160,11 @@ import {
   shareClientCommunication,
   shareDocument,
   shareReport,
+  startManagementTransfer,
   submitClientCommunication,
+  submitPortalDefect,
   submitPortalDocumentRequest,
+  submitPortalServiceRequest,
   submitPortalSnag,
   submitVariation,
   updateAccessDevice,
@@ -133,10 +173,15 @@ import {
   updateBudgetLine,
   updateBuilding,
   updateCostEntry,
+  updateDefect,
   updateDocument,
+  updateEstateAnnouncement,
+  updateEstateAsset,
   updateHandoverAppointment,
   updateHandoverItem,
   updateInspection,
+  updateManagementTransfer,
+  updateManagementTransferItem,
   updateMember,
   updateMilestone,
   updateOrganisation,
@@ -146,12 +191,16 @@ import {
   updateProject,
   updateReport,
   updateReportTemplate,
+  updateServiceCharge,
+  updateServiceRequest,
   updateSiteUpdate,
   updateSnag,
   updateStakeholder,
   updateTask,
   updateUnit,
   updateVariation,
+  updateWarranty,
+  voidServiceCharge,
   withdrawClientDecision,
 } from "@/lib/api";
 import type { DocumentVersionInput } from "@/lib/api";
@@ -178,11 +227,22 @@ import {
   readClientLifecycleInput,
   readClientStageChangeInput,
   readCostEntryInput,
+  readDefectAssignInput,
+  readDefectClassifyInput,
+  readDefectEscalateInput,
+  readDefectInput,
+  readDefectReopenInput,
+  readDefectResolveInput,
+  readDefectRespondInput,
+  readDefectUpdateInput,
   readDocumentDecisionInput,
   readDocumentInput,
   readDocumentRequestInput,
   readDocumentRequestReviewInput,
   readDocumentUpdateInput,
+  readEstateAnnouncementInput,
+  readEstateAnnouncementUpdateInput,
+  readEstateAssetInput,
   readHandoverAppointmentAcceptInput,
   readHandoverAppointmentInput,
   readHandoverAppointmentUpdateInput,
@@ -191,6 +251,10 @@ import {
   readInspectionInput,
   readInspectionUpdateInput,
   readInvitationInput,
+  readManagementTransferCancelInput,
+  readManagementTransferCompleteInput,
+  readManagementTransferInput,
+  readManagementTransferUpdateInput,
   readMemberInput,
   readMilestoneInput,
   readOrganisationInput,
@@ -198,12 +262,20 @@ import {
   readPaymentMilestoneInput,
   readPhaseInput,
   readPortalDecisionResponseInput,
+  readPortalServiceRequestCancelInput,
+  readPortalServiceRequestInput,
   readProjectInput,
   readProjectTeamInput,
   readReportInput,
   readReportTemplateInput,
   readReservationInput,
   readReservationStatusInput,
+  readServiceChargeInput,
+  readServiceRequestAssignInput,
+  readServiceRequestCancelInput,
+  readServiceRequestInput,
+  readServiceRequestResolveInput,
+  readServiceRequestUpdateInput,
   readSiteUpdateInput,
   readSiteVisitInput,
   readSiteVisitStatusInput,
@@ -216,8 +288,12 @@ import {
   readTaskInput,
   readTransactionDocumentInput,
   readTransactionDocumentStatusInput,
+  readTransferItemInput,
+  readTransferItemUpdateInput,
   readUnitInput,
   readVariationInput,
+  readWarrantyInput,
+  readWarrantyUpdateInput,
   requiredText,
 } from "./parse";
 
@@ -3969,4 +4045,1217 @@ export async function deleteAccessDeviceAction(
 
   revalidateClientRelations(projectId);
   return { error: null, success: "Access device removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Warranty periods (staff side)                                       */
+/* ------------------------------------------------------------------ */
+
+export async function createWarrantyAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readWarrantyInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.label.trim().length < 1) {
+    return { error: "Give the warranty period a label.", success: null };
+  }
+
+  try {
+    await createWarranty(session, projectId, input);
+  } catch (error) {
+    return {
+      error: messageFor(error, "The warranty period could not be recorded."),
+      success: null,
+    };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Warranty period recorded." };
+}
+
+export async function updateWarrantyAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const warrantyId = requiredText(formData, "warrantyId");
+  const input = readWarrantyUpdateInput(formData);
+
+  if (!projectId || !warrantyId) {
+    return { error: "The warranty period is missing from the form.", success: null };
+  }
+
+  try {
+    await updateWarranty(session, warrantyId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The warranty period could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Warranty period saved." };
+}
+
+export async function deleteWarrantyAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const warrantyId = requiredText(formData, "warrantyId");
+
+  if (!projectId || !warrantyId) {
+    return { error: "The warranty period is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteWarranty(session, warrantyId);
+  } catch (error) {
+    return { error: messageFor(error, "The warranty period could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Warranty period removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Defect cases (staff side)                                           */
+/* ------------------------------------------------------------------ */
+
+export async function createDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readDefectInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.trim().length < 2) {
+    return { error: "A defect needs a title.", success: null };
+  }
+
+  try {
+    await createDefect(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be recorded."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect case recorded." };
+}
+
+export async function updateDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectUpdateInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await updateDefect(session, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be saved."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect case saved." };
+}
+
+export async function classifyDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectClassifyInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await classifyDefect(session, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be classified."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect classified." };
+}
+
+export async function assignDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectAssignInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await assignDefect(session, defectId, input.assignedToUserId);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be assigned."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect assignment updated." };
+}
+
+export async function acknowledgeDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await acknowledgeDefect(session, defectId);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be acknowledged."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect acknowledged." };
+}
+
+export async function respondDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectRespondInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+  if (input.responseNote.length < 2) {
+    return { error: "Record the organisation's response.", success: null };
+  }
+
+  try {
+    await respondToDefect(session, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The response could not be recorded."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Response recorded. The case is now in progress." };
+}
+
+export async function resolveDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectResolveInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+  if (input.resolutionNote.length < 2) {
+    return { error: "Record what was done to fix the defect.", success: null };
+  }
+
+  try {
+    await resolveDefect(session, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The fix could not be recorded."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Fix recorded. The client can now confirm it." };
+}
+
+export async function escalateDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectEscalateInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+  if (input.escalationNote.length < 2) {
+    return { error: "Explain why the case is being escalated.", success: null };
+  }
+
+  try {
+    await escalateDefect(session, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be escalated."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect escalated." };
+}
+
+export async function closeDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await closeDefect(session, defectId);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be closed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect closed." };
+}
+
+export async function deleteDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteDefect(session, defectId);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be removed."), success: null };
+  }
+
+  revalidateClientRelations(projectId);
+  return { error: null, success: "Defect removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Defect cases (portal / client side)                                 */
+/* ------------------------------------------------------------------ */
+
+export async function submitPortalDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const title = requiredText(formData, "title");
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (title.length < 2) {
+    return { error: "Describe the defect with at least two characters.", success: null };
+  }
+
+  try {
+    await submitPortalDefect(session, projectId, {
+      title,
+      description: optionalText(formData, "description"),
+      location: optionalText(formData, "location"),
+    });
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be submitted."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Your defect has been recorded and passed to the team." };
+}
+
+export async function confirmPortalDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+
+  try {
+    await confirmPortalDefect(session, projectId, defectId);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be confirmed."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Thank you — the fix is confirmed." };
+}
+
+export async function reopenPortalDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectReopenInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+  if (input.reopenNote.length < 2) {
+    return { error: "Tell the team what still needs attention.", success: null };
+  }
+
+  try {
+    await reopenPortalDefect(session, projectId, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be reopened."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "The defect has been reopened for the team." };
+}
+
+export async function escalatePortalDefectAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const defectId = requiredText(formData, "defectId");
+  const input = readDefectEscalateInput(formData);
+
+  if (!projectId || !defectId) {
+    return { error: "The defect is missing from the form.", success: null };
+  }
+  if (input.escalationNote.length < 2) {
+    return { error: "Explain why the case is being escalated.", success: null };
+  }
+
+  try {
+    await escalatePortalDefect(session, projectId, defectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The defect could not be escalated."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Your case has been escalated." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Estate operations (shared assets, service requests, notices,        */
+/* service charges, and management transfers)                          */
+/* ------------------------------------------------------------------ */
+
+/** Every estate-operations write happens on the project's estate screen. */
+function revalidateEstateOperations(projectId: string): void {
+  revalidatePath(`/projects/${projectId}/estate-operations`);
+  revalidatePath(`/projects/${projectId}`);
+}
+
+export async function createEstateAssetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readEstateAssetInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.name.length < 2) {
+    return { error: "A name needs at least two characters.", success: null };
+  }
+
+  try {
+    await createEstateAsset(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The shared asset could not be recorded."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: `“${input.name}” was added to the estate register.` };
+}
+
+export async function updateEstateAssetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const estateAssetId = requiredText(formData, "estateAssetId");
+  const input = readEstateAssetInput(formData);
+
+  if (!estateAssetId) {
+    return { error: "The shared asset is missing from the form.", success: null };
+  }
+  if (input.name.length < 2) {
+    return { error: "A name needs at least two characters.", success: null };
+  }
+
+  try {
+    await updateEstateAsset(session, estateAssetId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The shared asset could not be saved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Shared asset saved." };
+}
+
+export async function deleteEstateAssetAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const estateAssetId = requiredText(formData, "estateAssetId");
+
+  if (!estateAssetId) {
+    return { error: "The shared asset is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteEstateAsset(session, estateAssetId);
+  } catch (error) {
+    return { error: messageFor(error, "The shared asset could not be removed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Shared asset removed." };
+}
+
+export async function createServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readServiceRequestInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (!input.unitId && !input.estateAssetId) {
+    return { error: "Choose the unit or the shared asset this concerns.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A title needs at least two characters.", success: null };
+  }
+
+  try {
+    await createServiceRequest(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The service request could not be raised."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: `Raised: ${input.title}.` };
+}
+
+export async function updateServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+  const input = readServiceRequestUpdateInput(formData);
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A title needs at least two characters.", success: null };
+  }
+
+  try {
+    await updateServiceRequest(session, serviceRequestId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The service request could not be saved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Service request saved." };
+}
+
+export async function assignServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+  const input = readServiceRequestAssignInput(formData);
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await assignServiceRequest(session, serviceRequestId, input.assignedToUserId);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be assigned."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: input.assignedToUserId ? "Request assigned." : "Assignment cleared." };
+}
+
+export async function acknowledgeServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await acknowledgeServiceRequest(session, serviceRequestId);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be acknowledged."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Request acknowledged." };
+}
+
+export async function resolveServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+  const input = readServiceRequestResolveInput(formData);
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+  if (input.resolutionNote.length < 2) {
+    return { error: "Record what was done to resolve it.", success: null };
+  }
+
+  try {
+    await resolveServiceRequest(session, serviceRequestId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be resolved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Request marked resolved." };
+}
+
+export async function closeServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await closeServiceRequest(session, serviceRequestId);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be closed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Request closed." };
+}
+
+export async function cancelServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+  const input = readServiceRequestCancelInput(formData);
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await cancelServiceRequest(session, serviceRequestId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be cancelled."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Request cancelled." };
+}
+
+export async function deleteServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+
+  if (!serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteServiceRequest(session, serviceRequestId);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be removed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Request removed." };
+}
+
+export async function createEstateAnnouncementAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readEstateAnnouncementInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A title needs at least two characters.", success: null };
+  }
+  if (input.body.length < 2) {
+    return { error: "Write the notice before saving it.", success: null };
+  }
+
+  try {
+    await createEstateAnnouncement(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The notice could not be drafted."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: `“${input.title}” was drafted.` };
+}
+
+export async function updateEstateAnnouncementAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const announcementId = requiredText(formData, "announcementId");
+  const input = readEstateAnnouncementUpdateInput(formData);
+
+  if (!announcementId) {
+    return { error: "The notice is missing from the form.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "A title needs at least two characters.", success: null };
+  }
+  if (input.body.length < 2) {
+    return { error: "Write the notice before saving it.", success: null };
+  }
+
+  try {
+    await updateEstateAnnouncement(session, announcementId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The notice could not be saved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Notice saved." };
+}
+
+export async function publishEstateAnnouncementAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const announcementId = requiredText(formData, "announcementId");
+
+  if (!announcementId) {
+    return { error: "The notice is missing from the form.", success: null };
+  }
+
+  try {
+    await publishEstateAnnouncement(session, announcementId);
+  } catch (error) {
+    return { error: messageFor(error, "The notice could not be published."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Notice published to residents." };
+}
+
+export async function archiveEstateAnnouncementAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const announcementId = requiredText(formData, "announcementId");
+
+  if (!announcementId) {
+    return { error: "The notice is missing from the form.", success: null };
+  }
+
+  try {
+    await archiveEstateAnnouncement(session, announcementId);
+  } catch (error) {
+    return { error: messageFor(error, "The notice could not be archived."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Notice archived." };
+}
+
+export async function deleteEstateAnnouncementAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const announcementId = requiredText(formData, "announcementId");
+
+  if (!announcementId) {
+    return { error: "The notice is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteEstateAnnouncement(session, announcementId);
+  } catch (error) {
+    return { error: messageFor(error, "The notice could not be removed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Notice removed." };
+}
+
+export async function createServiceChargeAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readServiceChargeInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.periodLabel.length < 2) {
+    return { error: "Give the statement a period, such as 2026 Q1.", success: null };
+  }
+
+  try {
+    await createServiceCharge(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The statement could not be created."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: `Statement for ${input.periodLabel} drafted.` };
+}
+
+export async function updateServiceChargeAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceChargeId = requiredText(formData, "serviceChargeId");
+  const input = readServiceChargeInput(formData);
+
+  if (!serviceChargeId) {
+    return { error: "The statement is missing from the form.", success: null };
+  }
+  if (input.periodLabel.length < 2) {
+    return { error: "Give the statement a period, such as 2026 Q1.", success: null };
+  }
+
+  try {
+    await updateServiceCharge(session, serviceChargeId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The statement could not be saved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Statement saved." };
+}
+
+export async function issueServiceChargeAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceChargeId = requiredText(formData, "serviceChargeId");
+
+  if (!serviceChargeId) {
+    return { error: "The statement is missing from the form.", success: null };
+  }
+
+  try {
+    await issueServiceCharge(session, serviceChargeId);
+  } catch (error) {
+    return { error: messageFor(error, "The statement could not be issued."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Statement issued." };
+}
+
+export async function payServiceChargeAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceChargeId = requiredText(formData, "serviceChargeId");
+
+  if (!serviceChargeId) {
+    return { error: "The statement is missing from the form.", success: null };
+  }
+
+  try {
+    await payServiceCharge(session, serviceChargeId);
+  } catch (error) {
+    return { error: messageFor(error, "The payment could not be recorded."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Payment recorded." };
+}
+
+export async function voidServiceChargeAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceChargeId = requiredText(formData, "serviceChargeId");
+
+  if (!serviceChargeId) {
+    return { error: "The statement is missing from the form.", success: null };
+  }
+
+  try {
+    await voidServiceCharge(session, serviceChargeId);
+  } catch (error) {
+    return { error: messageFor(error, "The statement could not be voided."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Statement voided." };
+}
+
+export async function deleteServiceChargeAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceChargeId = requiredText(formData, "serviceChargeId");
+
+  if (!serviceChargeId) {
+    return { error: "The statement is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteServiceCharge(session, serviceChargeId);
+  } catch (error) {
+    return { error: messageFor(error, "The statement could not be removed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Statement removed." };
+}
+
+export async function createManagementTransferAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readManagementTransferInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.fromPartyName.length < 2) {
+    return { error: "Name the party handing over responsibility.", success: null };
+  }
+  if (input.toPartyName.length < 2) {
+    return { error: "Name the party taking responsibility on.", success: null };
+  }
+
+  try {
+    await createManagementTransfer(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The transfer could not be recorded."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Management transfer drafted." };
+}
+
+export async function updateManagementTransferAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+  const input = readManagementTransferUpdateInput(formData);
+
+  if (!transferId) {
+    return { error: "The transfer is missing from the form.", success: null };
+  }
+  if (input.fromPartyName.length < 2 || input.toPartyName.length < 2) {
+    return { error: "Both parties need a name.", success: null };
+  }
+
+  try {
+    await updateManagementTransfer(session, transferId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The transfer could not be saved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Transfer saved." };
+}
+
+export async function startManagementTransferAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+
+  if (!transferId) {
+    return { error: "The transfer is missing from the form.", success: null };
+  }
+
+  try {
+    await startManagementTransfer(session, transferId);
+  } catch (error) {
+    return { error: messageFor(error, "The transfer could not be started."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Transfer started." };
+}
+
+export async function addManagementTransferItemAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+  const input = readTransferItemInput(formData);
+
+  if (!transferId) {
+    return { error: "The transfer is missing from the form.", success: null };
+  }
+  if (input.label.length < 2) {
+    return { error: "A checklist step needs a label.", success: null };
+  }
+
+  try {
+    await addManagementTransferItem(session, transferId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The checklist step could not be added."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: `Added: ${input.label}.` };
+}
+
+export async function updateManagementTransferItemAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+  const itemId = requiredText(formData, "itemId");
+  const input = readTransferItemUpdateInput(formData);
+
+  if (!transferId || !itemId) {
+    return { error: "The checklist step is missing from the form.", success: null };
+  }
+  if (input.label.length < 2) {
+    return { error: "A checklist step needs a label.", success: null };
+  }
+
+  try {
+    await updateManagementTransferItem(session, transferId, itemId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The checklist step could not be saved."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Checklist step saved." };
+}
+
+export async function completeManagementTransferAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+  const input = readManagementTransferCompleteInput(formData);
+
+  if (!transferId) {
+    return { error: "The transfer is missing from the form.", success: null };
+  }
+
+  try {
+    await completeManagementTransfer(session, transferId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The transfer could not be completed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Transfer completed — responsibility recorded." };
+}
+
+export async function cancelManagementTransferAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+  const input = readManagementTransferCancelInput(formData);
+
+  if (!transferId) {
+    return { error: "The transfer is missing from the form.", success: null };
+  }
+
+  try {
+    await cancelManagementTransfer(session, transferId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The transfer could not be cancelled."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Transfer cancelled." };
+}
+
+export async function deleteManagementTransferAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const transferId = requiredText(formData, "transferId");
+
+  if (!transferId) {
+    return { error: "The transfer is missing from the form.", success: null };
+  }
+
+  try {
+    await deleteManagementTransfer(session, transferId);
+  } catch (error) {
+    return { error: messageFor(error, "The transfer could not be removed."), success: null };
+  }
+
+  revalidateEstateOperations(projectId);
+  return { error: null, success: "Transfer removed." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Estate operations (portal / client side)                            */
+/* ------------------------------------------------------------------ */
+
+export async function submitPortalServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const input = readPortalServiceRequestInput(formData);
+
+  if (!projectId) {
+    return { error: "The project is missing from the form.", success: null };
+  }
+  if (input.title.length < 2) {
+    return { error: "Describe what you need with at least two characters.", success: null };
+  }
+
+  try {
+    await submitPortalServiceRequest(session, projectId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be submitted."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Your request has been passed to the estate team." };
+}
+
+export async function cancelPortalServiceRequestAction(
+  _previous: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const session = await requireLiveSession();
+  const projectId = requiredText(formData, "projectId");
+  const serviceRequestId = requiredText(formData, "serviceRequestId");
+  const input = readPortalServiceRequestCancelInput(formData);
+
+  if (!projectId || !serviceRequestId) {
+    return { error: "The request is missing from the form.", success: null };
+  }
+
+  try {
+    await cancelPortalServiceRequest(session, projectId, serviceRequestId, input);
+  } catch (error) {
+    return { error: messageFor(error, "The request could not be cancelled."), success: null };
+  }
+
+  revalidatePortal();
+  return { error: null, success: "Your request has been cancelled." };
 }

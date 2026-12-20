@@ -185,12 +185,14 @@ export type {
 export {
   STAKEHOLDER_RELATIONSHIPS,
   MIN_STAKEHOLDER_NAME_LENGTH,
+  OCCUPANCY_STATUSES,
   isStakeholderRelationship,
+  isOccupancyStatus,
   assertStakeholderDetails,
   stakeholderHasPortalAccess,
   normaliseStakeholderName,
 } from "./stakeholder";
-export type { StakeholderRelationship, StakeholderDetails } from "./stakeholder";
+export type { StakeholderRelationship, StakeholderDetails, OccupancyStatus } from "./stakeholder";
 
 export {
   findPortalProjectLink,
@@ -270,6 +272,139 @@ export {
   assertAccessDeviceReturnable,
 } from "./access-device";
 export type { AccessDeviceKind, AccessDeviceDetails } from "./access-device";
+
+export {
+  DEFECT_STATUSES,
+  DEFECT_TRANSITIONS,
+  DEFECT_CATEGORIES,
+  DEFECT_SEVERITIES,
+  isDefectStatus,
+  isDefectCategory,
+  isDefectSeverity,
+  canTransitionDefect,
+  assertDefectTransition,
+  isDefectOpen,
+  isDefectInProgressStatus,
+  assertDefectDetails,
+  assertDefectAcknowledgeable,
+  assertDefectResolvable,
+  assertDefectConfirmable,
+  assertDefectReopenable,
+  assertDefectCloseable,
+  assertDefectEscalatable,
+  summariseDefects,
+} from "./defect";
+export type {
+  DefectStatus,
+  DefectCategory,
+  DefectSeverity,
+  DefectDetails,
+  DefectSummary,
+} from "./defect";
+
+export {
+  WARRANTY_KINDS,
+  WARRANTY_STATUSES,
+  isWarrantyKind,
+  isWarrantyStatus,
+  warrantyStatus,
+  isWarrantyActive,
+  assertWarrantyPeriod,
+} from "./warranty";
+export type { WarrantyKind, WarrantyStatus, WarrantyPeriod } from "./warranty";
+
+export {
+  ESTATE_ASSET_CATEGORIES,
+  ESTATE_ASSET_STATUSES,
+  isEstateAssetCategory,
+  isEstateAssetStatus,
+  isEstateAssetOperational,
+  isSharedEstateAsset,
+  assertEstateAssetDetails,
+} from "./estate-asset";
+export type { EstateAssetCategory, EstateAssetStatus, EstateAssetDetails } from "./estate-asset";
+
+export {
+  SERVICE_REQUEST_CATEGORIES,
+  SERVICE_REQUEST_PRIORITIES,
+  SERVICE_REQUEST_STATUSES,
+  SERVICE_REQUEST_TRANSITIONS,
+  isServiceRequestCategory,
+  isServiceRequestPriority,
+  isServiceRequestStatus,
+  canTransitionServiceRequest,
+  assertServiceRequestTransition,
+  isServiceRequestOpen,
+  assertServiceRequestTarget,
+  assertServiceRequestDetails,
+  assertServiceRequestAcknowledgeable,
+  assertServiceRequestResolvable,
+  assertServiceRequestCloseable,
+  assertServiceRequestCancellable,
+  summariseServiceRequests,
+} from "./service-request";
+export type {
+  ServiceRequestCategory,
+  ServiceRequestPriority,
+  ServiceRequestStatus,
+  ServiceRequestTarget,
+  ServiceRequestDetails,
+  ServiceRequestSummary,
+} from "./service-request";
+
+export {
+  ESTATE_ANNOUNCEMENT_CATEGORIES,
+  ESTATE_ANNOUNCEMENT_STATUSES,
+  isEstateAnnouncementCategory,
+  isEstateAnnouncementStatus,
+  isEstateAnnouncementVisible,
+  assertEstateAnnouncementDetails,
+  assertEstateAnnouncementPublishable,
+  assertEstateAnnouncementArchivable,
+} from "./estate-announcement";
+export type {
+  EstateAnnouncementCategory,
+  EstateAnnouncementStatus,
+  EstateAnnouncementDetails,
+} from "./estate-announcement";
+
+export {
+  SERVICE_CHARGE_STATUSES,
+  isServiceChargeStatus,
+  isServiceChargeOutstanding,
+  assertServiceChargeAmount,
+  assertServiceChargePeriod,
+  summariseServiceCharges,
+} from "./service-charge";
+export type {
+  ServiceChargeStatus,
+  ServiceChargeAmount,
+  ServiceChargePeriod,
+  ServiceChargeSummary,
+} from "./service-charge";
+
+export {
+  MANAGEMENT_TRANSFER_TYPES,
+  MANAGEMENT_TRANSFER_STATUSES,
+  MANAGEMENT_TRANSFER_ITEM_STATUSES,
+  MANAGEMENT_TRANSFER_TRANSITIONS,
+  isManagementTransferType,
+  isManagementTransferStatus,
+  isManagementTransferItemStatus,
+  canTransitionManagementTransfer,
+  assertManagementTransferTransition,
+  assertManagementTransferDetails,
+  isManagementTransferItemSettled,
+  assertManagementTransferCompletable,
+  summariseManagementTransfer,
+} from "./management-transfer";
+export type {
+  ManagementTransferType,
+  ManagementTransferStatus,
+  ManagementTransferItemStatus,
+  ManagementTransferDetails,
+  ManagementTransferSummary,
+} from "./management-transfer";
 
 export {
   DOCUMENT_CATEGORIES,

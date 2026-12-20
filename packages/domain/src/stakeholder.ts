@@ -30,6 +30,26 @@ export function isStakeholderRelationship(value: string): value is StakeholderRe
   return (STAKEHOLDER_RELATIONSHIPS as readonly string[]).includes(value);
 }
 
+/**
+ * How a household occupies the unit it is tied to: the resident/owner
+ * relationship that estate operations need. It is optional — a stakeholder is
+ * not required to declare occupancy to be recorded — and it is intentionally a
+ * plain descriptive vocabulary, not a legal tenure category.
+ */
+export const OCCUPANCY_STATUSES = [
+  "OWNER_OCCUPIER",
+  "TENANT",
+  "VACANT",
+  "ABSENTEE_OWNER",
+  "OTHER",
+] as const;
+
+export type OccupancyStatus = (typeof OCCUPANCY_STATUSES)[number];
+
+export function isOccupancyStatus(value: string): value is OccupancyStatus {
+  return (OCCUPANCY_STATUSES as readonly string[]).includes(value);
+}
+
 /** The shortest name a stakeholder record will accept. */
 export const MIN_STAKEHOLDER_NAME_LENGTH = 2;
 

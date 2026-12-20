@@ -23,7 +23,10 @@ import {
   ClientCommunicationStatusBadge,
   ClientDecisionStatusBadge,
   ClientStageBadge,
+  DefectStatusBadge,
   DocumentRequestStatusBadge,
+  EstateAnnouncementStatusBadge,
+  EstateAssetStatusBadge,
   HandoverAppointmentStatusBadge,
   HandoverStatusBadge,
   InspectionStatusBadge,
@@ -34,26 +37,41 @@ import {
   ProjectStatusBadge,
   ReportStatusBadge,
   ReservationStatusBadge,
+  ServiceChargeStatusBadge,
+  ServiceRequestStatusBadge,
   SnagStatusBadge,
   StakeholderRelationshipBadge,
   TransactionDocumentGroupBadge,
   TransactionDocumentStatusBadge,
   UnitStatusBadge,
+  WarrantyStatusBadge,
 } from "@/components/live-status";
-import { fetchPortalNotifications, fetchPortalProject, fetchPortalProjects } from "@/lib/api";
+import {
+  decimalToNumber,
+  fetchPortalNotifications,
+  fetchPortalProject,
+  fetchPortalProjects,
+} from "@/lib/api";
 import { formatCurrency, formatCurrencyFull, formatDate, formatNumber } from "@/lib/format";
 import {
   CLIENT_ACTION_TYPE_LABELS,
   CLIENT_COMMUNICATION_CATEGORY_LABELS,
   CLIENT_DECISION_TYPE_LABELS,
   CLIENT_ISSUE_CATEGORY_LABELS,
+  DEFECT_CATEGORY_LABELS,
+  DEFECT_SEVERITY_LABELS,
   DELAY_REASON_LABELS,
   DOCUMENT_CATEGORY_LABELS,
+  ESTATE_ANNOUNCEMENT_CATEGORY_LABELS,
+  ESTATE_ASSET_CATEGORY_LABELS,
   INSPECTION_TYPE_LABELS,
   REFUND_STATUS_LABELS,
   REPORT_KIND_LABELS,
+  SERVICE_REQUEST_CATEGORY_LABELS,
+  SERVICE_REQUEST_PRIORITY_LABELS,
   TRANSACTION_DOCUMENT_TYPE_LABELS,
   UNIT_TYPE_LABELS,
+  WARRANTY_KIND_LABELS,
 } from "@/lib/labels";
 import { hasPermission, requireLiveSession } from "@/lib/session";
 import {
@@ -61,16 +79,22 @@ import {
   AcknowledgeCommunicationButton,
   AcknowledgeDecisionButton,
   AcknowledgeTransactionDocumentButton,
+  CancelPortalServiceRequestButton,
   CompletePortalActionButton,
+  ConfirmDefectButton,
   ConfirmHandoverAppointmentButton,
   ConfirmInspectionButton,
   ConfirmSnagButton,
+  EscalateDefectForm,
   MarkAllNotificationsReadButton,
   MarkNotificationReadButton,
+  ReopenDefectForm,
   ReopenSnagForm,
   RequestReinspectionButton,
   RespondToDecisionForm,
+  SubmitDefectForm,
   SubmitDocumentRequestButton,
+  SubmitPortalServiceRequestForm,
   SubmitSnagForm,
 } from "../_live/portal-forms";
 import { PortalDocumentDownloadButton } from "../_live/document-forms";
@@ -128,6 +152,8 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
     issues,
     inspections,
     snags,
+    warranties,
+    defects,
     handover,
     handoverAppointments,
     accessDevices,
@@ -136,6 +162,10 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
     allocations,
     transactionDocuments,
     transactionChecklist,
+    estateAssets,
+    serviceRequests,
+    estateAnnouncements,
+    serviceCharges,
   } = view;
 
   // Read the checklist as grouped stages rather than one long list.
@@ -1524,6 +1554,382 @@ export async function LivePortal({ projectId }: { projectId?: string }) {
                     </TableCell>
                   </TableRow>
                 ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="After-sales"
+          title="Warranty cover and defect cases"
+          description="The warranty cover the organisation has recorded for your unit, and the defect cases raised against it. Once a case is fixed, confirm it; if anything is still outstanding, reopen or escalate it."
+        />
+
+        <Card className="flex flex-col gap-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Warranty cover</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Cover recorded against you or your unit. A cover is active between its start and end
+              dates.
+            </p>
+          </div>
+
+          {warranties.length === 0 ? (
+            <p className="text-sm text-slate-600">
+              No warranty cover has been recorded for your unit yet.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {warranties.map((warranty) => (
+                <li
+                  key={warranty.id}
+                  className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-slate-800">{warranty.label}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {WARRANTY_KIND_LABELS[warranty.kind]}
+                      {warranty.unit ? ` · ${warranty.unit.name}` : ""}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {warranty.startDate ? formatDate(warranty.startDate.slice(0, 10)) : "Not set"}
+                      {" – "}
+                      {warranty.endDate ? formatDate(warranty.endDate.slice(0, 10)) : "Open-ended"}
+                    </p>
+                  </div>
+                  <WarrantyStatusBadge status={warranty.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              <DefectStatusBadge status="REPORTED" />
+              <span className="text-xs text-slate-500">
+                {formatNumber(defects.summary.reported)} reported
+              </span>
+              <DefectStatusBadge status="IN_PROGRESS" />
+              <span className="text-xs text-slate-500">
+                {formatNumber(defects.summary.inProgress)} being worked on
+              </span>
+              <DefectStatusBadge status="RESOLVED" />
+              <span className="text-xs text-slate-500">
+                {formatNumber(defects.summary.resolved)} awaiting your confirmation
+              </span>
+            </div>
+            <span className="text-xs text-slate-500">
+              {formatNumber(defects.summary.outstanding)} outstanding
+            </span>
+          </div>
+
+          {defects.items.length === 0 ? (
+            <p className="text-sm text-slate-600">No defect cases have been recorded yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-4">
+              {defects.items.map((defect) => (
+                <li
+                  key={defect.id}
+                  className="flex flex-col gap-3 border-b border-slate-100 pb-4 last:border-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-slate-800">
+                        {defect.reference ? `${defect.reference}. ` : ""}
+                        {defect.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {defect.location ? `${defect.location} · ` : ""}
+                        raised {formatDate(defect.createdAt.slice(0, 10))}
+                        {defect.raisedByClient ? " · by you" : ""}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {DEFECT_CATEGORY_LABELS[defect.category]} ·{" "}
+                        {DEFECT_SEVERITY_LABELS[defect.severity]}
+                        {defect.warranty ? ` · ${defect.warranty.label}` : ""}
+                      </p>
+                    </div>
+                    <DefectStatusBadge status={defect.status} />
+                  </div>
+
+                  {defect.description ? (
+                    <p className="text-sm text-slate-600">{defect.description}</p>
+                  ) : null}
+
+                  {defect.responseNote ? (
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                      <p className="font-medium text-slate-700">Organisation response</p>
+                      <p className="mt-1">{defect.responseNote}</p>
+                    </div>
+                  ) : null}
+
+                  {defect.resolvedAt ? (
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                      <p className="font-medium text-slate-700">
+                        Resolved {formatDate(defect.resolvedAt.slice(0, 10))}
+                      </p>
+                      {defect.resolutionNote ? (
+                        <p className="mt-1">{defect.resolutionNote}</p>
+                      ) : null}
+                      {defect.evidence ? (
+                        <p className="mt-1">Evidence: {defect.evidence.title}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {defect.reopenNote ? (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      <span className="font-medium">Reopened: </span>
+                      {defect.reopenNote}
+                    </p>
+                  ) : null}
+
+                  {defect.escalationNote ? (
+                    <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-900">
+                      <span className="font-medium">Escalated: </span>
+                      {defect.escalationNote}
+                    </p>
+                  ) : null}
+
+                  {defect.status === "RESOLVED" ? (
+                    <div className="flex flex-col items-end gap-2">
+                      <p className="text-xs text-slate-500">
+                        Confirm the fix, reopen it if anything is still outstanding, or escalate it
+                        if it needs attention from the organisation.
+                      </p>
+                      <div className="flex flex-wrap items-start justify-end gap-3">
+                        <ConfirmDefectButton projectId={portal.projectId} defectId={defect.id} />
+                      </div>
+                      <div className="grid w-full max-w-md gap-3">
+                        <ReopenDefectForm projectId={portal.projectId} defectId={defect.id} />
+                        <EscalateDefectForm projectId={portal.projectId} defectId={defect.id} />
+                      </div>
+                    </div>
+                  ) : defect.status === "CONFIRMED" && defect.confirmedAt ? (
+                    <div className="flex flex-col items-end gap-2">
+                      <p className="text-xs text-emerald-700">
+                        You confirmed this {formatDate(defect.confirmedAt.slice(0, 10))}
+                      </p>
+                      <div className="w-full max-w-md">
+                        <ReopenDefectForm projectId={portal.projectId} defectId={defect.id} />
+                      </div>
+                    </div>
+                  ) : defect.status === "CLOSED" && defect.closedAt ? (
+                    <p className="text-xs text-slate-500">
+                      Closed {formatDate(defect.closedAt.slice(0, 10))}
+                    </p>
+                  ) : defect.status !== "ESCALATED" ? (
+                    <div className="w-full max-w-md">
+                      <EscalateDefectForm projectId={portal.projectId} defectId={defect.id} />
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-sm font-semibold text-slate-900">Report a defect</p>
+            <p className="mb-3 mt-0.5 text-xs text-slate-500">
+              Tell the team about a fault in your unit that needs attention after handover.
+            </p>
+            <SubmitDefectForm projectId={portal.projectId} />
+          </div>
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="Estate operations"
+          title="Shared facilities, notices, and service requests"
+          description="The shared assets held in common on this development, the notices the organisation has published, and your own service requests and statements."
+        />
+
+        <Card className="flex flex-col gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Shared facilities</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              The roads, gates, and services held in common. These belong to the development as a
+              whole, not to any one unit.
+            </p>
+          </div>
+          {estateAssets.length === 0 ? (
+            <p className="text-sm text-slate-600">No shared facilities have been recorded yet.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Facility</TableHeaderCell>
+                  <TableHeaderCell>Category</TableHeaderCell>
+                  <TableHeaderCell>Location</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {estateAssets.map((asset) => (
+                  <TableRow key={asset.id}>
+                    <TableCell className="font-medium text-slate-900">{asset.name}</TableCell>
+                    <TableCell>{ESTATE_ASSET_CATEGORY_LABELS[asset.category]}</TableCell>
+                    <TableCell>{asset.location ?? "—"}</TableCell>
+                    <TableCell>
+                      <EstateAssetStatusBadge status={asset.status} />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        <Card className="flex flex-col gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Notices</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Announcements the organisation has published for everyone on this development.
+            </p>
+          </div>
+          {estateAnnouncements.length === 0 ? (
+            <p className="text-sm text-slate-600">There are no notices at the moment.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {estateAnnouncements.map((announcement) => (
+                <li
+                  key={announcement.id}
+                  className="flex flex-col gap-1 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-900">{announcement.title}</p>
+                    <EstateAnnouncementStatusBadge status={announcement.status} />
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {ESTATE_ANNOUNCEMENT_CATEGORY_LABELS[announcement.category]}
+                    {announcement.publishedAt
+                      ? ` · published ${formatDate(announcement.publishedAt.slice(0, 10))}`
+                      : ""}
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-slate-600">
+                    {announcement.body}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="flex flex-col gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Your service requests</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Maintenance and service issues you have raised, and what has happened since.
+            </p>
+          </div>
+          {serviceRequests.items.length === 0 ? (
+            <p className="text-sm text-slate-600">You have not raised any service requests yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {serviceRequests.items.map((request) => (
+                <li
+                  key={request.id}
+                  className="flex flex-col gap-2 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">{request.title}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {request.estateAsset
+                          ? `Shared facility: ${request.estateAsset.name}`
+                          : request.unit
+                            ? `Your unit: ${request.unit.name}`
+                            : "Your unit"}
+                        {" · "}
+                        {SERVICE_REQUEST_CATEGORY_LABELS[request.category]}
+                        {" · "}
+                        {SERVICE_REQUEST_PRIORITY_LABELS[request.priority]} priority
+                        {" · "}
+                        raised {formatDate(request.createdAt.slice(0, 10))}
+                      </p>
+                    </div>
+                    <ServiceRequestStatusBadge status={request.status} />
+                  </div>
+                  {request.description ? (
+                    <p className="text-sm text-slate-600">{request.description}</p>
+                  ) : null}
+                  {request.resolutionNote ? (
+                    <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                      <p className="font-medium text-slate-700">Organisation response</p>
+                      <p className="mt-1">{request.resolutionNote}</p>
+                    </div>
+                  ) : null}
+                  {request.status === "SUBMITTED" || request.status === "ACKNOWLEDGED" ? (
+                    <div className="flex justify-end">
+                      <CancelPortalServiceRequestButton
+                        projectId={portal.projectId}
+                        serviceRequestId={request.id}
+                      />
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-sm font-semibold text-slate-900">Raise a service request</p>
+            <p className="mb-3 mt-0.5 text-xs text-slate-500">
+              Tell the team about something that needs attention — at your unit, or on a shared
+              facility.
+            </p>
+            <SubmitPortalServiceRequestForm
+              projectId={portal.projectId}
+              estateAssets={estateAssets.map((asset) => ({ id: asset.id, name: asset.name }))}
+            />
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Your service-charge statements</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Statements issued to you for estate services. This is a record of what has been issued;
+              payment is arranged with the organisation.
+            </p>
+          </div>
+          {serviceCharges.items.length === 0 ? (
+            <p className="text-sm text-slate-600">You have no service-charge statements yet.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Period</TableHeaderCell>
+                  <TableHeaderCell>Amount</TableHeaderCell>
+                  <TableHeaderCell>Due</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {serviceCharges.items.map((charge) => {
+                  const amount = decimalToNumber(charge.amount);
+                  return (
+                    <TableRow key={charge.id}>
+                      <TableCell className="font-medium text-slate-900">
+                        {charge.periodLabel}
+                      </TableCell>
+                      <TableCell>
+                        {amount === null ? "—" : formatCurrencyFull(amount, charge.currency)}
+                      </TableCell>
+                      <TableCell>
+                        {charge.dueDate ? formatDate(charge.dueDate.slice(0, 10)) : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <ServiceChargeStatusBadge status={charge.status} />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

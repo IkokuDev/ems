@@ -3,6 +3,7 @@ import { DomainRuleError } from "./errors";
 import {
   MIN_STAKEHOLDER_NAME_LENGTH,
   assertStakeholderDetails,
+  isOccupancyStatus,
   isStakeholderRelationship,
   normaliseStakeholderName,
   stakeholderHasPortalAccess,
@@ -70,6 +71,19 @@ describe("assertStakeholderDetails", () => {
         relationship: "TENANT",
       }),
     ).toThrow(DomainRuleError);
+  });
+});
+
+describe("isOccupancyStatus", () => {
+  it("recognises the residency states the platform records", () => {
+    expect(isOccupancyStatus("OWNER_OCCUPIER")).toBe(true);
+    expect(isOccupancyStatus("TENANT")).toBe(true);
+    expect(isOccupancyStatus("ABSENTEE_OWNER")).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isOccupancyStatus("HOMEOWNER")).toBe(false);
+    expect(isOccupancyStatus("")).toBe(false);
   });
 });
 

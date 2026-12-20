@@ -16,6 +16,9 @@ import {
   CLIENT_VISIBILITIES,
   COST_CATEGORIES,
   COST_ENTRY_TYPES,
+  DEFECT_CATEGORIES,
+  DEFECT_SEVERITIES,
+  DEFECT_STATUSES,
   DELAY_REASON_CATEGORIES,
   DOCUMENT_CATEGORIES,
   DOCUMENT_STATUSES,
@@ -24,9 +27,14 @@ import {
   ENQUIRY_PROFILES,
   ENQUIRY_SOURCES,
   ENQUIRY_STATUSES,
+  ESTATE_ANNOUNCEMENT_CATEGORIES,
+  ESTATE_ASSET_CATEGORIES,
+  ESTATE_ASSET_STATUSES,
   HANDOVER_STATUSES,
   INSPECTION_STATUSES,
   INSPECTION_TYPES,
+  MANAGEMENT_TRANSFER_ITEM_STATUSES,
+  MANAGEMENT_TRANSFER_TYPES,
   MEMBERSHIP_ROLES,
   MILESTONE_STATUSES,
   PAYMENT_METHODS,
@@ -38,6 +46,8 @@ import {
   REFUND_STATUSES,
   REPORT_KINDS,
   RESERVATION_STATUSES,
+  SERVICE_REQUEST_CATEGORIES,
+  SERVICE_REQUEST_PRIORITIES,
   SITE_VISIT_STATUSES,
   SITE_VISIT_TYPES,
   SNAG_STATUSES,
@@ -50,6 +60,7 @@ import {
   UNIT_STATUSES,
   UNIT_TYPES,
   VARIATION_TYPES,
+  WARRANTY_KINDS,
   WEATHER_CONDITIONS,
 } from "@ems/domain";
 import type {
@@ -69,11 +80,15 @@ import type {
   CreateClientIssueInput,
   CreateHandoverItemInput,
   CreateInspectionInput,
+  DefectInput,
   DocumentDecisionInput,
   DocumentInput,
   DocumentRequestInput,
   DocumentUpdateInput,
+  EstateAnnouncementInput,
+  EstateAssetInput,
   HandoverAppointmentInput,
+  ManagementTransferInput,
   MilestoneInput,
   PaymentInput,
   PaymentMilestoneInput,
@@ -82,6 +97,8 @@ import type {
   ReportInput,
   ReportTemplateInput,
   ReservationInput,
+  ServiceChargeInput,
+  ServiceRequestInput,
   SiteUpdateInput,
   SiteVisitInput,
   SnagInput,
@@ -90,6 +107,7 @@ import type {
   TransactionDocumentInput,
   UnitInput,
   VariationInput,
+  WarrantyPeriodInput,
 } from "@/lib/api";
 
 /**
@@ -924,4 +942,246 @@ export function readAccessDeviceInput(formData: FormData): AccessDeviceInput {
     reference: optionalText(formData, "reference"),
     notes: optionalText(formData, "notes"),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Warranty periods (after-sales)                                      */
+/* ------------------------------------------------------------------ */
+
+export function readWarrantyInput(formData: FormData): WarrantyPeriodInput {
+  return {
+    unitId: optionalText(formData, "unitId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    label: requiredText(formData, "label"),
+    kind: enumValue(formData, "kind", WARRANTY_KINDS, "COMPREHENSIVE"),
+    startDate: optionalDate(formData, "startDate"),
+    endDate: optionalDate(formData, "endDate"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** The amended details of a warranty period a member edits. */
+export function readWarrantyUpdateInput(formData: FormData) {
+  return {
+    label: requiredText(formData, "label"),
+    kind: enumValue(formData, "kind", WARRANTY_KINDS, "COMPREHENSIVE"),
+    startDate: optionalDate(formData, "startDate"),
+    endDate: optionalDate(formData, "endDate"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Defect cases (after-sales)                                          */
+/* ------------------------------------------------------------------ */
+
+export function readDefectInput(formData: FormData): DefectInput {
+  return {
+    unitId: optionalText(formData, "unitId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    warrantyId: optionalText(formData, "warrantyId"),
+    reference: optionalText(formData, "reference"),
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    location: optionalText(formData, "location"),
+    category: enumValue(formData, "category", DEFECT_CATEGORIES, "OTHER"),
+    severity: enumValue(formData, "severity", DEFECT_SEVERITIES, "MEDIUM"),
+    status: enumValue(formData, "status", DEFECT_STATUSES, "REPORTED"),
+    raisedByClient: checkboxValue(formData, "raisedByClient"),
+  };
+}
+
+/** The narrower edit a member makes on an existing case's details. */
+export function readDefectUpdateInput(formData: FormData) {
+  return {
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    location: optionalText(formData, "location"),
+    category: enumValue(formData, "category", DEFECT_CATEGORIES, "OTHER"),
+    severity: enumValue(formData, "severity", DEFECT_SEVERITIES, "MEDIUM"),
+  };
+}
+
+/** The organisation's triage: a case's category and severity. */
+export function readDefectClassifyInput(formData: FormData) {
+  return {
+    category: enumValue(formData, "category", DEFECT_CATEGORIES, "OTHER"),
+    severity: enumValue(formData, "severity", DEFECT_SEVERITIES, "MEDIUM"),
+  };
+}
+
+/** The member who takes a case on. */
+export function readDefectAssignInput(formData: FormData) {
+  return { assignedToUserId: optionalText(formData, "assignedToUserId") };
+}
+
+/** The organisation's first response to a case. */
+export function readDefectRespondInput(formData: FormData) {
+  return { responseNote: requiredText(formData, "responseNote") };
+}
+
+/** The organisation's fix, with a note and optional evidence document. */
+export function readDefectResolveInput(formData: FormData) {
+  return {
+    resolutionNote: requiredText(formData, "resolutionNote"),
+    evidenceDocumentId: optionalText(formData, "evidenceDocumentId"),
+  };
+}
+
+/** The note added when either side escalates a case. */
+export function readDefectEscalateInput(formData: FormData) {
+  return { escalationNote: requiredText(formData, "escalationNote") };
+}
+
+/** The note a client leaves when a fix is not good enough. */
+export function readDefectReopenInput(formData: FormData) {
+  return { reopenNote: requiredText(formData, "reopenNote") };
+}
+
+/* ------------------------------------------------------------------ */
+/* Estate operations                                                   */
+/* ------------------------------------------------------------------ */
+
+export function readEstateAssetInput(formData: FormData): EstateAssetInput {
+  return {
+    buildingId: optionalText(formData, "buildingId"),
+    unitId: optionalText(formData, "unitId"),
+    name: requiredText(formData, "name"),
+    category: enumValue(formData, "category", ESTATE_ASSET_CATEGORIES, "OTHER"),
+    status: enumValue(formData, "status", ESTATE_ASSET_STATUSES, "PLANNED"),
+    location: optionalText(formData, "location"),
+    quantity: optionalNumber(formData, "quantity") ?? undefined,
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+export function readServiceRequestInput(formData: FormData): ServiceRequestInput {
+  return {
+    unitId: optionalText(formData, "unitId"),
+    estateAssetId: optionalText(formData, "estateAssetId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    category: enumValue(formData, "category", SERVICE_REQUEST_CATEGORIES, "OTHER"),
+    priority: enumValue(formData, "priority", SERVICE_REQUEST_PRIORITIES, "MEDIUM"),
+  };
+}
+
+/** The narrower edit a member makes on an existing request's details. */
+export function readServiceRequestUpdateInput(formData: FormData) {
+  return {
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    category: enumValue(formData, "category", SERVICE_REQUEST_CATEGORIES, "OTHER"),
+    priority: enumValue(formData, "priority", SERVICE_REQUEST_PRIORITIES, "MEDIUM"),
+  };
+}
+
+/** The member who takes a request on. */
+export function readServiceRequestAssignInput(formData: FormData) {
+  return { assignedToUserId: optionalText(formData, "assignedToUserId") };
+}
+
+/** The work done to resolve a request. */
+export function readServiceRequestResolveInput(formData: FormData) {
+  return { resolutionNote: requiredText(formData, "resolutionNote") };
+}
+
+/** The reason a request is cancelled. */
+export function readServiceRequestCancelInput(formData: FormData) {
+  return { cancellationReason: optionalText(formData, "cancellationReason") };
+}
+
+export function readEstateAnnouncementInput(formData: FormData): EstateAnnouncementInput {
+  return {
+    title: requiredText(formData, "title"),
+    body: requiredText(formData, "body"),
+    category: enumValue(formData, "category", ESTATE_ANNOUNCEMENT_CATEGORIES, "GENERAL"),
+  };
+}
+
+/** The narrower edit a member makes on a drafted notice. */
+export function readEstateAnnouncementUpdateInput(formData: FormData) {
+  return {
+    title: requiredText(formData, "title"),
+    body: requiredText(formData, "body"),
+    category: enumValue(formData, "category", ESTATE_ANNOUNCEMENT_CATEGORIES, "GENERAL"),
+  };
+}
+
+export function readServiceChargeInput(formData: FormData): ServiceChargeInput {
+  return {
+    unitId: optionalText(formData, "unitId"),
+    stakeholderId: optionalText(formData, "stakeholderId"),
+    periodLabel: requiredText(formData, "periodLabel"),
+    amount: optionalNumber(formData, "amount"),
+    currency: optionalCurrency(formData),
+    dueDate: optionalDate(formData, "dueDate"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+export function readManagementTransferInput(formData: FormData): ManagementTransferInput {
+  return {
+    type: enumValue(formData, "type", MANAGEMENT_TRANSFER_TYPES, "DEVELOPER_TO_ASSOCIATION"),
+    fromPartyName: requiredText(formData, "fromPartyName"),
+    toPartyName: requiredText(formData, "toPartyName"),
+    effectiveDate: optionalDate(formData, "effectiveDate"),
+    notes: optionalText(formData, "notes"),
+    items: linesValue(formData, "items"),
+  };
+}
+
+/** The narrower edit a member makes on a transfer's details. */
+export function readManagementTransferUpdateInput(formData: FormData) {
+  return {
+    type: enumValue(formData, "type", MANAGEMENT_TRANSFER_TYPES, "DEVELOPER_TO_ASSOCIATION"),
+    fromPartyName: requiredText(formData, "fromPartyName"),
+    toPartyName: requiredText(formData, "toPartyName"),
+    effectiveDate: optionalDate(formData, "effectiveDate"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/** The effective date a transfer completes against. */
+export function readManagementTransferCompleteInput(formData: FormData) {
+  return { effectiveDate: optionalDate(formData, "effectiveDate") };
+}
+
+/** The reason a transfer is cancelled. */
+export function readManagementTransferCancelInput(formData: FormData) {
+  return { cancellationReason: optionalText(formData, "cancellationReason") };
+}
+
+/** One step added to a transfer's checklist. */
+export function readTransferItemInput(formData: FormData) {
+  return {
+    label: requiredText(formData, "label"),
+    sequence: optionalNumber(formData, "sequence") ?? undefined,
+  };
+}
+
+/** The amended state of a checklist step. */
+export function readTransferItemUpdateInput(formData: FormData) {
+  return {
+    label: requiredText(formData, "label"),
+    status: enumValue(formData, "status", MANAGEMENT_TRANSFER_ITEM_STATUSES, "PENDING"),
+    notes: optionalText(formData, "notes"),
+  };
+}
+
+/* The estate-operations actions a client takes, through the portal. */
+
+export function readPortalServiceRequestInput(formData: FormData) {
+  return {
+    title: requiredText(formData, "title"),
+    description: optionalText(formData, "description"),
+    category: enumValue(formData, "category", SERVICE_REQUEST_CATEGORIES, "OTHER"),
+    priority: enumValue(formData, "priority", SERVICE_REQUEST_PRIORITIES, "MEDIUM"),
+    estateAssetId: optionalText(formData, "estateAssetId"),
+  };
+}
+
+export function readPortalServiceRequestCancelInput(formData: FormData) {
+  return { cancellationReason: optionalText(formData, "cancellationReason") };
 }

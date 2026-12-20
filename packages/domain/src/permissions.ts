@@ -51,6 +51,10 @@ export const PERMISSIONS = [
   "allocation:manage",
   "transaction_document:read",
   "transaction_document:manage",
+  "defect:read",
+  "defect:manage",
+  "estate:read",
+  "estate:manage",
   "audit:read",
   "portal:read",
 ] as const;
@@ -113,6 +117,10 @@ const ROLE_PERMISSIONS: Record<MembershipRole, readonly Permission[]> = {
     "allocation:manage",
     "transaction_document:read",
     "transaction_document:manage",
+    "defect:read",
+    "defect:manage",
+    "estate:read",
+    "estate:manage",
     "audit:read",
   ],
   MEMBER: [

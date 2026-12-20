@@ -74,6 +74,7 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
   const canReadReports = hasPermission(session, "report:read");
   const canReadDocuments = hasPermission(session, "document:read");
   const canReadClients = hasPermission(session, "client:read");
+  const canReadEstate = hasPermission(session, "estate:read");
 
   const { members: team } = await fetchProjectTeam(session, projectId);
   const organisationMembers: MemberRecord[] = canReadMembers
@@ -155,6 +156,14 @@ async function LiveProjectDetail({ params }: { params: Promise<{ projectId: stri
                 className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
               >
                 Client relations
+              </Link>
+            ) : null}
+            {canReadEstate ? (
+              <Link
+                href={`/projects/${project.id}/estate-operations`}
+                className="inline-flex items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Estate operations
               </Link>
             ) : null}
             <ProjectStatusBadge status={project.status} />

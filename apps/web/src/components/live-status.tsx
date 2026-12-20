@@ -11,22 +11,31 @@ import type {
   ClientIssueStatus,
   ClientLifecycleStage,
   DeadlineState,
+  DefectStatus,
   DocumentApprovalStatus,
   DocumentRequestStatus,
   DocumentStatus,
   EnquiryStatus,
+  EstateAnnouncementStatus,
+  EstateAssetStatus,
   HandoverAppointmentStatus,
   HandoverStatus,
   InspectionStatus,
   InvitationStatus,
+  ManagementTransferItemStatus,
+  ManagementTransferStatus,
   MembershipRole,
   MilestoneStatus,
+  OccupancyStatus,
   PaymentState,
   PhaseStatus,
   ProjectHealth,
   ProjectStatus,
   ReportStatus,
   ReservationStatus,
+  ServiceChargeStatus,
+  ServiceRequestPriority,
+  ServiceRequestStatus,
   SiteVisitStatus,
   SnagStatus,
   StakeholderRelationship,
@@ -35,6 +44,7 @@ import type {
   TransactionDocumentGroup,
   TransactionDocumentStatus,
   UnitStatus,
+  WarrantyStatus,
 } from "@ems/domain";
 import {
   ACCESS_DEVICE_KIND_LABELS,
@@ -47,22 +57,31 @@ import {
   CLIENT_ISSUE_STATUS_LABELS,
   CLIENT_LIFECYCLE_STAGE_LABELS,
   DEADLINE_STATE_LABELS,
+  DEFECT_STATUS_LABELS,
   DOCUMENT_APPROVAL_STATUS_LABELS,
   DOCUMENT_REQUEST_STATUS_LABELS,
   DOCUMENT_STATUS_LABELS,
   ENQUIRY_STATUS_LABELS,
+  ESTATE_ANNOUNCEMENT_STATUS_LABELS,
+  ESTATE_ASSET_STATUS_LABELS,
   HANDOVER_APPOINTMENT_STATUS_LABELS,
   HANDOVER_STATUS_LABELS,
   INSPECTION_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
+  MANAGEMENT_TRANSFER_ITEM_STATUS_LABELS,
+  MANAGEMENT_TRANSFER_STATUS_LABELS,
   MEMBERSHIP_ROLE_LABELS,
   MILESTONE_STATUS_LABELS,
+  OCCUPANCY_STATUS_LABELS,
   PAYMENT_STATE_LABELS,
   PHASE_STATUS_LABELS,
   PROJECT_HEALTH_LABELS,
   PROJECT_STATUS_LABELS,
   REPORT_STATUS_LABELS,
   RESERVATION_STATUS_LABELS,
+  SERVICE_CHARGE_STATUS_LABELS,
+  SERVICE_REQUEST_PRIORITY_LABELS,
+  SERVICE_REQUEST_STATUS_LABELS,
   SITE_VISIT_STATUS_LABELS,
   SNAG_STATUS_LABELS,
   STAKEHOLDER_RELATIONSHIP_LABELS,
@@ -71,6 +90,7 @@ import {
   TRANSACTION_DOCUMENT_GROUP_LABELS,
   TRANSACTION_DOCUMENT_STATUS_LABELS,
   UNIT_STATUS_LABELS,
+  WARRANTY_STATUS_LABELS,
 } from "@/lib/labels";
 
 /**
@@ -243,6 +263,23 @@ const ACCESS_DEVICE_KIND_TONES: Record<AccessDeviceKind, Tone> = {
   OTHER: "neutral",
 };
 
+const DEFECT_STATUS_TONES: Record<DefectStatus, Tone> = {
+  REPORTED: "warning",
+  ACKNOWLEDGED: "info",
+  IN_PROGRESS: "info",
+  RESOLVED: "info",
+  CONFIRMED: "success",
+  REOPENED: "danger",
+  ESCALATED: "danger",
+  CLOSED: "neutral",
+};
+
+const WARRANTY_STATUS_TONES: Record<WarrantyStatus, Tone> = {
+  SCHEDULED: "info",
+  ACTIVE: "success",
+  EXPIRED: "neutral",
+};
+
 const PAYMENT_STATE_TONES: Record<PaymentState, Tone> = {
   PAID: "success",
   PART_PAID: "info",
@@ -360,6 +397,64 @@ const TRANSACTION_DOCUMENT_STATUS_TONES: Record<TransactionDocumentStatus, Tone>
   WAIVED: "neutral",
 };
 
+const ESTATE_ASSET_STATUS_TONES: Record<EstateAssetStatus, Tone> = {
+  PLANNED: "neutral",
+  ACTIVE: "success",
+  MAINTENANCE: "warning",
+  RETIRED: "neutral",
+};
+
+const OCCUPANCY_STATUS_TONES: Record<OccupancyStatus, Tone> = {
+  OWNER_OCCUPIER: "success",
+  TENANT: "info",
+  VACANT: "neutral",
+  ABSENTEE_OWNER: "warning",
+  OTHER: "neutral",
+};
+
+const SERVICE_REQUEST_STATUS_TONES: Record<ServiceRequestStatus, Tone> = {
+  SUBMITTED: "warning",
+  ACKNOWLEDGED: "info",
+  IN_PROGRESS: "info",
+  RESOLVED: "success",
+  CLOSED: "neutral",
+  CANCELLED: "neutral",
+};
+
+const SERVICE_REQUEST_PRIORITY_TONES: Record<ServiceRequestPriority, Tone> = {
+  LOW: "neutral",
+  MEDIUM: "info",
+  HIGH: "warning",
+  URGENT: "danger",
+};
+
+const ESTATE_ANNOUNCEMENT_STATUS_TONES: Record<EstateAnnouncementStatus, Tone> = {
+  DRAFT: "neutral",
+  PUBLISHED: "success",
+  ARCHIVED: "neutral",
+};
+
+const SERVICE_CHARGE_STATUS_TONES: Record<ServiceChargeStatus, Tone> = {
+  DRAFT: "neutral",
+  ISSUED: "warning",
+  PAID: "success",
+  VOID: "neutral",
+};
+
+const MANAGEMENT_TRANSFER_STATUS_TONES: Record<ManagementTransferStatus, Tone> = {
+  DRAFT: "neutral",
+  IN_PROGRESS: "info",
+  COMPLETED: "success",
+  CANCELLED: "neutral",
+};
+
+const MANAGEMENT_TRANSFER_ITEM_STATUS_TONES: Record<ManagementTransferItemStatus, Tone> = {
+  PENDING: "warning",
+  IN_PROGRESS: "info",
+  COMPLETE: "success",
+  NOT_APPLICABLE: "neutral",
+};
+
 export function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   return <Badge tone={PROJECT_STATUS_TONES[status]}>{PROJECT_STATUS_LABELS[status]}</Badge>;
 }
@@ -458,6 +553,14 @@ export function AccessDeviceKindBadge({ kind }: { kind: AccessDeviceKind }) {
   return <Badge tone={ACCESS_DEVICE_KIND_TONES[kind]}>{ACCESS_DEVICE_KIND_LABELS[kind]}</Badge>;
 }
 
+export function DefectStatusBadge({ status }: { status: DefectStatus }) {
+  return <Badge tone={DEFECT_STATUS_TONES[status]}>{DEFECT_STATUS_LABELS[status]}</Badge>;
+}
+
+export function WarrantyStatusBadge({ status }: { status: WarrantyStatus }) {
+  return <Badge tone={WARRANTY_STATUS_TONES[status]}>{WARRANTY_STATUS_LABELS[status]}</Badge>;
+}
+
 export function PaymentStateBadge({ state }: { state: PaymentState }) {
   return <Badge tone={PAYMENT_STATE_TONES[state]}>{PAYMENT_STATE_LABELS[state]}</Badge>;
 }
@@ -536,4 +639,60 @@ export function TransactionDocumentStatusBadge({ status }: { status: Transaction
 
 export function TransactionDocumentGroupBadge({ group }: { group: TransactionDocumentGroup }) {
   return <Badge tone="neutral">{TRANSACTION_DOCUMENT_GROUP_LABELS[group]}</Badge>;
+}
+
+export function EstateAssetStatusBadge({ status }: { status: EstateAssetStatus }) {
+  return <Badge tone={ESTATE_ASSET_STATUS_TONES[status]}>{ESTATE_ASSET_STATUS_LABELS[status]}</Badge>;
+}
+
+export function OccupancyStatusBadge({ status }: { status: OccupancyStatus }) {
+  return <Badge tone={OCCUPANCY_STATUS_TONES[status]}>{OCCUPANCY_STATUS_LABELS[status]}</Badge>;
+}
+
+export function ServiceRequestStatusBadge({ status }: { status: ServiceRequestStatus }) {
+  return (
+    <Badge tone={SERVICE_REQUEST_STATUS_TONES[status]}>{SERVICE_REQUEST_STATUS_LABELS[status]}</Badge>
+  );
+}
+
+export function ServiceRequestPriorityBadge({ priority }: { priority: ServiceRequestPriority }) {
+  return (
+    <Badge tone={SERVICE_REQUEST_PRIORITY_TONES[priority]}>
+      {SERVICE_REQUEST_PRIORITY_LABELS[priority]}
+    </Badge>
+  );
+}
+
+export function EstateAnnouncementStatusBadge({ status }: { status: EstateAnnouncementStatus }) {
+  return (
+    <Badge tone={ESTATE_ANNOUNCEMENT_STATUS_TONES[status]}>
+      {ESTATE_ANNOUNCEMENT_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function ServiceChargeStatusBadge({ status }: { status: ServiceChargeStatus }) {
+  return (
+    <Badge tone={SERVICE_CHARGE_STATUS_TONES[status]}>{SERVICE_CHARGE_STATUS_LABELS[status]}</Badge>
+  );
+}
+
+export function ManagementTransferStatusBadge({ status }: { status: ManagementTransferStatus }) {
+  return (
+    <Badge tone={MANAGEMENT_TRANSFER_STATUS_TONES[status]}>
+      {MANAGEMENT_TRANSFER_STATUS_LABELS[status]}
+    </Badge>
+  );
+}
+
+export function ManagementTransferItemStatusBadge({
+  status,
+}: {
+  status: ManagementTransferItemStatus;
+}) {
+  return (
+    <Badge tone={MANAGEMENT_TRANSFER_ITEM_STATUS_TONES[status]}>
+      {MANAGEMENT_TRANSFER_ITEM_STATUS_LABELS[status]}
+    </Badge>
+  );
 }

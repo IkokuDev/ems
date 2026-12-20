@@ -21,6 +21,10 @@ import type {
   CostCategory,
   CostEntryType,
   DeadlineSummary,
+  DefectCategory,
+  DefectSeverity,
+  DefectStatus,
+  DefectSummary,
   DelayReasonCategory,
   DocumentApprovalStatus,
   DocumentCategory,
@@ -32,6 +36,10 @@ import type {
   EnquiryProfile,
   EnquirySource,
   EnquiryStatus,
+  EstateAnnouncementCategory,
+  EstateAnnouncementStatus,
+  EstateAssetCategory,
+  EstateAssetStatus,
   FinancialSummary,
   HandoverAppointmentStatus,
   HandoverStatus,
@@ -39,9 +47,14 @@ import type {
   InspectionStatus,
   InspectionType,
   InvitationStatus,
+  ManagementTransferItemStatus,
+  ManagementTransferStatus,
+  ManagementTransferSummary,
+  ManagementTransferType,
   MembershipRole,
   MilestoneDelay,
   MilestoneStatus,
+  OccupancyStatus,
   PaymentMethod,
   PaymentPlanSummary,
   Permission,
@@ -55,6 +68,12 @@ import type {
   ReportStatus,
   RefundStatus,
   ReservationStatus,
+  ServiceChargeStatus,
+  ServiceChargeSummary,
+  ServiceRequestCategory,
+  ServiceRequestPriority,
+  ServiceRequestStatus,
+  ServiceRequestSummary,
   SiteVisitStatus,
   SiteVisitType,
   SnagStatus,
@@ -71,6 +90,8 @@ import type {
   VariationStatus,
   VariationType,
   VariationSummary,
+  WarrantyKind,
+  WarrantyStatus,
   WeatherCondition,
 } from "@ems/domain";
 import { webEnv } from "@/lib/env";
@@ -1737,6 +1758,7 @@ export interface StakeholderRecord {
   email: string;
   phone: string | null;
   relationship: StakeholderRelationship;
+  occupancyStatus: OccupancyStatus | null;
   notes: string | null;
   accessGrantedAt: string | null;
   createdByUserId: string | null;
@@ -1752,6 +1774,7 @@ export interface StakeholderInput {
   email: string;
   phone?: string | null;
   relationship: StakeholderRelationship;
+  occupancyStatus?: OccupancyStatus | null;
   unitId?: string | null;
   notes?: string | null;
 }
@@ -2913,6 +2936,236 @@ export function deleteAccessDevice(session: ApiSession, accessDeviceId: string):
 }
 
 /* ------------------------------------------------------------------ */
+/* Warranty periods                                                    */
+/* ------------------------------------------------------------------ */
+
+/** The defects-liability or warranty cover recorded against a unit. */
+export interface WarrantyPeriodRecord {
+  id: string;
+  projectId: string;
+  unitId: string | null;
+  stakeholderId: string | null;
+  label: string;
+  kind: WarrantyKind;
+  startDate: string | null;
+  endDate: string | null;
+  notes: string | null;
+  status: WarrantyStatus;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+}
+
+export interface WarrantyPeriodInput {
+  unitId?: string | null;
+  stakeholderId?: string | null;
+  label: string;
+  kind?: WarrantyKind;
+  startDate?: string | null;
+  endDate?: string | null;
+  notes?: string | null;
+}
+
+export function fetchProjectWarranties(
+  session: ApiSession,
+  projectId: string,
+): Promise<{ warranties: WarrantyPeriodRecord[] }> {
+  return request<{ warranties: WarrantyPeriodRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/warranties`,
+  );
+}
+
+export function createWarranty(
+  session: ApiSession,
+  projectId: string,
+  input: WarrantyPeriodInput,
+): Promise<{ warranty: WarrantyPeriodRecord }> {
+  return request<{ warranty: WarrantyPeriodRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/warranties`,
+    input,
+  );
+}
+
+export function updateWarranty(
+  session: ApiSession,
+  warrantyId: string,
+  input: Partial<WarrantyPeriodInput>,
+): Promise<{ warranty: WarrantyPeriodRecord }> {
+  return request<{ warranty: WarrantyPeriodRecord }>(
+    session,
+    "PATCH",
+    `/warranties/${warrantyId}`,
+    input,
+  );
+}
+
+export function deleteWarranty(session: ApiSession, warrantyId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/warranties/${warrantyId}`);
+}
+
+/* ------------------------------------------------------------------ */
+/* Defect cases                                                        */
+/* ------------------------------------------------------------------ */
+
+/** An after-sales case against an authorised unit, and the record of fixing it. */
+export interface DefectRecord {
+  id: string;
+  projectId: string;
+  unitId: string | null;
+  stakeholderId: string | null;
+  warrantyId: string | null;
+  reference: string | null;
+  title: string;
+  description: string | null;
+  location: string | null;
+  category: DefectCategory;
+  severity: DefectSeverity;
+  status: DefectStatus;
+  raisedByClient: boolean;
+  raisedByUserId: string | null;
+  assignedToUserId: string | null;
+  respondedByUserId: string | null;
+  responseNote: string | null;
+  respondedAt: string | null;
+  resolvedByUserId: string | null;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  confirmedByUserId: string | null;
+  confirmedAt: string | null;
+  reopenedAt: string | null;
+  reopenNote: string | null;
+  escalatedAt: string | null;
+  escalationNote: string | null;
+  closedAt: string | null;
+  evidenceDocumentId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+  warranty: { id: string; label: string; kind: WarrantyKind } | null;
+  assignedTo: { id: string; name: string | null; email: string } | null;
+  respondedBy: { id: string; name: string | null; email: string } | null;
+  resolvedBy: { id: string; name: string | null; email: string } | null;
+  evidence: { id: string; title: string } | null;
+}
+
+export interface DefectInput {
+  unitId?: string | null;
+  stakeholderId?: string | null;
+  warrantyId?: string | null;
+  reference?: string | null;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  category?: DefectCategory;
+  severity?: DefectSeverity;
+  status?: DefectStatus;
+  raisedByClient?: boolean;
+}
+
+export function fetchProjectDefects(
+  session: ApiSession,
+  projectId: string,
+  status?: DefectStatus,
+): Promise<{ defects: DefectRecord[]; summary: DefectSummary }> {
+  const query = status ? `?status=${status}` : "";
+  return request<{ defects: DefectRecord[]; summary: DefectSummary }>(
+    session,
+    "GET",
+    `/projects/${projectId}/defects${query}`,
+  );
+}
+
+export function createDefect(
+  session: ApiSession,
+  projectId: string,
+  input: DefectInput,
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/defects`,
+    input,
+  );
+}
+
+export function updateDefect(
+  session: ApiSession,
+  defectId: string,
+  input: Partial<DefectInput>,
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "PATCH", `/defects/${defectId}`, input);
+}
+
+export function classifyDefect(
+  session: ApiSession,
+  defectId: string,
+  input: { category?: DefectCategory; severity?: DefectSeverity },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/classify`, input);
+}
+
+export function assignDefect(
+  session: ApiSession,
+  defectId: string,
+  assignedToUserId: string | null,
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/assign`, {
+    assignedToUserId,
+  });
+}
+
+export function acknowledgeDefect(
+  session: ApiSession,
+  defectId: string,
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/acknowledge`);
+}
+
+export function respondToDefect(
+  session: ApiSession,
+  defectId: string,
+  input: { responseNote: string },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/respond`, input);
+}
+
+/** Record the organisation's fix for a defect, with a note and optional evidence. */
+export function resolveDefect(
+  session: ApiSession,
+  defectId: string,
+  input: { resolutionNote: string; evidenceDocumentId?: string | null },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/resolve`, input);
+}
+
+export function escalateDefect(
+  session: ApiSession,
+  defectId: string,
+  input: { escalationNote: string },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/escalate`, input);
+}
+
+export function closeDefect(
+  session: ApiSession,
+  defectId: string,
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(session, "POST", `/defects/${defectId}/close`);
+}
+
+export function deleteDefect(session: ApiSession, defectId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/defects/${defectId}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Enquiries, site visits, reservations, allocations, checklist        */
 /* ------------------------------------------------------------------ */
 
@@ -3457,6 +3710,603 @@ export function deleteTransactionDocument(
 }
 
 /* ------------------------------------------------------------------ */
+/* Estate operations: shared assets, service requests, notices,        */
+/* service charges, and management transfers                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A shared estate asset: the road, the gate house, the borehole, the communal
+ * generator — held in common, so it has no `unitId`. A record with a `unitId`
+ * is a private asset inside one household, not a shared one.
+ */
+export interface EstateAssetRecord {
+  id: string;
+  projectId: string;
+  buildingId: string | null;
+  unitId: string | null;
+  name: string;
+  category: EstateAssetCategory;
+  status: EstateAssetStatus;
+  location: string | null;
+  quantity: number;
+  notes: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  building: { id: string; name: string } | null;
+  unit: { id: string; name: string } | null;
+}
+
+export interface EstateAssetInput {
+  buildingId?: string | null;
+  unitId?: string | null;
+  name: string;
+  category?: EstateAssetCategory;
+  status?: EstateAssetStatus;
+  location?: string | null;
+  quantity?: number;
+  notes?: string | null;
+}
+
+export function fetchProjectEstateAssets(
+  session: ApiSession,
+  projectId: string,
+  status?: EstateAssetStatus,
+): Promise<{ estateAssets: EstateAssetRecord[] }> {
+  const query = status ? `?status=${status}` : "";
+  return request<{ estateAssets: EstateAssetRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/estate-assets${query}`,
+  );
+}
+
+export function createEstateAsset(
+  session: ApiSession,
+  projectId: string,
+  input: EstateAssetInput,
+): Promise<{ estateAsset: EstateAssetRecord }> {
+  return request<{ estateAsset: EstateAssetRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/estate-assets`,
+    input,
+  );
+}
+
+export function updateEstateAsset(
+  session: ApiSession,
+  estateAssetId: string,
+  input: Partial<EstateAssetInput>,
+): Promise<{ estateAsset: EstateAssetRecord }> {
+  return request<{ estateAsset: EstateAssetRecord }>(
+    session,
+    "PATCH",
+    `/estate-assets/${estateAssetId}`,
+    input,
+  );
+}
+
+export function deleteEstateAsset(session: ApiSession, estateAssetId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/estate-assets/${estateAssetId}`);
+}
+
+/**
+ * A job raised against a private unit or a shared estate asset — never both,
+ * never neither. The target is what the work is about.
+ */
+export interface ServiceRequestRecord {
+  id: string;
+  projectId: string;
+  unitId: string | null;
+  estateAssetId: string | null;
+  stakeholderId: string | null;
+  title: string;
+  description: string | null;
+  category: ServiceRequestCategory;
+  priority: ServiceRequestPriority;
+  status: ServiceRequestStatus;
+  raisedByUserId: string | null;
+  assignedToUserId: string | null;
+  acknowledgedAt: string | null;
+  acknowledgedByUserId: string | null;
+  resolvedAt: string | null;
+  resolvedByUserId: string | null;
+  resolutionNote: string | null;
+  closedAt: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  estateAsset: { id: string; name: string; category: EstateAssetCategory } | null;
+  stakeholder: { id: string; name: string } | null;
+  assignedTo: { id: string; name: string | null; email: string } | null;
+  acknowledgedBy: { id: string; name: string | null } | null;
+  resolvedBy: { id: string; name: string | null } | null;
+}
+
+export interface ServiceRequestInput {
+  unitId?: string | null;
+  estateAssetId?: string | null;
+  stakeholderId?: string | null;
+  title: string;
+  description?: string | null;
+  category?: ServiceRequestCategory;
+  priority?: ServiceRequestPriority;
+}
+
+export function fetchProjectServiceRequests(
+  session: ApiSession,
+  projectId: string,
+  status?: ServiceRequestStatus,
+): Promise<{ serviceRequests: ServiceRequestRecord[]; summary: ServiceRequestSummary }> {
+  const query = status ? `?status=${status}` : "";
+  return request<{ serviceRequests: ServiceRequestRecord[]; summary: ServiceRequestSummary }>(
+    session,
+    "GET",
+    `/projects/${projectId}/service-requests${query}`,
+  );
+}
+
+export function createServiceRequest(
+  session: ApiSession,
+  projectId: string,
+  input: ServiceRequestInput,
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/service-requests`,
+    input,
+  );
+}
+
+export function updateServiceRequest(
+  session: ApiSession,
+  serviceRequestId: string,
+  input: Partial<ServiceRequestInput> & { assignedToUserId?: string | null },
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "PATCH",
+    `/service-requests/${serviceRequestId}`,
+    input,
+  );
+}
+
+/** Assign a request, or clear the assignee by passing `null`. */
+export function assignServiceRequest(
+  session: ApiSession,
+  serviceRequestId: string,
+  assignedToUserId: string | null,
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/service-requests/${serviceRequestId}/assign`,
+    { assignedToUserId },
+  );
+}
+
+export function acknowledgeServiceRequest(
+  session: ApiSession,
+  serviceRequestId: string,
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/service-requests/${serviceRequestId}/acknowledge`,
+  );
+}
+
+/** Record the work done to resolve a request. */
+export function resolveServiceRequest(
+  session: ApiSession,
+  serviceRequestId: string,
+  input: { resolutionNote: string },
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/service-requests/${serviceRequestId}/resolve`,
+    input,
+  );
+}
+
+export function closeServiceRequest(
+  session: ApiSession,
+  serviceRequestId: string,
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/service-requests/${serviceRequestId}/close`,
+  );
+}
+
+export function cancelServiceRequest(
+  session: ApiSession,
+  serviceRequestId: string,
+  input: { cancellationReason?: string | null } = {},
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/service-requests/${serviceRequestId}/cancel`,
+    input,
+  );
+}
+
+export function deleteServiceRequest(session: ApiSession, serviceRequestId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/service-requests/${serviceRequestId}`);
+}
+
+/** A notice an estate publishes to everyone who lives in or holds an interest in it. */
+export interface EstateAnnouncementRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  title: string;
+  body: string;
+  category: EstateAnnouncementCategory;
+  status: EstateAnnouncementStatus;
+  publishedAt: string | null;
+  publishedByUserId: string | null;
+  archivedAt: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  publishedBy: { id: string; name: string | null } | null;
+}
+
+export interface EstateAnnouncementInput {
+  title: string;
+  body: string;
+  category?: EstateAnnouncementCategory;
+  status?: EstateAnnouncementStatus;
+}
+
+export function fetchProjectEstateAnnouncements(
+  session: ApiSession,
+  projectId: string,
+  status?: EstateAnnouncementStatus,
+): Promise<{ estateAnnouncements: EstateAnnouncementRecord[] }> {
+  const query = status ? `?status=${status}` : "";
+  return request<{ estateAnnouncements: EstateAnnouncementRecord[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/estate-announcements${query}`,
+  );
+}
+
+export function createEstateAnnouncement(
+  session: ApiSession,
+  projectId: string,
+  input: EstateAnnouncementInput,
+): Promise<{ estateAnnouncement: EstateAnnouncementRecord }> {
+  return request<{ estateAnnouncement: EstateAnnouncementRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/estate-announcements`,
+    input,
+  );
+}
+
+export function updateEstateAnnouncement(
+  session: ApiSession,
+  announcementId: string,
+  input: Partial<EstateAnnouncementInput>,
+): Promise<{ estateAnnouncement: EstateAnnouncementRecord }> {
+  return request<{ estateAnnouncement: EstateAnnouncementRecord }>(
+    session,
+    "PATCH",
+    `/estate-announcements/${announcementId}`,
+    input,
+  );
+}
+
+export function publishEstateAnnouncement(
+  session: ApiSession,
+  announcementId: string,
+): Promise<{ estateAnnouncement: EstateAnnouncementRecord }> {
+  return request<{ estateAnnouncement: EstateAnnouncementRecord }>(
+    session,
+    "POST",
+    `/estate-announcements/${announcementId}/publish`,
+  );
+}
+
+export function archiveEstateAnnouncement(
+  session: ApiSession,
+  announcementId: string,
+): Promise<{ estateAnnouncement: EstateAnnouncementRecord }> {
+  return request<{ estateAnnouncement: EstateAnnouncementRecord }>(
+    session,
+    "POST",
+    `/estate-announcements/${announcementId}/archive`,
+  );
+}
+
+export function deleteEstateAnnouncement(
+  session: ApiSession,
+  announcementId: string,
+): Promise<void> {
+  return request<void>(session, "DELETE", `/estate-announcements/${announcementId}`);
+}
+
+/**
+ * A placeholder read model for estate service charges: the period, amount,
+ * currency, and due date. It does not compute charges or reconcile payments.
+ */
+export interface ServiceChargeRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  unitId: string | null;
+  stakeholderId: string | null;
+  periodLabel: string;
+  amount: string | null;
+  currency: string;
+  dueDate: string | null;
+  status: ServiceChargeStatus;
+  issuedAt: string | null;
+  paidAt: string | null;
+  notes: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  unit: { id: string; name: string } | null;
+  stakeholder: { id: string; name: string } | null;
+}
+
+export interface ServiceChargeInput {
+  unitId?: string | null;
+  stakeholderId?: string | null;
+  periodLabel: string;
+  amount?: number | string | null;
+  currency?: string;
+  dueDate?: string | null;
+  status?: ServiceChargeStatus;
+  notes?: string | null;
+}
+
+export function fetchProjectServiceCharges(
+  session: ApiSession,
+  projectId: string,
+  status?: ServiceChargeStatus,
+): Promise<{ serviceCharges: ServiceChargeRecord[]; summary: ServiceChargeSummary }> {
+  const query = status ? `?status=${status}` : "";
+  return request<{ serviceCharges: ServiceChargeRecord[]; summary: ServiceChargeSummary }>(
+    session,
+    "GET",
+    `/projects/${projectId}/service-charges${query}`,
+  );
+}
+
+export function createServiceCharge(
+  session: ApiSession,
+  projectId: string,
+  input: ServiceChargeInput,
+): Promise<{ serviceCharge: ServiceChargeRecord }> {
+  return request<{ serviceCharge: ServiceChargeRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/service-charges`,
+    input,
+  );
+}
+
+export function updateServiceCharge(
+  session: ApiSession,
+  serviceChargeId: string,
+  input: Partial<ServiceChargeInput>,
+): Promise<{ serviceCharge: ServiceChargeRecord }> {
+  return request<{ serviceCharge: ServiceChargeRecord }>(
+    session,
+    "PATCH",
+    `/service-charges/${serviceChargeId}`,
+    input,
+  );
+}
+
+export function issueServiceCharge(
+  session: ApiSession,
+  serviceChargeId: string,
+): Promise<{ serviceCharge: ServiceChargeRecord }> {
+  return request<{ serviceCharge: ServiceChargeRecord }>(
+    session,
+    "POST",
+    `/service-charges/${serviceChargeId}/issue`,
+  );
+}
+
+export function payServiceCharge(
+  session: ApiSession,
+  serviceChargeId: string,
+): Promise<{ serviceCharge: ServiceChargeRecord }> {
+  return request<{ serviceCharge: ServiceChargeRecord }>(
+    session,
+    "POST",
+    `/service-charges/${serviceChargeId}/pay`,
+  );
+}
+
+export function voidServiceCharge(
+  session: ApiSession,
+  serviceChargeId: string,
+): Promise<{ serviceCharge: ServiceChargeRecord }> {
+  return request<{ serviceCharge: ServiceChargeRecord }>(
+    session,
+    "POST",
+    `/service-charges/${serviceChargeId}/void`,
+  );
+}
+
+export function deleteServiceCharge(session: ApiSession, serviceChargeId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/service-charges/${serviceChargeId}`);
+}
+
+/** One step in the checklist that precedes a management transfer. */
+export interface ManagementTransferItemRecord {
+  id: string;
+  transferId: string;
+  label: string;
+  status: ManagementTransferItemStatus;
+  notes: string | null;
+  sequence: number;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * The handover of responsibility for an estate's shared assets from one party
+ * to the next. A completed transfer is retained, never deleted, so the chain of
+ * responsibility is preserved.
+ */
+export interface ManagementTransferRecord {
+  id: string;
+  organisationId: string;
+  projectId: string;
+  type: ManagementTransferType;
+  status: ManagementTransferStatus;
+  fromPartyName: string;
+  toPartyName: string;
+  effectiveDate: string | null;
+  notes: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: ManagementTransferItemRecord[];
+}
+
+/** A transfer in the list view, carrying its checklist progress. */
+export type ManagementTransferListItem = ManagementTransferRecord & {
+  checklist: ManagementTransferSummary;
+};
+
+export interface ManagementTransferInput {
+  type?: ManagementTransferType;
+  fromPartyName: string;
+  toPartyName: string;
+  effectiveDate?: string | null;
+  notes?: string | null;
+  items?: string[];
+}
+
+export function fetchProjectManagementTransfers(
+  session: ApiSession,
+  projectId: string,
+  status?: ManagementTransferStatus,
+): Promise<{ managementTransfers: ManagementTransferListItem[] }> {
+  const query = status ? `?status=${status}` : "";
+  return request<{ managementTransfers: ManagementTransferListItem[] }>(
+    session,
+    "GET",
+    `/projects/${projectId}/management-transfers${query}`,
+  );
+}
+
+export function createManagementTransfer(
+  session: ApiSession,
+  projectId: string,
+  input: ManagementTransferInput,
+): Promise<{ managementTransfer: ManagementTransferRecord }> {
+  return request<{ managementTransfer: ManagementTransferRecord }>(
+    session,
+    "POST",
+    `/projects/${projectId}/management-transfers`,
+    input,
+  );
+}
+
+export function updateManagementTransfer(
+  session: ApiSession,
+  transferId: string,
+  input: Partial<ManagementTransferInput>,
+): Promise<{ managementTransfer: ManagementTransferRecord }> {
+  return request<{ managementTransfer: ManagementTransferRecord }>(
+    session,
+    "PATCH",
+    `/management-transfers/${transferId}`,
+    input,
+  );
+}
+
+export function startManagementTransfer(
+  session: ApiSession,
+  transferId: string,
+): Promise<{ managementTransfer: ManagementTransferRecord }> {
+  return request<{ managementTransfer: ManagementTransferRecord }>(
+    session,
+    "POST",
+    `/management-transfers/${transferId}/start`,
+  );
+}
+
+export function addManagementTransferItem(
+  session: ApiSession,
+  transferId: string,
+  input: { label: string; sequence?: number },
+): Promise<{ item: ManagementTransferItemRecord }> {
+  return request<{ item: ManagementTransferItemRecord }>(
+    session,
+    "POST",
+    `/management-transfers/${transferId}/items`,
+    input,
+  );
+}
+
+export function updateManagementTransferItem(
+  session: ApiSession,
+  transferId: string,
+  itemId: string,
+  input: { label?: string; status?: ManagementTransferItemStatus; notes?: string | null },
+): Promise<{ item: ManagementTransferItemRecord }> {
+  return request<{ item: ManagementTransferItemRecord }>(
+    session,
+    "PATCH",
+    `/management-transfers/${transferId}/items/${itemId}`,
+    input,
+  );
+}
+
+export function completeManagementTransfer(
+  session: ApiSession,
+  transferId: string,
+  input: { effectiveDate?: string | null } = {},
+): Promise<{ managementTransfer: ManagementTransferRecord }> {
+  return request<{ managementTransfer: ManagementTransferRecord }>(
+    session,
+    "POST",
+    `/management-transfers/${transferId}/complete`,
+    input,
+  );
+}
+
+export function cancelManagementTransfer(
+  session: ApiSession,
+  transferId: string,
+  input: { cancellationReason?: string | null } = {},
+): Promise<{ managementTransfer: ManagementTransferRecord }> {
+  return request<{ managementTransfer: ManagementTransferRecord }>(
+    session,
+    "POST",
+    `/management-transfers/${transferId}/cancel`,
+    input,
+  );
+}
+
+export function deleteManagementTransfer(session: ApiSession, transferId: string): Promise<void> {
+  return request<void>(session, "DELETE", `/management-transfers/${transferId}`);
+}
+
+/* ------------------------------------------------------------------ */
 /* Client portal                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -3551,6 +4401,12 @@ export interface PortalProjectView {
   handover: HandoverResponse;
   handoverAppointments: HandoverAppointmentRecord[];
   accessDevices: AccessDeviceRecord[];
+  /**
+   * After-sales: the warranty cover recorded against the client's unit, each
+   * carrying its derived status, and the defect cases raised for or about them.
+   */
+  warranties: WarrantyPeriodRecord[];
+  defects: { items: DefectRecord[]; summary: DefectSummary };
   documents: PortalDocumentRecord[];
   /**
    * The commercial position from the client's side: their own reservations and
@@ -3562,6 +4418,15 @@ export interface PortalProjectView {
   allocations: AllocationRecord[];
   transactionDocuments: TransactionDocumentRecord[];
   transactionChecklist: TransactionChecklistSummary;
+  /**
+   * Estate operations from the client's side: the shared estate assets on the
+   * project (never a private unit's), the client's own service requests and
+   * service-charge statements, and the notices the organisation published.
+   */
+  estateAssets: EstateAssetRecord[];
+  serviceRequests: { items: ServiceRequestRecord[]; summary: ServiceRequestSummary };
+  estateAnnouncements: EstateAnnouncementRecord[];
+  serviceCharges: { items: ServiceChargeRecord[]; summary: ServiceChargeSummary };
 }
 
 export function fetchPortalProjects(
@@ -3808,6 +4673,107 @@ export function acceptPortalHandoverAppointment(
     session,
     "POST",
     `/portal/projects/${projectId}/handover-appointments/${appointmentId}/accept`,
+    input,
+  );
+}
+
+/* The after-sales actions a client may take, through the portal. */
+
+/** The client reports a defect against their own authorised unit. */
+export function submitPortalDefect(
+  session: ApiSession,
+  projectId: string,
+  input: { title: string; description?: string | null; location?: string | null },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/defects`,
+    input,
+  );
+}
+
+/** The client confirms the organisation's fix for a defect. */
+export function confirmPortalDefect(
+  session: ApiSession,
+  projectId: string,
+  defectId: string,
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/defects/${defectId}/confirm`,
+  );
+}
+
+/** The client reopens a defect whose fix is not good enough. */
+export function reopenPortalDefect(
+  session: ApiSession,
+  projectId: string,
+  defectId: string,
+  input: { reopenNote: string },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/defects/${defectId}/reopen`,
+    input,
+  );
+}
+
+/** The client escalates their own defect case. */
+export function escalatePortalDefect(
+  session: ApiSession,
+  projectId: string,
+  defectId: string,
+  input: { escalationNote: string },
+): Promise<{ defect: DefectRecord }> {
+  return request<{ defect: DefectRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/defects/${defectId}/escalate`,
+    input,
+  );
+}
+
+/* The estate-operations actions a client may take, through the portal. */
+
+/**
+ * The client raises a service request of their own. It targets either their own
+ * unit or a shared estate asset — never both, never neither. Passing
+ * `estateAssetId` points the request at a shared asset; otherwise it is aimed
+ * at the client's own unit.
+ */
+export function submitPortalServiceRequest(
+  session: ApiSession,
+  projectId: string,
+  input: {
+    title: string;
+    description?: string | null;
+    category: ServiceRequestCategory;
+    priority: ServiceRequestPriority;
+    estateAssetId?: string | null;
+  },
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/service-requests`,
+    input,
+  );
+}
+
+/** The client cancels their own outstanding service request. */
+export function cancelPortalServiceRequest(
+  session: ApiSession,
+  projectId: string,
+  serviceRequestId: string,
+  input: { cancellationReason?: string | null } = {},
+): Promise<{ serviceRequest: ServiceRequestRecord }> {
+  return request<{ serviceRequest: ServiceRequestRecord }>(
+    session,
+    "POST",
+    `/portal/projects/${projectId}/service-requests/${serviceRequestId}/cancel`,
     input,
   );
 }

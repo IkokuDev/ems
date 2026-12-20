@@ -708,6 +708,174 @@ enum AccessDeviceKind {
   OTHER
 }
 
+/// Phase 5 — the lifecycle of an after-sales defect case. A client reports a
+/// defect, the organisation acknowledges, works, and resolves it with evidence;
+/// the client confirms the fix or reopens the case, and either side can escalate
+/// before it is closed. Mirrors DEFECT_STATUSES.
+enum DefectStatus {
+  REPORTED
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  CONFIRMED
+  REOPENED
+  ESCALATED
+  CLOSED
+}
+
+/// Phase 5 — how a defect is classified by trade. Mirrors DEFECT_CATEGORIES.
+enum DefectCategory {
+  STRUCTURAL
+  MEP
+  FINISHING
+  WATERPROOFING
+  DOORS_WINDOWS
+  ELECTRICAL
+  PLUMBING
+  EXTERNAL
+  OTHER
+}
+
+/// Phase 5 — how urgent a defect is. Mirrors DEFECT_SEVERITIES.
+enum DefectSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+/// Phase 5 — what a warranty or defects-liability period covers. Mirrors
+/// WARRANTY_KINDS.
+enum WarrantyKind {
+  STRUCTURAL
+  MEP
+  FINISHING
+  COMPREHENSIVE
+  OTHER
+}
+
+/// Phase 6 — what kind of shared estate asset a register row describes. Mirrors
+/// ESTATE_ASSET_CATEGORIES.
+enum EstateAssetCategory {
+  AMENITY
+  UTILITY
+  ROAD
+  LANDSCAPE
+  SECURITY
+  COMMUNAL_BUILDING
+  DRAINAGE
+  OTHER
+}
+
+/// Phase 6 — the service state of a shared estate asset. Mirrors
+/// ESTATE_ASSET_STATUSES.
+enum EstateAssetStatus {
+  PLANNED
+  ACTIVE
+  MAINTENANCE
+  RETIRED
+}
+
+/// Phase 6 — how a household occupies the unit it is tied to. The
+/// resident/owner relationship estate operations need; optional. Mirrors
+/// OCCUPANCY_STATUSES.
+enum OccupancyStatus {
+  OWNER_OCCUPIER
+  TENANT
+  VACANT
+  ABSENTEE_OWNER
+  OTHER
+}
+
+/// Phase 6 — the trade or service a request concerns. Mirrors
+/// SERVICE_REQUEST_CATEGORIES.
+enum ServiceRequestCategory {
+  PLUMBING
+  ELECTRICAL
+  CLEANING
+  SECURITY
+  LANDSCAPING
+  WASTE
+  COMMON_AREA_REPAIR
+  UTILITIES
+  OTHER
+}
+
+/// Phase 6 — how urgent a service request is. Mirrors SERVICE_REQUEST_PRIORITIES.
+enum ServiceRequestPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+/// Phase 6 — the lifecycle of a service request. Mirrors SERVICE_REQUEST_STATUSES.
+enum ServiceRequestStatus {
+  SUBMITTED
+  ACKNOWLEDGED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+/// Phase 6 — what an estate announcement is about. Mirrors
+/// ESTATE_ANNOUNCEMENT_CATEGORIES.
+enum EstateAnnouncementCategory {
+  GENERAL
+  MAINTENANCE
+  UTILITY_OUTAGE
+  SECURITY
+  EVENT
+  FEE
+  OTHER
+}
+
+/// Phase 6 — the publication state of an estate announcement. Mirrors
+/// ESTATE_ANNOUNCEMENT_STATUSES.
+enum EstateAnnouncementStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// Phase 6 — the billing state of a service-charge statement. Mirrors
+/// SERVICE_CHARGE_STATUSES.
+enum ServiceChargeStatus {
+  DRAFT
+  ISSUED
+  PAID
+  VOID
+}
+
+/// Phase 6 — who is handing over and who is taking on at a management transfer.
+/// Mirrors MANAGEMENT_TRANSFER_TYPES.
+enum ManagementTransferType {
+  DEVELOPER_TO_ASSOCIATION
+  DEVELOPER_TO_MANAGER
+  ASSOCIATION_TO_MANAGER
+  MANAGER_TO_MANAGER
+  OTHER
+}
+
+/// Phase 6 — the lifecycle of a management transfer. Mirrors
+/// MANAGEMENT_TRANSFER_STATUSES.
+enum ManagementTransferStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+/// Phase 6 — the state of one management-transfer checklist step. Mirrors
+/// MANAGEMENT_TRANSFER_ITEM_STATUSES.
+enum ManagementTransferItemStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETE
+  NOT_APPLICABLE
+}
+
 model Organisation {
   id          String    @id @default(cuid())
   name        String
@@ -723,24 +891,27 @@ model Organisation {
   updatedAt   DateTime  @updatedAt
   deletedAt   DateTime?
 
-  memberships          OrganisationMembership[]
-  invitations          Invitation[]
-  projects             Project[]
-  auditEvents          AuditEvent[]
-  reportTemplates      ReportTemplate[]
-  stakeholders         Stakeholder[]
-  documents            Document[]
-  clientLifecycles     ClientLifecycle[]
-  clientActions        ClientAction[]
-  clientCommunications ClientCommunication[]
-  clientNotifications  ClientNotification[]
-  documentRequests     DocumentRequest[]
-  clientDecisions      ClientDecision[]
-  clientEnquiries      ClientEnquiry[]
-  siteVisits           SiteVisit[]
-  reservations         Reservation[]
-  allocations          Allocation[]
-  transactionDocuments TransactionDocument[]
+  memberships             OrganisationMembership[]
+  invitations             Invitation[]
+  projects                Project[]
+  auditEvents             AuditEvent[]
+  reportTemplates         ReportTemplate[]
+  stakeholders            Stakeholder[]
+  documents               Document[]
+  clientLifecycles        ClientLifecycle[]
+  clientActions           ClientAction[]
+  clientCommunications    ClientCommunication[]
+  clientNotifications     ClientNotification[]
+  documentRequests        DocumentRequest[]
+  clientDecisions         ClientDecision[]
+  clientEnquiries         ClientEnquiry[]
+  siteVisits              SiteVisit[]
+  reservations            Reservation[]
+  allocations             Allocation[]
+  transactionDocuments    TransactionDocument[]
+  estateAnnouncements     EstateAnnouncement[]
+  serviceChargeStatements ServiceChargeStatement[]
+  managementTransfers     ManagementTransfer[]
 
   @@map("organisations")
 }
@@ -756,74 +927,91 @@ model User {
   updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
 
-  memberships                 OrganisationMembership[]
-  projectMemberships          ProjectMembership[]
-  managedProjects             Project[]                @relation("ProjectManager")
-  createdProjects             Project[]                @relation("ProjectCreator")
-  sentInvitations             Invitation[]             @relation("InvitationSender")
-  acceptedInvitations         Invitation[]             @relation("InvitationAcceptor")
-  assignedTasks               Task[]                   @relation("TaskAssignee")
-  authoredSiteUpdates         SiteUpdate[]             @relation("SiteUpdateAuthor")
-  approvedBudgets             Budget[]                 @relation("BudgetApprover")
-  createdCostEntries          CostEntry[]              @relation("CostEntryCreator")
-  recordedPayments            Payment[]                @relation("PaymentRecorder")
-  createdVariations           Variation[]              @relation("VariationCreator")
-  decidedVariations           Variation[]              @relation("VariationDecider")
-  createdReportTemplates      ReportTemplate[]         @relation("ReportTemplateCreator")
-  createdReports              Report[]                 @relation("ReportCreator")
-  preparedReports             Report[]                 @relation("ReportPreparer")
-  approvedReports             Report[]                 @relation("ReportApprover")
-  stakeholderLinks            Stakeholder[]            @relation("StakeholderUser")
-  createdStakeholders         Stakeholder[]            @relation("StakeholderCreator")
-  raisedClientIssues          ClientIssue[]            @relation("ClientIssueAuthor")
-  answeredClientIssues        ClientIssue[]            @relation("ClientIssueResponder")
-  ledInspections              Inspection[]             @relation("InspectionInspector")
-  uploadedDocuments           Document[]               @relation("DocumentUploader")
-  createdDocuments            Document[]               @relation("DocumentCreator")
-  documentVersions            DocumentVersion[]        @relation("DocumentVersionUploader")
-  documentApprovals           Approval[]               @relation("ApprovalDecider")
-  assignedClientLifecycles    ClientLifecycle[]        @relation("ClientLifecycleAssignee")
-  createdClientLifecycles     ClientLifecycle[]        @relation("ClientLifecycleCreator")
-  clientStageChanges          ClientStageHistory[]     @relation("ClientStageActor")
-  createdClientActions        ClientAction[]           @relation("ClientActionCreator")
-  completedClientActions      ClientAction[]           @relation("ClientActionCompleter")
-  createdCommunications       ClientCommunication[]    @relation("CommunicationCreator")
-  acknowledgedCommunications  ClientCommunication[]    @relation("CommunicationAcknowledger")
-  approvedCommunications      ClientCommunication[]    @relation("CommunicationApprover")
-  sharedCommunications        ClientCommunication[]    @relation("CommunicationSharer")
-  revokedCommunications       ClientCommunication[]    @relation("CommunicationRevoker")
-  clientNotifications         ClientNotification[]     @relation("NotificationRecipient")
-  requestedDocumentRequests   DocumentRequest[]        @relation("DocumentRequestRequester")
-  respondedDocumentRequests   DocumentRequest[]        @relation("DocumentRequestResponder")
-  createdClientDecisions      ClientDecision[]         @relation("ClientDecisionCreator")
-  respondedClientDecisions    ClientDecision[]         @relation("ClientDecisionResponder")
-  acknowledgedClientDecisions ClientDecision[]         @relation("ClientDecisionAcknowledger")
-  approvedClientDecisions     ClientDecision[]         @relation("ClientDecisionApprover")
-  assignedEnquiries           ClientEnquiry[]          @relation("EnquiryAssignee")
-  followedUpEnquiries         ClientEnquiry[]          @relation("EnquiryFollowUpOwner")
-  createdEnquiries            ClientEnquiry[]          @relation("EnquiryCreator")
-  assignedSiteVisits          SiteVisit[]              @relation("SiteVisitAssignee")
-  createdSiteVisits           SiteVisit[]              @relation("SiteVisitCreator")
-  createdReservations         Reservation[]            @relation("ReservationCreator")
-  overriddenReservations      Reservation[]            @relation("ReservationOverride")
-  createdAllocations          Allocation[]             @relation("AllocationCreator")
-  issuedAllocations           Allocation[]             @relation("AllocationIssuer")
-  acceptedAllocations         Allocation[]             @relation("AllocationAccepter")
-  cancelledAllocations        Allocation[]             @relation("AllocationCanceller")
-  createdTransactionDocs      TransactionDocument[]    @relation("TransactionDocumentCreator")
-  requestedTransactionDocs    TransactionDocument[]    @relation("TransactionDocumentRequester")
-  reviewedTransactionDocs     TransactionDocument[]    @relation("TransactionDocumentReviewer")
-  approvedTransactionDocs     TransactionDocument[]    @relation("TransactionDocumentApprover")
-  acknowledgedTransactionDocs TransactionDocument[]    @relation("TransactionDocumentAcknowledger")
-  confirmedInspections        Inspection[]             @relation("InspectionClientConfirmer")
-  raisedSnags                 Snag[]                   @relation("SnagRaiser")
-  assignedSnags               Snag[]                   @relation("SnagAssignee")
-  resolvedSnags               Snag[]                   @relation("SnagResolver")
-  confirmedSnags              Snag[]                   @relation("SnagConfirmer")
-  confirmedHandoverAppts      HandoverAppointment[]    @relation("HandoverAppointmentConfirmer")
-  acceptedHandoverAppts       HandoverAppointment[]    @relation("HandoverAppointmentAccepter")
-  issuedAccessDevices         AccessDeviceRecord[]     @relation("AccessDeviceIssuer")
-  snags                       Snag[]
+  memberships                  OrganisationMembership[]
+  projectMemberships           ProjectMembership[]
+  managedProjects              Project[]                @relation("ProjectManager")
+  createdProjects              Project[]                @relation("ProjectCreator")
+  sentInvitations              Invitation[]             @relation("InvitationSender")
+  acceptedInvitations          Invitation[]             @relation("InvitationAcceptor")
+  assignedTasks                Task[]                   @relation("TaskAssignee")
+  authoredSiteUpdates          SiteUpdate[]             @relation("SiteUpdateAuthor")
+  approvedBudgets              Budget[]                 @relation("BudgetApprover")
+  createdCostEntries           CostEntry[]              @relation("CostEntryCreator")
+  recordedPayments             Payment[]                @relation("PaymentRecorder")
+  createdVariations            Variation[]              @relation("VariationCreator")
+  decidedVariations            Variation[]              @relation("VariationDecider")
+  createdReportTemplates       ReportTemplate[]         @relation("ReportTemplateCreator")
+  createdReports               Report[]                 @relation("ReportCreator")
+  preparedReports              Report[]                 @relation("ReportPreparer")
+  approvedReports              Report[]                 @relation("ReportApprover")
+  stakeholderLinks             Stakeholder[]            @relation("StakeholderUser")
+  createdStakeholders          Stakeholder[]            @relation("StakeholderCreator")
+  raisedClientIssues           ClientIssue[]            @relation("ClientIssueAuthor")
+  answeredClientIssues         ClientIssue[]            @relation("ClientIssueResponder")
+  ledInspections               Inspection[]             @relation("InspectionInspector")
+  uploadedDocuments            Document[]               @relation("DocumentUploader")
+  createdDocuments             Document[]               @relation("DocumentCreator")
+  documentVersions             DocumentVersion[]        @relation("DocumentVersionUploader")
+  documentApprovals            Approval[]               @relation("ApprovalDecider")
+  assignedClientLifecycles     ClientLifecycle[]        @relation("ClientLifecycleAssignee")
+  createdClientLifecycles      ClientLifecycle[]        @relation("ClientLifecycleCreator")
+  clientStageChanges           ClientStageHistory[]     @relation("ClientStageActor")
+  createdClientActions         ClientAction[]           @relation("ClientActionCreator")
+  completedClientActions       ClientAction[]           @relation("ClientActionCompleter")
+  createdCommunications        ClientCommunication[]    @relation("CommunicationCreator")
+  acknowledgedCommunications   ClientCommunication[]    @relation("CommunicationAcknowledger")
+  approvedCommunications       ClientCommunication[]    @relation("CommunicationApprover")
+  sharedCommunications         ClientCommunication[]    @relation("CommunicationSharer")
+  revokedCommunications        ClientCommunication[]    @relation("CommunicationRevoker")
+  clientNotifications          ClientNotification[]     @relation("NotificationRecipient")
+  requestedDocumentRequests    DocumentRequest[]        @relation("DocumentRequestRequester")
+  respondedDocumentRequests    DocumentRequest[]        @relation("DocumentRequestResponder")
+  createdClientDecisions       ClientDecision[]         @relation("ClientDecisionCreator")
+  respondedClientDecisions     ClientDecision[]         @relation("ClientDecisionResponder")
+  acknowledgedClientDecisions  ClientDecision[]         @relation("ClientDecisionAcknowledger")
+  approvedClientDecisions      ClientDecision[]         @relation("ClientDecisionApprover")
+  assignedEnquiries            ClientEnquiry[]          @relation("EnquiryAssignee")
+  followedUpEnquiries          ClientEnquiry[]          @relation("EnquiryFollowUpOwner")
+  createdEnquiries             ClientEnquiry[]          @relation("EnquiryCreator")
+  assignedSiteVisits           SiteVisit[]              @relation("SiteVisitAssignee")
+  createdSiteVisits            SiteVisit[]              @relation("SiteVisitCreator")
+  createdReservations          Reservation[]            @relation("ReservationCreator")
+  overriddenReservations       Reservation[]            @relation("ReservationOverride")
+  createdAllocations           Allocation[]             @relation("AllocationCreator")
+  issuedAllocations            Allocation[]             @relation("AllocationIssuer")
+  acceptedAllocations          Allocation[]             @relation("AllocationAccepter")
+  cancelledAllocations         Allocation[]             @relation("AllocationCanceller")
+  createdTransactionDocs       TransactionDocument[]    @relation("TransactionDocumentCreator")
+  requestedTransactionDocs     TransactionDocument[]    @relation("TransactionDocumentRequester")
+  reviewedTransactionDocs      TransactionDocument[]    @relation("TransactionDocumentReviewer")
+  approvedTransactionDocs      TransactionDocument[]    @relation("TransactionDocumentApprover")
+  acknowledgedTransactionDocs  TransactionDocument[]    @relation("TransactionDocumentAcknowledger")
+  confirmedInspections         Inspection[]             @relation("InspectionClientConfirmer")
+  raisedSnags                  Snag[]                   @relation("SnagRaiser")
+  assignedSnags                Snag[]                   @relation("SnagAssignee")
+  resolvedSnags                Snag[]                   @relation("SnagResolver")
+  confirmedSnags               Snag[]                   @relation("SnagConfirmer")
+  confirmedHandoverAppts       HandoverAppointment[]    @relation("HandoverAppointmentConfirmer")
+  acceptedHandoverAppts        HandoverAppointment[]    @relation("HandoverAppointmentAccepter")
+  issuedAccessDevices          AccessDeviceRecord[]     @relation("AccessDeviceIssuer")
+  snags                        Snag[]
+  createdWarranties            WarrantyPeriod[]         @relation("WarrantyCreator")
+  reportedDefects              DefectCase[]             @relation("DefectReporter")
+  assignedDefects              DefectCase[]             @relation("DefectAssignee")
+  respondedDefects             DefectCase[]             @relation("DefectResponder")
+  resolvedDefects              DefectCase[]             @relation("DefectResolver")
+  confirmedDefects             DefectCase[]             @relation("DefectConfirmer")
+  defectCases                  DefectCase[]
+  estateAssets                 EstateAsset[]
+  raisedServiceRequests        ServiceRequest[]         @relation("ServiceRequestRaiser")
+  assignedServiceRequests      ServiceRequest[]         @relation("ServiceRequestAssignee")
+  acknowledgedServiceRequests  ServiceRequest[]         @relation("ServiceRequestAcknowledger")
+  resolvedServiceRequests      ServiceRequest[]         @relation("ServiceRequestResolver")
+  serviceRequests              ServiceRequest[]
+  createdEstateAnnouncements   EstateAnnouncement[]     @relation("EstateAnnouncementCreator")
+  publishedEstateAnnouncements EstateAnnouncement[]     @relation("EstateAnnouncementPublisher")
+  serviceChargeStatements      ServiceChargeStatement[]
+  managementTransfers          ManagementTransfer[]
 
   @@map("users")
 }
@@ -904,42 +1092,49 @@ model Project {
   updatedAt            DateTime      @updatedAt
   deletedAt            DateTime?
 
-  organisation         Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  manager              User?                 @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
-  createdBy            User?                 @relation("ProjectCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  memberships          ProjectMembership[]
-  phases               ProjectPhase[]
-  buildings            Building[]
-  assets               Asset[]
-  milestones           Milestone[]
-  tasks                Task[]
-  taskDependencies     TaskDependency[]
-  siteUpdates          SiteUpdate[]
-  budgets              Budget[]
-  costEntries          CostEntry[]
-  paymentMilestones    PaymentMilestone[]
-  payments             Payment[]
-  variations           Variation[]
-  reports              Report[]
-  stakeholders         Stakeholder[]
-  clientIssues         ClientIssue[]
-  inspections          Inspection[]
-  handoverItems        HandoverItem[]
-  snags                Snag[]
-  handoverAppointments HandoverAppointment[]
-  accessDevices        AccessDeviceRecord[]
-  documents            Document[]
-  clientLifecycles     ClientLifecycle[]
-  clientActions        ClientAction[]
-  clientCommunications ClientCommunication[]
-  clientNotifications  ClientNotification[]
-  documentRequests     DocumentRequest[]
-  clientDecisions      ClientDecision[]
-  clientEnquiries      ClientEnquiry[]
-  siteVisits           SiteVisit[]
-  reservations         Reservation[]
-  allocations          Allocation[]
-  transactionDocuments TransactionDocument[]
+  organisation            Organisation             @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  manager                 User?                    @relation("ProjectManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  createdBy               User?                    @relation("ProjectCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  memberships             ProjectMembership[]
+  phases                  ProjectPhase[]
+  buildings               Building[]
+  assets                  Asset[]
+  milestones              Milestone[]
+  tasks                   Task[]
+  taskDependencies        TaskDependency[]
+  siteUpdates             SiteUpdate[]
+  budgets                 Budget[]
+  costEntries             CostEntry[]
+  paymentMilestones       PaymentMilestone[]
+  payments                Payment[]
+  variations              Variation[]
+  reports                 Report[]
+  stakeholders            Stakeholder[]
+  clientIssues            ClientIssue[]
+  inspections             Inspection[]
+  handoverItems           HandoverItem[]
+  snags                   Snag[]
+  handoverAppointments    HandoverAppointment[]
+  accessDevices           AccessDeviceRecord[]
+  defectCases             DefectCase[]
+  warranties              WarrantyPeriod[]
+  documents               Document[]
+  clientLifecycles        ClientLifecycle[]
+  clientActions           ClientAction[]
+  clientCommunications    ClientCommunication[]
+  clientNotifications     ClientNotification[]
+  documentRequests        DocumentRequest[]
+  clientDecisions         ClientDecision[]
+  clientEnquiries         ClientEnquiry[]
+  siteVisits              SiteVisit[]
+  reservations            Reservation[]
+  allocations             Allocation[]
+  transactionDocuments    TransactionDocument[]
+  estateAssets            EstateAsset[]
+  serviceRequests         ServiceRequest[]
+  estateAnnouncements     EstateAnnouncement[]
+  serviceChargeStatements ServiceChargeStatement[]
+  managementTransfers     ManagementTransfer[]
 
   @@unique([organisationId, slug])
   @@index([organisationId, status])
@@ -991,11 +1186,12 @@ model Building {
   updatedAt      DateTime       @updatedAt
   deletedAt      DateTime?
 
-  project    Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  phase      ProjectPhase? @relation(fields: [projectPhaseId], references: [id], onDelete: SetNull)
-  units      Unit[]
-  assets     Asset[]
-  siteVisits SiteVisit[]
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phase        ProjectPhase? @relation(fields: [projectPhaseId], references: [id], onDelete: SetNull)
+  units        Unit[]
+  assets       Asset[]
+  estateAssets EstateAsset[]
+  siteVisits   SiteVisit[]
 
   @@index([projectId, deletedAt])
   @@index([projectPhaseId])
@@ -1021,19 +1217,24 @@ model Unit {
   updatedAt   DateTime   @updatedAt
   deletedAt   DateTime?
 
-  building             Building              @relation(fields: [buildingId], references: [id], onDelete: Cascade)
-  assets               Asset[]
-  stakeholders         Stakeholder[]
-  inspections          Inspection[]
-  snags                Snag[]
-  handoverAppointments HandoverAppointment[]
-  accessDevices        AccessDeviceRecord[]
-  documents            Document[]
-  clientLifecycles     ClientLifecycle[]
-  clientNotifications  ClientNotification[]
-  siteVisits           SiteVisit[]
-  reservations         Reservation[]
-  allocations          Allocation[]
+  building                Building                 @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  assets                  Asset[]
+  stakeholders            Stakeholder[]
+  inspections             Inspection[]
+  snags                   Snag[]
+  handoverAppointments    HandoverAppointment[]
+  accessDevices           AccessDeviceRecord[]
+  defectCases             DefectCase[]
+  warranties              WarrantyPeriod[]
+  documents               Document[]
+  clientLifecycles        ClientLifecycle[]
+  clientNotifications     ClientNotification[]
+  siteVisits              SiteVisit[]
+  reservations            Reservation[]
+  allocations             Allocation[]
+  estateAssets            EstateAsset[]
+  serviceRequests         ServiceRequest[]
+  serviceChargeStatements ServiceChargeStatement[]
 
   @@index([buildingId, deletedAt])
   @@map("units")
@@ -1447,6 +1648,8 @@ model Stakeholder {
   email           String
   phone           String?
   relationship    StakeholderRelationship @default(HOMEOWNER)
+  /// Phase 6 — how the household occupies the unit it is tied to, if declared.
+  occupancyStatus OccupancyStatus?
   notes           String?
   accessGrantedAt DateTime?
   createdByUserId String?
@@ -1454,28 +1657,32 @@ model Stakeholder {
   updatedAt       DateTime                @updatedAt
   deletedAt       DateTime?
 
-  organisation         Organisation          @relation(fields: [organisationId], references: [id], onDelete: Cascade)
-  project              Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  unit                 Unit?                 @relation(fields: [unitId], references: [id], onDelete: SetNull)
-  user                 User?                 @relation("StakeholderUser", fields: [userId], references: [id], onDelete: SetNull)
-  createdBy            User?                 @relation("StakeholderCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  issues               ClientIssue[]
-  inspections          Inspection[]
-  handoverItems        HandoverItem[]
-  snags                Snag[]
-  handoverAppointments HandoverAppointment[]
-  accessDevices        AccessDeviceRecord[]
-  documents            Document[]
-  lifecycle            ClientLifecycle?
-  clientActions        ClientAction[]
-  clientCommunications ClientCommunication[]
-  documentRequests     DocumentRequest[]
-  clientDecisions      ClientDecision[]
-  enquiries            ClientEnquiry[]
-  siteVisits           SiteVisit[]
-  reservations         Reservation[]
-  allocations          Allocation[]
-  transactionDocuments TransactionDocument[]
+  organisation            Organisation             @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  project                 Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit                    Unit?                    @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  user                    User?                    @relation("StakeholderUser", fields: [userId], references: [id], onDelete: SetNull)
+  createdBy               User?                    @relation("StakeholderCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  issues                  ClientIssue[]
+  inspections             Inspection[]
+  handoverItems           HandoverItem[]
+  snags                   Snag[]
+  handoverAppointments    HandoverAppointment[]
+  accessDevices           AccessDeviceRecord[]
+  defectCases             DefectCase[]
+  warranties              WarrantyPeriod[]
+  documents               Document[]
+  lifecycle               ClientLifecycle?
+  clientActions           ClientAction[]
+  clientCommunications    ClientCommunication[]
+  documentRequests        DocumentRequest[]
+  clientDecisions         ClientDecision[]
+  enquiries               ClientEnquiry[]
+  siteVisits              SiteVisit[]
+  reservations            Reservation[]
+  allocations             Allocation[]
+  transactionDocuments    TransactionDocument[]
+  serviceRequests         ServiceRequest[]
+  serviceChargeStatements ServiceChargeStatement[]
 
   @@index([organisationId, deletedAt])
   @@index([projectId, deletedAt])
@@ -1699,6 +1906,95 @@ model AccessDeviceRecord {
   @@map("access_devices")
 }
 
+/// A warranty or defects-liability period covering a unit (or a whole project),
+/// the reference a defect case is reported against. Its status is derived from
+/// the dates, so the record never goes stale. Scoped through its owning project.
+model WarrantyPeriod {
+  id              String       @id @default(cuid())
+  projectId       String
+  unitId          String?
+  stakeholderId   String?
+  label           String
+  kind            WarrantyKind @default(COMPREHENSIVE)
+  startDate       DateTime?    @db.Date
+  endDate         DateTime?    @db.Date
+  notes           String?
+  createdByUserId String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit        Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  stakeholder Stakeholder? @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  createdBy   User?        @relation("WarrantyCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  defects     DefectCase[]
+
+  @@index([projectId, deletedAt])
+  @@index([unitId])
+  @@index([stakeholderId])
+  @@map("warranty_periods")
+}
+
+/// A defect case: the client's after-sales report against an authorised unit or
+/// shared asset, and the two-sided record of putting it right. The organisation
+/// classifies and assigns it, responds, then resolves it with evidence; the
+/// client confirms the fix or reopens the case, and either side can escalate.
+/// Scoped through its owning project.
+model DefectCase {
+  id                 String         @id @default(cuid())
+  projectId          String
+  unitId             String?
+  stakeholderId      String?
+  warrantyId         String?
+  reference          String?
+  title              String
+  description        String?
+  location           String?
+  category           DefectCategory @default(OTHER)
+  severity           DefectSeverity @default(MEDIUM)
+  status             DefectStatus   @default(REPORTED)
+  raisedByClient     Boolean        @default(false)
+  raisedByUserId     String?
+  assignedToUserId   String?
+  respondedByUserId  String?
+  responseNote       String?
+  respondedAt        DateTime?
+  resolvedByUserId   String?
+  resolutionNote     String?
+  resolvedAt         DateTime?
+  confirmedByUserId  String?
+  confirmedAt        DateTime?
+  reopenedAt         DateTime?
+  reopenNote         String?
+  escalatedAt        DateTime?
+  escalationNote     String?
+  closedAt           DateTime?
+  evidenceDocumentId String?
+  createdByUserId    String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  deletedAt          DateTime?
+
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit        Unit?           @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  stakeholder Stakeholder?    @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  warranty    WarrantyPeriod? @relation(fields: [warrantyId], references: [id], onDelete: SetNull)
+  raisedBy    User?           @relation("DefectReporter", fields: [raisedByUserId], references: [id], onDelete: SetNull)
+  assignedTo  User?           @relation("DefectAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  respondedBy User?           @relation("DefectResponder", fields: [respondedByUserId], references: [id], onDelete: SetNull)
+  resolvedBy  User?           @relation("DefectResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+  confirmedBy User?           @relation("DefectConfirmer", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+  evidence    Document?       @relation("DefectEvidence", fields: [evidenceDocumentId], references: [id], onDelete: SetNull)
+  createdBy   User?           @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([unitId])
+  @@index([stakeholderId])
+  @@index([projectId, status])
+  @@map("defect_cases")
+}
+
 /// Project-level team assignment. A user must already belong to the
 /// organisation before they can be assigned to one of its projects.
 model ProjectMembership {
@@ -1783,6 +2079,7 @@ model Document {
   allocationLetters    Allocation[]          @relation("AllocationLetter")
   transactionDocuments TransactionDocument[]
   snagEvidence         Snag[]                @relation("SnagEvidence")
+  defectEvidence       DefectCase[]          @relation("DefectEvidence")
 
   @@index([organisationId, deletedAt])
   @@index([projectId, deletedAt])
@@ -2383,4 +2680,211 @@ model TransactionDocument {
   @@index([projectId, deletedAt])
   @@index([stakeholderId, status])
   @@map("transaction_documents")
+}
+
+/// Phase 6 — a shared estate asset: the communal parts of a development — the
+/// estate road, the gate house, the borehole, the perimeter fence, the communal
+/// generator — that no single household owns. It is told apart from a private
+/// unit by having no `unitId`: a shared asset is held in common, and
+/// responsibility for it can pass to a residents' association or a managing
+/// agent at management transfer. Scoped through its owning project.
+model EstateAsset {
+  id              String              @id @default(cuid())
+  projectId       String
+  buildingId      String?
+  unitId          String?
+  name            String
+  category        EstateAssetCategory @default(OTHER)
+  status          EstateAssetStatus   @default(PLANNED)
+  location        String?
+  quantity        Int                 @default(1)
+  notes           String?
+  createdByUserId String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  deletedAt       DateTime?
+
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  building        Building?        @relation(fields: [buildingId], references: [id], onDelete: SetNull)
+  unit            Unit?            @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  createdBy       User?            @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  serviceRequests ServiceRequest[]
+
+  @@index([projectId, deletedAt])
+  @@index([buildingId])
+  @@index([unitId])
+  @@map("estate_assets")
+}
+
+/// Phase 6 — a service request: a job raised against a private unit or a shared
+/// estate asset, never both and never neither. The target is what the work is
+/// about, so a request can be for a resident's front door or the estate road.
+/// Scoped through its owning project.
+model ServiceRequest {
+  id                   String                 @id @default(cuid())
+  projectId            String
+  unitId               String?
+  estateAssetId        String?
+  stakeholderId        String?
+  title                String
+  description          String?
+  category             ServiceRequestCategory @default(OTHER)
+  priority             ServiceRequestPriority @default(MEDIUM)
+  status               ServiceRequestStatus   @default(SUBMITTED)
+  raisedByUserId       String?
+  assignedToUserId     String?
+  acknowledgedAt       DateTime?
+  acknowledgedByUserId String?
+  resolvedAt           DateTime?
+  resolvedByUserId     String?
+  resolutionNote       String?
+  closedAt             DateTime?
+  cancelledAt          DateTime?
+  cancellationReason   String?
+  createdByUserId      String?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  deletedAt            DateTime?
+
+  project        Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit           Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  estateAsset    EstateAsset? @relation(fields: [estateAssetId], references: [id], onDelete: SetNull)
+  stakeholder    Stakeholder? @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  raisedBy       User?        @relation("ServiceRequestRaiser", fields: [raisedByUserId], references: [id], onDelete: SetNull)
+  assignedTo     User?        @relation("ServiceRequestAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  acknowledgedBy User?        @relation("ServiceRequestAcknowledger", fields: [acknowledgedByUserId], references: [id], onDelete: SetNull)
+  resolvedBy     User?        @relation("ServiceRequestResolver", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+  createdBy      User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, deletedAt])
+  @@index([unitId])
+  @@index([estateAssetId])
+  @@index([stakeholderId])
+  @@index([projectId, status])
+  @@map("service_requests")
+}
+
+/// Phase 6 — an estate announcement: a notice an estate publishes to everyone
+/// who lives in or holds an interest in it. It is drafted and then published;
+/// only a published notice is visible to residents. Scoped to an organisation
+/// and its project.
+model EstateAnnouncement {
+  id                String                     @id @default(cuid())
+  organisationId    String
+  projectId         String
+  title             String
+  body              String
+  category          EstateAnnouncementCategory @default(GENERAL)
+  status            EstateAnnouncementStatus   @default(DRAFT)
+  publishedAt       DateTime?
+  publishedByUserId String?
+  archivedAt        DateTime?
+  createdByUserId   String?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  deletedAt         DateTime?
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  publishedBy  User?        @relation("EstateAnnouncementPublisher", fields: [publishedByUserId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation("EstateAnnouncementCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([organisationId, deletedAt])
+  @@index([projectId, deletedAt])
+  @@index([projectId, status])
+  @@map("estate_announcements")
+}
+
+/// Phase 6 — a service-charge statement: the placeholder read model that will
+/// carry estate service charges once billing exists. It records the period, the
+/// amount, the currency, and a due date; it deliberately does not compute
+/// charges, apply interest, or reconcile payments. Scoped through its owning
+/// project.
+model ServiceChargeStatement {
+  id              String              @id @default(cuid())
+  organisationId  String
+  projectId       String
+  unitId          String?
+  stakeholderId   String?
+  periodLabel     String
+  amount          Decimal?            @db.Decimal(18, 2)
+  currency        String              @default("NGN")
+  dueDate         DateTime?           @db.Date
+  status          ServiceChargeStatus @default(DRAFT)
+  issuedAt        DateTime?
+  paidAt          DateTime?
+  notes           String?
+  createdByUserId String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  deletedAt       DateTime?
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  unit         Unit?        @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  stakeholder  Stakeholder? @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  createdBy    User?        @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([organisationId, deletedAt])
+  @@index([projectId, deletedAt])
+  @@index([unitId])
+  @@index([stakeholderId, status])
+  @@index([projectId, status])
+  @@map("service_charge_statements")
+}
+
+/// Phase 6 — a management transfer: the handover of responsibility for an
+/// estate's shared assets from one party to the next. It names both parties, an
+/// effective date, and a checklist of the steps that must be in place before
+/// responsibility moves. It cannot complete while a step is outstanding, and a
+/// completed transfer is retained so the responsibility history is never lost.
+/// Scoped to an organisation and its project.
+model ManagementTransfer {
+  id                 String                   @id @default(cuid())
+  organisationId     String
+  projectId          String
+  type               ManagementTransferType   @default(DEVELOPER_TO_ASSOCIATION)
+  status             ManagementTransferStatus @default(DRAFT)
+  fromPartyName      String
+  toPartyName        String
+  effectiveDate      DateTime?                @db.Date
+  notes              String?
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  createdByUserId    String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  deletedAt          DateTime?
+
+  organisation Organisation             @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  project      Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy    User?                    @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  items        ManagementTransferItem[]
+
+  @@index([organisationId, deletedAt])
+  @@index([projectId, deletedAt])
+  @@index([projectId, status])
+  @@map("management_transfers")
+}
+
+/// Phase 6 — one step on a management-transfer checklist. A step is settled
+/// when it is complete or marked not applicable; a transfer cannot complete
+/// while any step is outstanding.
+model ManagementTransferItem {
+  id          String                       @id @default(cuid())
+  transferId  String
+  label       String
+  status      ManagementTransferItemStatus @default(PENDING)
+  notes       String?
+  sequence    Int                          @default(1)
+  completedAt DateTime?
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
+  deletedAt   DateTime?
+
+  transfer ManagementTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+
+  @@index([transferId, deletedAt])
+  @@map("management_transfer_items")
 }

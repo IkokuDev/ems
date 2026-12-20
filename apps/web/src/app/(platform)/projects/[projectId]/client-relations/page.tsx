@@ -22,6 +22,7 @@ import {
   ClientCommunicationStatusBadge,
   ClientDecisionStatusBadge,
   ClientStageBadge,
+  DefectStatusBadge,
   DocumentRequestStatusBadge,
   EnquiryStatusBadge,
   HandoverAppointmentStatusBadge,
@@ -33,6 +34,7 @@ import {
   SnagStatusBadge,
   TransactionDocumentGroupBadge,
   TransactionDocumentStatusBadge,
+  WarrantyStatusBadge,
 } from "@/components/live-status";
 import {
   fetchMembers,
@@ -44,6 +46,7 @@ import {
   fetchProjectClientDecisions,
   fetchProjectClientEnquiries,
   fetchProjectClientLifecycles,
+  fetchProjectDefects,
   fetchProjectDocumentRequests,
   fetchProjectDocuments,
   fetchProjectHandover,
@@ -55,6 +58,7 @@ import {
   fetchProjectSnags,
   fetchProjectStructure,
   fetchProjectTransactionDocuments,
+  fetchProjectWarranties,
   fetchStakeholders,
   isApiError,
 } from "@/lib/api";
@@ -65,6 +69,8 @@ import {
   CLIENT_COMMUNICATION_CATEGORY_LABELS,
   CLIENT_DECISION_TYPE_LABELS,
   CLIENT_ISSUE_CATEGORY_LABELS,
+  DEFECT_CATEGORY_LABELS,
+  DEFECT_SEVERITY_LABELS,
   DELAY_REASON_LABELS,
   ENQUIRY_CLIENT_TYPE_LABELS,
   ENQUIRY_PROFILE_LABELS,
@@ -73,6 +79,7 @@ import {
   RESERVATION_STATUS_LABELS,
   SITE_VISIT_TYPE_LABELS,
   TRANSACTION_DOCUMENT_TYPE_LABELS,
+  WARRANTY_KIND_LABELS,
 } from "@/lib/labels";
 import { hasPermission, requireLiveSession } from "@/lib/session";
 import {
@@ -90,16 +97,23 @@ import {
 import {
   AddHandoverStepForm,
   AddTransactionDocumentForm,
+  AcknowledgeDefectButton,
+  AssignDefectForm,
   AssignSnagForm,
   CancelHandoverAppointmentButton,
+  ClassifyDefectForm,
+  CloseDefectButton,
   CompleteHandoverAppointmentButton,
   CreateAccessDeviceForm,
   CreateAllocationForm,
+  CreateDefectForm,
   CreateHandoverAppointmentForm,
   CreateReservationForm,
   CreateSnagForm,
+  CreateWarrantyForm,
   DeleteAccessDeviceButton,
   DeleteAllocationButton,
+  DeleteDefectButton,
   DeleteEnquiryButton,
   DeleteHandoverAppointmentButton,
   DeleteHandoverStepButton,
@@ -109,16 +123,21 @@ import {
   DeleteSiteVisitButton,
   DeleteSnagButton,
   DeleteTransactionDocumentButton,
+  DeleteWarrantyButton,
+  EscalateDefectForm,
   IssueAccessDeviceButton,
   RaiseIssueForm,
   RecordEnquiryForm,
   RecordSiteVisitForm,
+  ResolveDefectForm,
   ResolveSnagForm,
+  RespondDefectForm,
   RespondToIssueForm,
   ReturnAccessDeviceButton,
   ScheduleInspectionForm,
   UpdateAccessDeviceForm,
   UpdateAllocationStatusForm,
+  UpdateDefectForm,
   UpdateEnquiryStatusForm,
   UpdateHandoverAppointmentForm,
   UpdateHandoverStepForm,
@@ -127,11 +146,13 @@ import {
   UpdateSiteVisitForm,
   UpdateSnagForm,
   UpdateTransactionDocumentStatusForm,
+  UpdateWarrantyForm,
 } from "../../../_live/client-relations-forms";
 import type {
   EvidenceOption,
   InspectionOption,
   UnitOption,
+  WarrantyOption,
 } from "../../../_live/client-relations-forms";
 
 export const metadata = {
@@ -194,6 +215,8 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
     snagResponse,
     { appointments: handoverAppointments },
     { accessDevices },
+    { warranties },
+    defectResponse,
   ] = await Promise.all([
     fetchStakeholders(session, projectId),
     fetchProjectIssues(session, projectId),
@@ -212,10 +235,19 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
     fetchProjectSnags(session, projectId),
     fetchProjectHandoverAppointments(session, projectId),
     fetchProjectAccessDevices(session, projectId),
+    fetchProjectWarranties(session, projectId),
+    fetchProjectDefects(session, projectId),
   ]);
 
   const snags = snagResponse.snags;
   const snagSummary = snagResponse.summary;
+  const defects = defectResponse.defects;
+  const defectSummary = defectResponse.summary;
+
+  const warrantyOptions: WarrantyOption[] = warranties.map((warranty) => ({
+    id: warranty.id,
+    label: warranty.label,
+  }));
 
   const structure = canManage ? await fetchProjectStructure(session, projectId) : null;
   const units: UnitOption[] = (structure?.structure.units ?? []).map((unit) => ({
@@ -916,6 +948,217 @@ async function LiveClientRelations({ params }: { params: Promise<{ projectId: st
             </Table>
           )}
         </Card>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          eyebrow="After-sales"
+          title="Warranty cover and defect cases"
+          description="The warranty cover recorded against a unit or client, and the after-sales defect cases raised against it. A client reports a defect through the portal, and the organisation classifies, works, and settles each case."
+        />
+
+        {canManage ? (
+          <Card>
+            <CreateWarrantyForm projectId={project.id} units={units} stakeholders={stakeholders} />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {warranties.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">No warranty cover has been recorded.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Warranty</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Period</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {warranties.map((warranty) => (
+                  <Fragment key={warranty.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">{warranty.label}</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {WARRANTY_KIND_LABELS[warranty.kind]}
+                        </p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {warranty.unit ? warranty.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {clientName(warranty.stakeholderId)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {warranty.startDate
+                          ? formatDate(warranty.startDate.slice(0, 10))
+                          : "Not set"}
+                        {" – "}
+                        {warranty.endDate ? formatDate(warranty.endDate.slice(0, 10)) : "Open"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <WarrantyStatusBadge status={warranty.status} />
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteWarrantyButton
+                            projectId={project.id}
+                            warrantyId={warranty.id}
+                            label={warranty.label}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={6}>
+                          <UpdateWarrantyForm projectId={project.id} warranty={warranty} />
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        {canManage ? (
+          <Card>
+            <CreateDefectForm
+              projectId={project.id}
+              units={units}
+              stakeholders={stakeholders}
+              warranties={warrantyOptions}
+            />
+          </Card>
+        ) : null}
+
+        <Card className="p-0">
+          {defects.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-slate-500">No defect cases have been recorded.</p>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Defect</TableHeaderCell>
+                  <TableHeaderCell>Unit</TableHeaderCell>
+                  <TableHeaderCell>Client</TableHeaderCell>
+                  <TableHeaderCell>Category</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Assigned</TableHeaderCell>
+                  {canManage ? <TableHeaderCell>Actions</TableHeaderCell> : null}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {defects.map((defect) => (
+                  <Fragment key={defect.id}>
+                    <TableRow>
+                      <TableCell>
+                        <p className="font-medium text-slate-800">
+                          {defect.reference ? `${defect.reference}. ` : ""}
+                          {defect.title}
+                        </p>
+                        {defect.location ? (
+                          <p className="text-xs text-slate-500">{defect.location}</p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {defect.unit ? defect.unit.name : "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {clientName(defect.stakeholderId)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        <p>{DEFECT_CATEGORY_LABELS[defect.category]}</p>
+                        <p className="text-xs text-slate-500">
+                          {DEFECT_SEVERITY_LABELS[defect.severity]}
+                        </p>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <DefectStatusBadge status={defect.status} />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
+                        {defect.assignedTo
+                          ? (defect.assignedTo.name ?? defect.assignedTo.email)
+                          : "Unassigned"}
+                      </TableCell>
+                      {canManage ? (
+                        <TableCell className="text-right align-top">
+                          <DeleteDefectButton
+                            projectId={project.id}
+                            defectId={defect.id}
+                            label={defect.reference ?? defect.title}
+                          />
+                        </TableCell>
+                      ) : null}
+                    </TableRow>
+
+                    {canManage ? (
+                      <TableRow className="bg-slate-50/70">
+                        <TableCell colSpan={7}>
+                          <div className="flex flex-col gap-4">
+                            <UpdateDefectForm projectId={project.id} defect={defect} />
+                            <ClassifyDefectForm projectId={project.id} defect={defect} />
+                            <AssignDefectForm
+                              projectId={project.id}
+                              defect={defect}
+                              assignees={assignees}
+                            />
+                            <div className="flex flex-wrap items-start gap-4">
+                              {defect.status === "REPORTED" || defect.status === "ESCALATED" ? (
+                                <AcknowledgeDefectButton
+                                  projectId={project.id}
+                                  defectId={defect.id}
+                                />
+                              ) : null}
+                              {defect.status === "CONFIRMED" ? (
+                                <CloseDefectButton projectId={project.id} defectId={defect.id} />
+                              ) : null}
+                            </div>
+                            {defect.status === "ACKNOWLEDGED" ||
+                            defect.status === "IN_PROGRESS" ||
+                            defect.status === "REOPENED" ? (
+                              <>
+                                <RespondDefectForm projectId={project.id} defect={defect} />
+                                <ResolveDefectForm
+                                  projectId={project.id}
+                                  defect={defect}
+                                  evidence={evidence}
+                                />
+                              </>
+                            ) : null}
+                            {defect.status !== "CLOSED" && defect.status !== "ESCALATED" ? (
+                              <EscalateDefectForm projectId={project.id} defect={defect} />
+                            ) : null}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+          <span>{formatNumber(defectSummary.reported)} reported</span>
+          <span>·</span>
+          <span>{formatNumber(defectSummary.inProgress)} in progress</span>
+          <span>·</span>
+          <span>{formatNumber(defectSummary.resolved)} awaiting client confirmation</span>
+          <span>·</span>
+          <span>{formatNumber(defectSummary.escalated)} escalated</span>
+          <span>·</span>
+          <span>{formatNumber(defectSummary.outstanding)} outstanding</span>
+        </div>
       </section>
 
       <section className="flex flex-col gap-4">

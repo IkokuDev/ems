@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient, StakeholderRelationship } from "@prisma/client";
+import type { OccupancyStatus, Prisma, PrismaClient, StakeholderRelationship } from "@prisma/client";
 
 /**
  * Stakeholder repository: the organisation's client register.
@@ -20,6 +20,7 @@ const stakeholderSelect = {
   email: true,
   phone: true,
   relationship: true,
+  occupancyStatus: true,
   notes: true,
   accessGrantedAt: true,
   createdByUserId: true,
@@ -93,6 +94,7 @@ export interface StakeholderCreateInput {
   email: string;
   phone?: string | null;
   relationship: StakeholderRelationship;
+  occupancyStatus?: OccupancyStatus | null;
   notes?: string | null;
   createdByUserId?: string | null;
 }
@@ -107,6 +109,7 @@ export function createStakeholder(db: PrismaClient, input: StakeholderCreateInpu
       email: input.email,
       phone: input.phone ?? null,
       relationship: input.relationship,
+      occupancyStatus: input.occupancyStatus ?? null,
       notes: input.notes ?? null,
       createdByUserId: input.createdByUserId ?? null,
     },
@@ -119,6 +122,7 @@ export interface StakeholderUpdateInput {
   email?: string;
   phone?: string | null;
   relationship?: StakeholderRelationship;
+  occupancyStatus?: OccupancyStatus | null;
   unitId?: string | null;
   notes?: string | null;
 }

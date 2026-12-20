@@ -2,23 +2,32 @@
 
 import { useActionState } from "react";
 import { Button } from "@ems/ui";
-import { Field, FormMessage, inputClass } from "@/components/form";
+import { SERVICE_REQUEST_CATEGORIES, SERVICE_REQUEST_PRIORITIES } from "@ems/domain";
+import { Field, FormMessage, inputClass, selectClass } from "@/components/form";
+import { SERVICE_REQUEST_CATEGORY_LABELS, SERVICE_REQUEST_PRIORITY_LABELS } from "@/lib/labels";
 import { EMPTY_ACTION_STATE } from "./action-state";
+import type { EstateOption } from "./estate-forms";
 import {
   acceptPortalHandoverAppointmentAction,
   acknowledgePortalCommunicationAction,
   acknowledgePortalDecisionAction,
   acknowledgePortalTransactionDocumentAction,
+  cancelPortalServiceRequestAction,
   completePortalActionAction,
+  confirmPortalDefectAction,
   confirmPortalHandoverAppointmentAction,
   confirmPortalInspectionAction,
   confirmPortalSnagAction,
+  escalatePortalDefectAction,
   markAllPortalNotificationsReadAction,
   markPortalNotificationReadAction,
+  reopenPortalDefectAction,
   reopenPortalSnagAction,
   requestPortalReinspectionAction,
   respondToPortalDecisionAction,
+  submitPortalDefectAction,
   submitPortalDocumentRequestAction,
+  submitPortalServiceRequestAction,
   submitPortalSnagAction,
 } from "./actions";
 
@@ -408,6 +417,167 @@ export function ReopenSnagForm({ projectId, snagId }: { projectId: string; snagI
   );
 }
 
+/** The client reports a defect against their own unit. */
+export function SubmitDefectForm({ projectId }: { projectId: string }) {
+  const [state, formAction, pending] = useActionState(submitPortalDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="What is wrong" htmlFor="portal-defect-title" className="sm:col-span-2">
+          <input
+            id="portal-defect-title"
+            name="title"
+            required
+            maxLength={200}
+            className={inputClass}
+            placeholder="Bathroom extractor fan not working"
+          />
+        </Field>
+
+        <Field label="Where" htmlFor="portal-defect-location" hint="Optional">
+          <input
+            id="portal-defect-location"
+            name="location"
+            maxLength={200}
+            className={inputClass}
+            placeholder="Main bathroom"
+          />
+        </Field>
+      </div>
+
+      <Field label="Details" htmlFor="portal-defect-description" hint="Optional">
+        <textarea
+          id="portal-defect-description"
+          name="description"
+          rows={2}
+          maxLength={4000}
+          className={inputClass}
+          placeholder="Anything that helps the team locate and fix it"
+        />
+      </Field>
+
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending} className="px-3 py-1.5 text-xs">
+          {pending ? "Submitting…" : "Report a defect"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/** The client confirms the organisation's fix for a defect. */
+export function ConfirmDefectButton({
+  projectId,
+  defectId,
+}: {
+  projectId: string;
+  defectId: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    confirmPortalDefectAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defectId} />
+      <Button type="submit" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Saving…" : "Confirm the fix"}
+      </Button>
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/** The client reopens a defect whose fix is not good enough. */
+export function ReopenDefectForm({ projectId, defectId }: { projectId: string; defectId: string }) {
+  const [state, formAction, pending] = useActionState(reopenPortalDefectAction, EMPTY_ACTION_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defectId} />
+
+      <Field label="Why it is not resolved" htmlFor={`reopen-defect-${defectId}`}>
+        <textarea
+          id={`reopen-defect-${defectId}`}
+          name="reopenNote"
+          rows={2}
+          required
+          maxLength={4000}
+          className={inputClass}
+          placeholder="What still needs attention"
+        />
+      </Field>
+
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={pending}
+          className="px-3 py-1.5 text-xs"
+        >
+          {pending ? "Saving…" : "Reopen the case"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+/** The client escalates a defect case that is not being dealt with. */
+export function EscalateDefectForm({
+  projectId,
+  defectId,
+}: {
+  projectId: string;
+  defectId: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    escalatePortalDefectAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="defectId" value={defectId} />
+
+      <Field label="Why this needs escalating" htmlFor={`escalate-defect-${defectId}`}>
+        <textarea
+          id={`escalate-defect-${defectId}`}
+          name="escalationNote"
+          rows={2}
+          required
+          maxLength={4000}
+          className={inputClass}
+          placeholder="What has not been addressed, and what you need"
+        />
+      </Field>
+
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={pending}
+          className="px-3 py-1.5 text-xs"
+        >
+          {pending ? "Saving…" : "Escalate the case"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
 /** The client confirms a handover appointment. */
 export function ConfirmHandoverAppointmentButton({
   projectId,
@@ -472,6 +642,135 @@ export function AcceptHandoverAppointmentForm({
         </Button>
       </div>
 
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function SubmitPortalServiceRequestForm({
+  projectId,
+  estateAssets,
+}: {
+  projectId: string;
+  estateAssets: EstateOption[];
+}) {
+  const [state, formAction, pending] = useActionState(
+    submitPortalServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-col gap-3">
+      <input type="hidden" name="projectId" value={projectId} />
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field
+          label="About"
+          htmlFor="portal-service-request-target"
+          hint="Your own unit, or a shared part of the estate"
+        >
+          <select
+            id="portal-service-request-target"
+            name="estateAssetId"
+            className={selectClass}
+          >
+            <option value="">My unit</option>
+            {estateAssets.map((asset) => (
+              <option key={asset.id} value={asset.id}>
+                {asset.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Category" htmlFor="portal-service-request-category">
+          <select
+            id="portal-service-request-category"
+            name="category"
+            defaultValue="OTHER"
+            className={selectClass}
+          >
+            {SERVICE_REQUEST_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {SERVICE_REQUEST_CATEGORY_LABELS[category]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Priority" htmlFor="portal-service-request-priority">
+          <select
+            id="portal-service-request-priority"
+            name="priority"
+            defaultValue="MEDIUM"
+            className={selectClass}
+          >
+            {SERVICE_REQUEST_PRIORITIES.map((priority) => (
+              <option key={priority} value={priority}>
+                {SERVICE_REQUEST_PRIORITY_LABELS[priority]}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="Title" htmlFor="portal-service-request-title">
+          <input
+            id="portal-service-request-title"
+            name="title"
+            required
+            maxLength={200}
+            className={inputClass}
+            placeholder="Street light out on the east walkway"
+          />
+        </Field>
+
+        <Field
+          label="Details"
+          htmlFor="portal-service-request-description"
+          hint="Optional"
+          className="sm:col-span-2"
+        >
+          <textarea
+            id="portal-service-request-description"
+            name="description"
+            rows={3}
+            maxLength={4000}
+            className={inputClass}
+            placeholder="What the team needs to know"
+          />
+        </Field>
+      </div>
+
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending} className="px-3 py-1.5 text-xs">
+          {pending ? "Submitting…" : "Submit request"}
+        </Button>
+      </div>
+
+      <FormMessage error={state.error} success={state.success} />
+    </form>
+  );
+}
+
+export function CancelPortalServiceRequestButton({
+  projectId,
+  serviceRequestId,
+}: {
+  projectId: string;
+  serviceRequestId: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    cancelPortalServiceRequestAction,
+    EMPTY_ACTION_STATE,
+  );
+
+  return (
+    <form action={formAction} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="projectId" value={projectId} />
+      <input type="hidden" name="serviceRequestId" value={serviceRequestId} />
+      <Button type="submit" variant="ghost" disabled={pending} className="px-3 py-1.5 text-xs">
+        {pending ? "Cancelling…" : "Cancel request"}
+      </Button>
       <FormMessage error={state.error} success={state.success} />
     </form>
   );
