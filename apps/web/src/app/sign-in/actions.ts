@@ -73,7 +73,10 @@ export async function signInAsDemoAction(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return { error: "Could not sign in as the demo account. Has the demo dataset been seeded?" };
+      return {
+        error:
+          "Sign-in could not be completed. The service may be temporarily unavailable — please try again.",
+      };
     }
     throw error;
   }
