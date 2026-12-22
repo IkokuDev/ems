@@ -69,7 +69,9 @@ export async function signInAsDemoAction(
     await signIn("credentials", {
       email: account.email,
       password: DEMO_PASSWORD,
-      redirectTo: "/dashboard",
+      // A client's default experience is their client journey; every other role
+      // lands on the organisation dashboard.
+      redirectTo: account.role === "CLIENT" ? "/portal" : "/dashboard",
     });
   } catch (error) {
     if (error instanceof AuthError) {

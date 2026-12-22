@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Card,
   SectionHeading,
@@ -68,6 +69,13 @@ function ProjectRows({ projects }: { projects: ProjectRecord[] }) {
 
 async function LiveDashboard() {
   const session = await requireLiveSession();
+
+  // A client onboarded by their estate developer has no access to the internal
+  // portfolio: their default experience is the client journey. Send them to the
+  // portal rather than showing a permission notice on the dashboard.
+  if (session.role === "CLIENT") {
+    redirect("/portal");
+  }
 
   if (!hasPermission(session, "project:read")) {
     return <AccessNotice scope="the portfolio dashboard" />;
